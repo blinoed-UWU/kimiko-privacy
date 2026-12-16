@@ -15,6 +15,10 @@ run/
 .classpath
 .project
 
-# OS
+# OS & Temp
 .DS_Store
 Thumbs.db
+*.tmp.json
+*.bak
+*~
+.opencode/

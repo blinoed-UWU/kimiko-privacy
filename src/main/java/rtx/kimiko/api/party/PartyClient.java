@@ -38,7 +38,9 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -107,6 +109,8 @@ public final class PartyClient {
     public static final PartyClient INSTANCE = new PartyClient();
     private static final int MAX_MARKERS = 64;
     private static final int MAX_VOICE_BACKLOG = 8;
+    private volatile int failStreak;
+    private volatile long nextAttemptAtMs;
 
     private PartyClient() {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5L)).build();
@@ -122,6 +126,15 @@ public final class PartyClient {
     }
 
     public final synchronized void start() {
+        if (this.executor != null) {
+            return;
+        }
+        this.failStreak = 0;
+        this.nextAttemptAtMs = 0L;
+        this.outbound = Executors.newSingleThreadExecutor(PartyClient::start$lambda$1);
+        ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(PartyClient::start$lambda$0);
+        this.executor = exec;
+        exec.scheduleWithFixedDelay(() -> PartyClient.start$lambda$2(this), 0L, 3000L, TimeUnit.MILLISECONDS);
     }
 
     public final synchronized void stop() {
@@ -140,6 +153,8 @@ public final class PartyClient {
         this.socket = null;
         this.connected = false;
         this.connecting = false;
+        this.failStreak = 0;
+        this.nextAttemptAtMs = 0L;
         if (s != null) {
             try {
                 s.sendClose(1000, "bye");
@@ -315,7 +330,7 @@ public final class PartyClient {
             }
             return;
         }
-        if (this.connecting || this.socket != null) {
+        if (this.connecting || this.socket != null || System.currentTimeMillis() < this.nextAttemptAtMs) {
             return;
         }
         this.connecting = true;
@@ -325,6 +340,12 @@ public final class PartyClient {
                 if (err != null) {
                     this.connected = false;
                     this.socket = null;
+                    int streak = Math.min(this.failStreak + 1, 6);
+                    this.failStreak = streak;
+                    this.nextAttemptAtMs = System.currentTimeMillis() + Math.min(30000L, 1000L << streak);
+                } else {
+                    this.failStreak = 0;
+                    this.nextAttemptAtMs = 0L;
                 }
             });
         }
@@ -332,6 +353,9 @@ public final class PartyClient {
             this.connecting = false;
             this.connected = false;
             this.socket = null;
+            int streak = Math.min(this.failStreak + 1, 6);
+            this.failStreak = streak;
+            this.nextAttemptAtMs = System.currentTimeMillis() + Math.min(30000L, 1000L << streak);
         }
     }
 
@@ -753,6 +777,8 @@ public final class PartyClient {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             PartyClient.this.socket = ws;
             PartyClient.this.connected = true;
+            PartyClient.this.failStreak = 0;
+            PartyClient.this.nextAttemptAtMs = 0L;
             PartyClient.this.sendHello(ws);
             if (PartyClient.this.hasLocalColor) {
                 JsonObject o = new JsonObject();

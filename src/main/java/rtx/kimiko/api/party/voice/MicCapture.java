@@ -13,6 +13,7 @@
  */
 package rtx.kimiko.api.party.voice;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
@@ -21,6 +22,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.DataLine;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.Mixer;
 import javax.sound.sampled.TargetDataLine;
 import kotlin.Metadata;
 import kotlin.Unit;
@@ -61,7 +64,28 @@ public final class MicCapture {
     @JvmStatic
     @NotNull
     public static final List<String> devices() {
-        return Collections.singletonList("Disabled (privacy build)");
+        ArrayList<String> list = new ArrayList<String>();
+        list.add(DEFAULT_DEVICE);
+        DataLine.Info lineInfo = new DataLine.Info(TargetDataLine.class, FORMAT);
+        try {
+            for (Mixer.Info info : AudioSystem.getMixerInfo()) {
+                try {
+                    String name = info.getName();
+                    if (name == null || StringsKt.isBlank((CharSequence)name) || list.contains(name)) continue;
+                    Mixer mixer = AudioSystem.getMixer(info);
+                    if (mixer.isLineSupported(lineInfo)) {
+                        list.add(name);
+                    }
+                }
+                catch (Throwable throwable) {
+                    // ignore individual mixer query errors
+                }
+            }
+        }
+        catch (Throwable throwable) {
+            // ignore audio system enumeration errors
+        }
+        return list;
     }
 
     @JvmStatic
@@ -91,12 +115,31 @@ public final class MicCapture {
         }
     }
 
-    private final TargetDataLine openLine(DataLine.Info info) {
-        throw new UnsupportedOperationException("Hardware fingerprinting or microphone access disabled in privacy build");
+    private final TargetDataLine openLine(DataLine.Info info) throws LineUnavailableException {
+        String wanted = device;
+        if (wanted != null && !StringsKt.isBlank((CharSequence)wanted) && !Intrinsics.areEqual((Object)wanted, (Object)DEFAULT_DEVICE)) {
+            for (Mixer.Info mi : AudioSystem.getMixerInfo()) {
+                if (!Intrinsics.areEqual((Object)wanted, (Object)mi.getName())) continue;
+                Mixer mixer = AudioSystem.getMixer(mi);
+                if (mixer.isLineSupported(info)) {
+                    return (TargetDataLine)mixer.getLine(info);
+                }
+            }
+        }
+        return (TargetDataLine)AudioSystem.getLine(info);
     }
 
     @JvmStatic
     public static final synchronized void subscribe(@Nullable Listener listener) {
+        if (listener == null) {
+            return;
+        }
+        LISTENERS.addIfAbsent(listener);
+        Session session = current;
+        if (session == null || !session.isAlive()) {
+            lastError = null;
+            current = new Session();
+        }
     }
 
     @JvmStatic

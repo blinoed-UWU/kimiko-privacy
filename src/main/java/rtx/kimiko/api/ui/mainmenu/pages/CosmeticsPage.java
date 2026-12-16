@@ -22,6 +22,8 @@ import net.minecraft.client.gui.DrawContext;
 import org.jetbrains.annotations.NotNull;
 import recovery.privacy.NetworkPolicy;
 import rtx.kimiko.api.lang.I18n;
+import rtx.kimiko.api.modules.impl.Visuals.CustomPet;
+import rtx.kimiko.api.modules.impl.Visuals.Customization;
 import rtx.kimiko.api.modules.impl.Visuals.cosmetics.CosmeticSiteState;
 import rtx.kimiko.api.ui.mainmenu.MenuControls;
 import rtx.kimiko.api.ui.mainmenu.MenuPage;
@@ -61,7 +63,9 @@ extends MenuPage {
         String head = CosmeticsPage.Companion.pretty(state.headAccessory());
         String body = state.wingsOn() ? CosmeticsPage.Companion.pretty(state.bodyModel()) : CosmeticsPage.Companion.empty();
         String shoulder = state.goatOn() ? I18n.tr("Коза") : CosmeticsPage.Companion.empty();
-        String pet = CosmeticsPage.Companion.pretty(state.petKind());
+        String pet = "robot".equals(state.petKind())
+            ? I18n.tr("Робот") + " #" + (Math.floorMod(state.robotType(), 9) + 1)
+            : CosmeticsPage.Companion.pretty(state.petKind());
         String[] stringArray = new String[]{I18n.tr("Голова"), I18n.tr("Спина"), I18n.tr("Плечо"), I18n.tr("Питомец")};
         String[] titles = stringArray;
         String[] stringArray2 = new String[]{head, body, shoulder, pet};
@@ -132,10 +136,25 @@ extends MenuPage {
 
     @Override
     public boolean mouseClicked(float mouseX, float mouseY, int button) {
+        float slotsH = this.h * 0.56f;
+        float gap = MenuTheme.GAP;
+        float slotW = (this.w - gap * 3.0f) / 4.0f;
+        if (button == 1) {
+            float sx = this.x + 3.0f * (slotW + gap);
+            float sy = this.y;
+            CosmeticSiteState state = CosmeticSiteState.Companion.get();
+            if ("robot".equals(state.petKind()) && this.inside(mouseX, mouseY, sx, sy, slotW, slotsH)) {
+                Sounds.play("gui_click");
+                state.cycleRobotType();
+                CustomPet petMod = CustomPet.getInstance();
+                if (petMod != null && !petMod.isEnabled()) {
+                    petMod.setEnabled(true);
+                }
+                return true;
+            }
+            return false;
+        }
         if (button == 0) {
-            float slotsH = this.h * 0.56f;
-            float gap = MenuTheme.GAP;
-            float slotW = (this.w - gap * 3.0f) / 4.0f;
             for (int i = 0; i < 4; ++i) {
                 float sx = this.x + (float)i * (slotW + gap);
                 float sy = this.y;
@@ -143,10 +162,22 @@ extends MenuPage {
                     Sounds.play("gui_click");
                     CosmeticSiteState state = CosmeticSiteState.Companion.get();
                     switch (i) {
-                        case 0 -> state.cycleHead();
-                        case 1 -> state.cycleWings();
-                        case 2 -> state.cycleShoulder();
-                        case 3 -> state.cyclePet();
+                        case 0 -> {
+                            state.cycleHead();
+                            ensureCustomizationEnabled(state);
+                        }
+                        case 1 -> {
+                            state.cycleWings();
+                            ensureCustomizationEnabled(state);
+                        }
+                        case 2 -> {
+                            state.cycleShoulder();
+                            ensureCustomizationEnabled(state);
+                        }
+                        case 3 -> {
+                            state.cyclePet();
+                            ensureCustomPetEnabled(state);
+                        }
                     }
                     return true;
                 }
@@ -159,10 +190,33 @@ extends MenuPage {
                 state.cycleWings();
                 state.cycleShoulder();
                 state.cyclePet();
+                ensureCustomizationEnabled(state);
+                ensureCustomPetEnabled(state);
                 return true;
             }
         }
         return false;
+    }
+
+    private static void ensureCustomizationEnabled(CosmeticSiteState state) {
+        boolean anyEquipped = (!"none".equals(state.headAccessory()) && !state.headAccessory().isEmpty())
+            || state.wingsOn()
+            || state.goatOn();
+        if (anyEquipped) {
+            Customization customization = Customization.getInstance();
+            if (customization != null && !customization.isEnabled()) {
+                customization.setEnabled(true);
+            }
+        }
+    }
+
+    private static void ensureCustomPetEnabled(CosmeticSiteState state) {
+        if (!state.petKind().isEmpty()) {
+            CustomPet petMod = CustomPet.getInstance();
+            if (petMod != null && !petMod.isEnabled()) {
+                petMod.setEnabled(true);
+            }
+        }
     }
 
     private static /* synthetic */ void privacy$openAllowedLink(Util.OperatingSystem operatingSystem2, String string) {
@@ -179,6 +233,27 @@ extends MenuPage {
         private final String pretty(String raw) {
             if (raw == null || StringsKt.isBlank((CharSequence)raw) || StringsKt.equals((String)raw, (String)"none", (boolean)true) || StringsKt.equals((String)raw, (String)"off", (boolean)true)) {
                 return this.empty();
+            }
+            String key = ((Object)StringsKt.trim((CharSequence)raw)).toString().toLowerCase(java.util.Locale.ROOT);
+            String localized = switch (key) {
+                case "crown" -> I18n.tr("Корона");
+                case "hat" -> I18n.tr("Шляпа");
+                case "halo" -> I18n.tr("Нимб");
+                case "royal" -> I18n.tr("Королевские");
+                case "seraph" -> I18n.tr("Серафим");
+                case "feathered" -> I18n.tr("Пернатые");
+                case "kagune" -> I18n.tr("Кагуне");
+                case "frog" -> I18n.tr("Лягушка");
+                case "robot" -> I18n.tr("Робот");
+                case "owl" -> I18n.tr("Сова");
+                case "chekushka" -> I18n.tr("Чекушка");
+                case "goat" -> I18n.tr("Коза");
+                case "nightmare_bb" -> I18n.tr("Кошмарный ББ");
+                case "ufo" -> I18n.tr("НЛО");
+                default -> null;
+            };
+            if (localized != null) {
+                return localized;
             }
             String cleaned = ((Object)StringsKt.trim((CharSequence)String.valueOf(raw).replace((char)'_', (char)' '))).toString();
             if (cleaned.isEmpty()) {

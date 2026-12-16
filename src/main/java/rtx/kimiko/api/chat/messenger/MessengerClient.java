@@ -38,7 +38,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import kotlin.Metadata;
@@ -99,6 +101,8 @@ public final class MessengerClient {
     private static final String CTRL_REPLY = "@kmsg:re:";
     @NotNull
     private static final String STORE = "irc";
+    private volatile int failStreak;
+    private volatile long nextAttemptAtMs;
 
     private MessengerClient() {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1L)).build();
@@ -115,6 +119,14 @@ public final class MessengerClient {
     }
 
     public final synchronized void start() {
+        if (this.executor != null) {
+            return;
+        }
+        this.failStreak = 0;
+        this.nextAttemptAtMs = 0L;
+        ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(MessengerClient::start$lambda$0);
+        this.executor = exec;
+        exec.scheduleWithFixedDelay(() -> MessengerClient.start$lambda$1(this), 0L, 350L, TimeUnit.MILLISECONDS);
     }
 
     public final synchronized void stop() {
@@ -127,6 +139,8 @@ public final class MessengerClient {
         this.executor = null;
         this.connected = false;
         this.online = 0;
+        this.failStreak = 0;
+        this.nextAttemptAtMs = 0L;
     }
 
     public final boolean isRunning() {
@@ -143,6 +157,9 @@ public final class MessengerClient {
 
     public final void setChatOpen(boolean value) {
         this.chatOpen = value;
+        if (value) {
+            this.nextAttemptAtMs = 0L;
+        }
     }
 
     public final long version() {
@@ -391,6 +408,9 @@ public final class MessengerClient {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void poll() {
+        if (System.currentTimeMillis() < this.nextAttemptAtMs) {
+            return;
+        }
         try {
             JsonElement array;
             String me = URLEncoder.encode(this.selfName(), StandardCharsets.UTF_8);
@@ -400,8 +420,13 @@ public final class MessengerClient {
             HttpResponse<String> response = NetworkPolicy.send(this.httpClient, request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 this.connected = false;
+                int streak = Math.min(this.failStreak + 1, 6);
+                this.failStreak = streak;
+                this.nextAttemptAtMs = System.currentTimeMillis() + Math.min(30000L, 1000L << streak);
                 return;
             }
+            this.failStreak = 0;
+            this.nextAttemptAtMs = 0L;
             JsonObject root = JsonParser.parseString((String)response.body()).getAsJsonObject();
             this.connected = true;
             Intrinsics.checkNotNull((Object)root);
@@ -477,6 +502,9 @@ public final class MessengerClient {
         }
         catch (Exception exception) {
             this.connected = false;
+            int streak = Math.min(this.failStreak + 1, 6);
+            this.failStreak = streak;
+            this.nextAttemptAtMs = System.currentTimeMillis() + Math.min(30000L, 1000L << streak);
         }
     }
 

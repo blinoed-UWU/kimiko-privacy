@@ -127,7 +127,48 @@ implements MicCapture.Listener {
 
     @JvmStatic
     public static final boolean start() {
-        return false;
+        if (recording || uploading) {
+            return false;
+        }
+        if (MessengerClient.INSTANCE.isBanned()) {
+            String msg = I18n.tr("Вы заблокированы в чате");
+            lastError = msg;
+            INSTANCE.notice(msg);
+            return false;
+        }
+        if (MessengerClient.INSTANCE.voiceMuteLeft() > 0L) {
+            String msg = I18n.tr("Голосовые сообщения временно недоступны");
+            lastError = msg;
+            INSTANCE.notice(msg);
+            return false;
+        }
+        Object object = lock;
+        synchronized (object) {
+            if (recording || uploading) {
+                return false;
+            }
+            INSTANCE.closeAudio();
+            OpusEncoder created = INSTANCE.createEncoder();
+            if (created == null) {
+                String msg = I18n.tr("Кодек Opus недоступен");
+                lastError = msg;
+                INSTANCE.notice(msg);
+                return false;
+            }
+            encoder = created;
+            denoiser = INSTANCE.createDenoiser();
+            agc = INSTANCE.createAgc();
+            frames.clear();
+            Arrays.fill(levels, 0.0f);
+            levelCount = 0;
+            smoothLevel = 0.0f;
+            lastError = null;
+            startedAt = System.currentTimeMillis();
+            recording = true;
+        }
+        PartyVoice.INSTANCE.setSuspended(true);
+        MicCapture.subscribe(INSTANCE);
+        return true;
     }
 
     @JvmStatic

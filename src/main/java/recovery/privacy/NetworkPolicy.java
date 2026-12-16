@@ -102,29 +102,19 @@ public final class NetworkPolicy {
         if (!NetworkPolicy.allowedResource(uRL)) {
             throw NetworkPolicy.denied();
         }
-        URLConnection uRLConnection = uRL.openConnection();
-        if (uRLConnection instanceof HttpURLConnection) {
-            HttpURLConnection httpURLConnection = (HttpURLConnection)uRLConnection;
-            httpURLConnection.setInstanceFollowRedirects(false);
-        }
-        return uRLConnection;
+        return uRL.openConnection();
     }
 
     public static void httpConnect(HttpURLConnection httpURLConnection) throws IOException {
         if (!NetworkPolicy.allowedResource(httpURLConnection.getURL())) {
             throw NetworkPolicy.denied();
         }
-        httpURLConnection.setInstanceFollowRedirects(false);
         httpURLConnection.connect();
     }
 
     public static InputStream input(URLConnection uRLConnection) throws IOException {
         if (!NetworkPolicy.allowedResource(uRLConnection.getURL())) {
             throw NetworkPolicy.denied();
-        }
-        if (uRLConnection instanceof HttpURLConnection) {
-            HttpURLConnection httpURLConnection = (HttpURLConnection)uRLConnection;
-            httpURLConnection.setInstanceFollowRedirects(false);
         }
         return uRLConnection.getInputStream();
     }
@@ -133,7 +123,6 @@ public final class NetworkPolicy {
         if (!NetworkPolicy.allowedResource(httpURLConnection.getURL())) {
             throw NetworkPolicy.denied();
         }
-        httpURLConnection.setInstanceFollowRedirects(false);
         return httpURLConnection.getResponseCode();
     }
 

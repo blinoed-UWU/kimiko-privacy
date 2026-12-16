@@ -92,27 +92,20 @@ extends Module {
     private final rtx.kimiko.api.modules.settings.impl.ModeSetting wingsSetting;
     @NotNull
     private final rtx.kimiko.api.modules.settings.impl.BooleanSetting goatSetting;
+    @NotNull
+    private String lastSyncedHead = "none";
+    private boolean lastSyncedWingsOn = false;
+    @NotNull
+    private String lastSyncedBodyModel = "royal";
+    private boolean lastSyncedGoatOn = false;
 
     public Customization() {
         super("Customization", "Кастомизация скина: головной убор, крылья и питомец.", Category.VISUALS);
         INSTANCE = this;
 
         CosmeticSiteState state = CosmeticSiteState.Companion.get();
-        String initialHead = switch (state.headAccessory()) {
-            case "crown" -> "Корона";
-            case "hat" -> "Шляпа";
-            case "halo" -> "Нимб";
-            default -> "Выкл";
-        };
-        String initialWings = "Выкл";
-        if (state.wingsOn()) {
-            initialWings = switch (state.bodyModel()) {
-                case "seraph" -> "Серафим";
-                case "feathered" -> "Пернатые";
-                case "kagune" -> "Кагуне";
-                default -> "Королевские";
-            };
-        }
+        String initialHead = headLabelFor(state.headAccessory());
+        String initialWings = wingsLabelFor(state.wingsOn(), state.bodyModel());
 
         this.headSetting = (rtx.kimiko.api.modules.settings.impl.ModeSetting) this.register(
             new rtx.kimiko.api.modules.settings.impl.ModeSetting("Голова", "Головной убор игрока", initialHead, new String[]{"Выкл", "Корона", "Шляпа", "Нимб"})
@@ -123,6 +116,50 @@ extends Module {
         this.goatSetting = (rtx.kimiko.api.modules.settings.impl.BooleanSetting) this.register(
             new rtx.kimiko.api.modules.settings.impl.BooleanSetting("Коза на плече", "Компаньон на плече", state.goatOn())
         );
+
+        this.lastSyncedHead = state.headAccessory();
+        this.lastSyncedWingsOn = state.wingsOn();
+        this.lastSyncedBodyModel = state.bodyModel();
+        this.lastSyncedGoatOn = state.goatOn();
+    }
+
+    private static String headLabelFor(String head) {
+        return switch (head == null ? "none" : head) {
+            case "crown" -> "Корона";
+            case "hat" -> "Шляпа";
+            case "halo" -> "Нимб";
+            default -> "Выкл";
+        };
+    }
+
+    private static String headIdForLabel(String label) {
+        return switch (label == null ? "" : label) {
+            case "Корона" -> "crown";
+            case "Шляпа" -> "hat";
+            case "Нимб" -> "halo";
+            default -> "none";
+        };
+    }
+
+    private static String wingsLabelFor(boolean wingsOn, String model) {
+        if (!wingsOn) {
+            return "Выкл";
+        }
+        return switch (model == null ? "royal" : model) {
+            case "seraph" -> "Серафим";
+            case "feathered" -> "Пернатые";
+            case "kagune" -> "Кагуне";
+            default -> "Королевские";
+        };
+    }
+
+    private static String bodyModelForLabel(String label) {
+        return switch (label == null ? "" : label) {
+            case "Серафим" -> "seraph";
+            case "Пернатые" -> "feathered";
+            case "Кагуне" -> "kagune";
+            default -> "royal";
+        };
     }
 
     public final boolean crownEnabled() {
@@ -318,32 +355,43 @@ extends Module {
         if (!event.isPre()) {
             return;
         }
-        // Sync GUI settings to CosmeticSiteState
+        // Two-way change-tracked sync between ClickGUI settings and CosmeticSiteState
         CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
-        String targetHead = switch (this.headSetting.getValue()) {
-            case "Корона" -> "crown";
-            case "Шляпа" -> "hat";
-            case "Нимб" -> "halo";
-            default -> "none";
-        };
-        if (!targetHead.equals(siteState.headAccessory())) {
-            siteState.setHeadAccessory(targetHead);
+        String guiHead = headIdForLabel(this.headSetting.getValue());
+        String stateHead = siteState.headAccessory();
+        if (!guiHead.equals(this.lastSyncedHead)) {
+            siteState.setHeadAccessory(guiHead);
+            this.lastSyncedHead = guiHead;
+        } else if (!stateHead.equals(this.lastSyncedHead)) {
+            this.headSetting.setSelected(headLabelFor(stateHead));
+            this.lastSyncedHead = stateHead;
         }
 
         String targetWingsMode = this.wingsSetting.getValue();
-        boolean targetWingsOn = !targetWingsMode.equals("Выкл");
-        String targetBodyModel = switch (targetWingsMode) {
-            case "Серафим" -> "seraph";
-            case "Пернатые" -> "feathered";
-            case "Кагуне" -> "kagune";
-            default -> "royal";
-        };
-        if (targetWingsOn != siteState.wingsOn() || !targetBodyModel.equals(siteState.bodyModel())) {
-            siteState.setWings(targetWingsOn, targetBodyModel);
+        boolean guiWingsOn = !targetWingsMode.equals("Выкл");
+        String guiBodyModel = bodyModelForLabel(targetWingsMode);
+        boolean stateWingsOn = siteState.wingsOn();
+        String stateBodyModel = siteState.bodyModel();
+        boolean guiWingsChanged = guiWingsOn != this.lastSyncedWingsOn || (guiWingsOn && !guiBodyModel.equals(this.lastSyncedBodyModel));
+        boolean stateWingsChanged = stateWingsOn != this.lastSyncedWingsOn || (stateWingsOn && !stateBodyModel.equals(this.lastSyncedBodyModel));
+        if (guiWingsChanged) {
+            siteState.setWings(guiWingsOn, guiBodyModel);
+            this.lastSyncedWingsOn = guiWingsOn;
+            this.lastSyncedBodyModel = guiBodyModel;
+        } else if (stateWingsChanged) {
+            this.wingsSetting.setSelected(wingsLabelFor(stateWingsOn, stateBodyModel));
+            this.lastSyncedWingsOn = stateWingsOn;
+            this.lastSyncedBodyModel = stateBodyModel;
         }
 
-        if (this.goatSetting.getValue() != siteState.goatOn()) {
-            siteState.setGoatOn(this.goatSetting.getValue());
+        boolean guiGoatOn = this.goatSetting.getValue();
+        boolean stateGoatOn = siteState.goatOn();
+        if (guiGoatOn != this.lastSyncedGoatOn) {
+            siteState.setGoatOn(guiGoatOn);
+            this.lastSyncedGoatOn = guiGoatOn;
+        } else if (stateGoatOn != this.lastSyncedGoatOn) {
+            this.goatSetting.setValue(stateGoatOn);
+            this.lastSyncedGoatOn = stateGoatOn;
         }
 
         ClientPlayerEntity player = this.mc.player;

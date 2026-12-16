@@ -148,17 +148,20 @@ public abstract class HandledScreenMixin {
             return;
         }
         graphics.getMatrices().pushMatrix();
-        if (off[2] != 1.0f) {
-            float cx = (float)slot.x + 8.0f;
-            float cy = (float)slot.y + 8.0f;
-            graphics.getMatrices().translate(cx, cy);
-            graphics.getMatrices().scale(off[2], off[2]);
-            graphics.getMatrices().translate(-cx, -cy);
-        } else {
-            graphics.getMatrices().translate(off[0], off[1]);
+        try {
+            if (off[2] != 1.0f) {
+                float cx = (float)slot.x + 8.0f;
+                float cy = (float)slot.y + 8.0f;
+                graphics.getMatrices().translate(cx, cy);
+                graphics.getMatrices().scale(off[2], off[2]);
+                graphics.getMatrices().translate(-cx, -cy);
+            } else {
+                graphics.getMatrices().translate(off[0], off[1]);
+            }
+            original.call(new Object[]{instance, graphics, slot, mouseX, mouseY});
+        } finally {
+            graphics.getMatrices().popMatrix();
         }
-        original.call(new Object[]{instance, graphics, slot, mouseX, mouseY});
-        graphics.getMatrices().popMatrix();
     }
 
     @Inject(method={"drawSlots"}, at={@At(value="TAIL")}, require=0)

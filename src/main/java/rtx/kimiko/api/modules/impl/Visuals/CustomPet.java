@@ -131,13 +131,37 @@ extends Module {
 
     @NotNull
     private final rtx.kimiko.api.modules.settings.impl.ModeSetting petSetting;
+    @NotNull
+    private final rtx.kimiko.api.modules.settings.impl.ModeSetting robotTypeSetting;
+    @NotNull
+    private String lastSyncedPet = "";
+    private int lastSyncedRobotType = 0;
 
     public CustomPet() {
         super("Custom Pet", "Клиентский питомец-компаньон рядом с игроком", Category.VISUALS);
         INSTANCE = this;
 
         CosmeticSiteState state = CosmeticSiteState.Companion.get();
-        String initialPet = switch (state.petKind()) {
+        String initialPet = petLabelFor(state.petKind());
+        int initialRobot = Math.floorMod(state.robotType(), 9);
+
+        this.petSetting = (rtx.kimiko.api.modules.settings.impl.ModeSetting) this.register(
+            new rtx.kimiko.api.modules.settings.impl.ModeSetting("Питомец", "Выбор питомца-компаньона", initialPet, new String[]{"Выкл", "Лягушка", "Робот", "Сова", "Чекушка", "Коза", "Кошмарный ББ", "НЛО"})
+        );
+        this.robotTypeSetting = (rtx.kimiko.api.modules.settings.impl.ModeSetting) this.register(
+            new rtx.kimiko.api.modules.settings.impl.ModeSetting(
+                "Скин робота",
+                "Вариант раскраски питомца-робота",
+                "Тип " + (initialRobot + 1),
+                new String[]{"Тип 1", "Тип 2", "Тип 3", "Тип 4", "Тип 5", "Тип 6", "Тип 7", "Тип 8", "Тип 9"}
+            ).visibleWhen(() -> "Робот".equals(this.petSetting.getValue()))
+        );
+        this.lastSyncedPet = state.petKind();
+        this.lastSyncedRobotType = initialRobot;
+    }
+
+    private static String petLabelFor(String kind) {
+        return switch (kind == null ? "" : kind) {
             case "frog" -> "Лягушка";
             case "robot" -> "Робот";
             case "owl" -> "Сова";
@@ -147,10 +171,30 @@ extends Module {
             case "ufo" -> "НЛО";
             default -> "Выкл";
         };
+    }
 
-        this.petSetting = (rtx.kimiko.api.modules.settings.impl.ModeSetting) this.register(
-            new rtx.kimiko.api.modules.settings.impl.ModeSetting("Питомец", "Выбор питомца-компаньона", initialPet, new String[]{"Выкл", "Лягушка", "Робот", "Сова", "Чекушка", "Коза", "Кошмарный ББ", "НЛО"})
-        );
+    private static String petKindForLabel(String label) {
+        return switch (label == null ? "" : label) {
+            case "Лягушка" -> "frog";
+            case "Робот" -> "robot";
+            case "Сова" -> "owl";
+            case "Чекушка" -> "chekushka";
+            case "Коза" -> "goat";
+            case "Кошмарный ББ" -> "nightmare_bb";
+            case "НЛО" -> "ufo";
+            default -> "";
+        };
+    }
+
+    private static int robotTypeForLabel(String label) {
+        if (label != null && label.startsWith("Тип ")) {
+            try {
+                int parsed = Integer.parseInt(label.substring(4).trim()) - 1;
+                return Math.floorMod(parsed, 9);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return 0;
     }
 
     @Override
@@ -167,20 +211,26 @@ extends Module {
             return;
         }
 
-        // Sync GUI settings to CosmeticSiteState
+        // Two-way change-tracked sync between ClickGUI settings and CosmeticSiteState
         CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
-        String targetPet = switch (this.petSetting.getValue()) {
-            case "Лягушка" -> "frog";
-            case "Робот" -> "robot";
-            case "Сова" -> "owl";
-            case "Чекушка" -> "chekushka";
-            case "Коза" -> "goat";
-            case "Кошмарный ББ" -> "nightmare_bb";
-            case "НЛО" -> "ufo";
-            default -> "";
-        };
-        if (!targetPet.equals(siteState.petKind())) {
-            siteState.setPetKind(targetPet);
+        String guiPet = petKindForLabel(this.petSetting.getValue());
+        String statePet = siteState.petKind();
+        if (!guiPet.equals(this.lastSyncedPet)) {
+            siteState.setPetKind(guiPet);
+            this.lastSyncedPet = guiPet;
+        } else if (!statePet.equals(this.lastSyncedPet)) {
+            this.petSetting.setSelected(petLabelFor(statePet));
+            this.lastSyncedPet = statePet;
+        }
+
+        int guiRobotType = robotTypeForLabel(this.robotTypeSetting.getValue());
+        int stateRobotType = Math.floorMod(siteState.robotType(), 9);
+        if (guiRobotType != this.lastSyncedRobotType) {
+            siteState.setRobotType(guiRobotType);
+            this.lastSyncedRobotType = guiRobotType;
+        } else if (stateRobotType != this.lastSyncedRobotType) {
+            this.robotTypeSetting.setSelected("Тип " + (stateRobotType + 1));
+            this.lastSyncedRobotType = stateRobotType;
         }
 
         ClientPlayerEntity player = this.mc.player;
@@ -747,7 +797,7 @@ extends Module {
     }
 
     private final int getSelectedRobotType() {
-        return 0;
+        return Math.floorMod(CustomPet.Companion.site().robotType(), 9);
     }
 
     private final String resolveSyncHost() {

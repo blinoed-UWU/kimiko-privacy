@@ -29,7 +29,7 @@ public final class RobotModel
 extends GeoModel<CustomPetEntity> {
     @NotNull
     public static final Companion Companion = new Companion(null);
-    public static final int TYPE_COUNT = 4;
+    public static final int TYPE_COUNT = 9;
     @NotNull
     private static final Identifier MODEL;
     @NotNull
@@ -48,7 +48,7 @@ extends GeoModel<CustomPetEntity> {
         Integer type;
         Intrinsics.checkNotNullParameter((Object)renderState, (String)"renderState");
         Integer n = type = (Integer)renderState.getGeckolibData(CustomPetModel.ROBOT_TYPE);
-        int index = n == null ? 0 : Math.floorMod(n, 4);
+        int index = n == null ? 0 : Math.floorMod(n, TYPE_COUNT);
         return TEXTURES[index];
     }
 
@@ -74,8 +74,8 @@ extends GeoModel<CustomPetEntity> {
         }
 
         private final Identifier[] buildTextures() {
-            Object[] textures = new Identifier[4];
-            for (int i = 0; i < 4; ++i) {
+            Object[] textures = new Identifier[TYPE_COUNT];
+            for (int i = 0; i < TYPE_COUNT; ++i) {
                 textures[i] = Identifier.of((String)"kimiko", (String)("textures/entity/robot/type_" + (i + 1) + ".png"));
             }
             return (Identifier[])ArraysKt.requireNoNulls((Object[])textures);

@@ -25,6 +25,14 @@ public class NewsPage extends MenuPage {
     private void initNews() {
         this.items.clear();
         this.items.add(new NewsItem(
+            "REMAKE 1.5.3",
+            "17.12.2026",
+            "Полное завершение всех подсистем и глубокий аудит",
+            "Добавлен игровой стол Подкидного Дурака, вход в Microsoft-аккаунты IAS, голосовые заметки и микрофон, пост-шейдеры рук/осколков/свечения, Trow Pearl Helper, 9 скинов робота и двусторонняя синхронизация гардероба.",
+            Fonts.KIMIKO,
+            "x"
+        ));
+        this.items.add(new NewsItem(
             "REMAKE 1.5.2",
             "30.10.2026",
             "Идеальная стабильность и глобальное исправление багов",

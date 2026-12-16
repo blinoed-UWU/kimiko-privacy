@@ -34,7 +34,9 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import kotlin.Metadata;
 import kotlin.jvm.JvmField;
 import kotlin.jvm.functions.Function1;
@@ -69,6 +71,8 @@ public final class ClientPresence {
     @NotNull
     private static final Regex TOKEN_REGEX = new Regex("[^a-z0-9_]+");
     private static final long POLL_MS = 2000L;
+    private volatile int failStreak;
+    private volatile long nextAttemptAtMs;
 
     private ClientPresence() {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1L)).build();
@@ -81,6 +85,14 @@ public final class ClientPresence {
     }
 
     public final synchronized void start() {
+        if (this.executor != null) {
+            return;
+        }
+        this.failStreak = 0;
+        this.nextAttemptAtMs = 0L;
+        ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(ClientPresence::start$lambda$0);
+        this.executor = exec;
+        exec.scheduleWithFixedDelay(() -> ClientPresence.start$lambda$1(this), 0L, POLL_MS, TimeUnit.MILLISECONDS);
     }
 
     public final synchronized void stop() {
@@ -93,6 +105,8 @@ public final class ClientPresence {
         this.executor = null;
         this.online.clear();
         this.count = 0;
+        this.failStreak = 0;
+        this.nextAttemptAtMs = 0L;
     }
 
     public final boolean isRunning() {
@@ -151,6 +165,9 @@ public final class ClientPresence {
     }
 
     private final void poll() {
+        if (System.currentTimeMillis() < this.nextAttemptAtMs) {
+            return;
+        }
         try {
             String me = URLEncoder.encode(this.selfName(), StandardCharsets.UTF_8);
             int uid = ProfileIdentity.uid();
@@ -158,8 +175,13 @@ public final class ClientPresence {
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2L)).header("Accept", "application/json").GET().build();
             HttpResponse<String> response = NetworkPolicy.send(this.httpClient, request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
+                int streak = Math.min(this.failStreak + 1, 6);
+                this.failStreak = streak;
+                this.nextAttemptAtMs = System.currentTimeMillis() + Math.min(30000L, 1000L << streak);
                 return;
             }
+            this.failStreak = 0;
+            this.nextAttemptAtMs = 0L;
             JsonObject root = JsonParser.parseString((String)response.body()).getAsJsonObject();
             JsonElement arr = root.get("online");
             if (arr == null || !arr.isJsonArray()) {
@@ -182,7 +204,9 @@ public final class ClientPresence {
             Thread.currentThread().interrupt();
         }
         catch (Exception exception) {
-            // empty catch block
+            int streak = Math.min(this.failStreak + 1, 6);
+            this.failStreak = streak;
+            this.nextAttemptAtMs = System.currentTimeMillis() + Math.min(30000L, 1000L << streak);
         }
     }
 

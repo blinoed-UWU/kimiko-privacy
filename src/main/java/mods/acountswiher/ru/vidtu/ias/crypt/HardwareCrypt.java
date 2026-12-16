@@ -13,7 +13,10 @@ package mods.acountswiher.ru.vidtu.ias.crypt;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import mods.acountswiher.ru.vidtu.ias.crypt.Crypt;
@@ -133,7 +136,33 @@ implements Crypt {
     @Contract(pure=true)
     @NotNull
     private String hardwarePassword() {
-        throw new UnsupportedOperationException("Hardware fingerprinting or microphone access disabled in privacy build");
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update(("kimiko:ias:hw:v" + this.version).getBytes(StandardCharsets.UTF_8));
+            md.update((byte)0);
+            md.update(EMPTY_MAC);
+            for (String prop : PROPS) {
+                String value = System.getProperty(prop);
+                md.update(prop.getBytes(StandardCharsets.UTF_8));
+                md.update((byte)'=');
+                if (value != null) {
+                    md.update(value.getBytes(StandardCharsets.UTF_8));
+                }
+                md.update((byte)0);
+            }
+            for (String env : ENV) {
+                String value = System.getenv(env);
+                md.update(env.getBytes(StandardCharsets.UTF_8));
+                md.update((byte)'=');
+                if (value != null) {
+                    md.update(value.getBytes(StandardCharsets.UTF_8));
+                }
+                md.update((byte)0);
+            }
+            return Base64.getEncoder().encodeToString(md.digest());
+        } catch (Throwable t) {
+            throw new RuntimeException("Unable to derive local key for HardwareCrypt.", t);
+        }
     }
 }
 

@@ -542,14 +542,102 @@ extends Module {
 
         @JvmStatic
         private final double solvePitchCore(double bx, double by, double bz, double ex, double ey, double ez) {
-            double a = Math.hypot(bx - ex, bz - ez);
-            double y2 = 6.125 * (by - ey);
-            y2 = 0.05 * (0.05 * (a * a) + y2);
-            y2 = Math.sqrt(Math.max(0.0, 9.37890625 - y2));
-            double d = 3.0625 - y2;
-            double high = Math.atan2(d * d + y2, 0.05 * a);
-            double low = Math.atan2(d, 0.05 * a);
-            return Math.min(high, low);
+            double dx = Math.hypot(bx - ex, bz - ez);
+            double dy = by - ey;
+            if (dx < 1.0E-4) {
+                return dy >= 0.0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+            }
+            // Exact discrete Ender Pearl air-drag ballistics:
+            // v0 = 1.5 blocks/tick, drag k = 0.99, gravity g = 0.03.
+            // Position after t ticks:
+            //   S(t) = (1 - k^t) / (1 - k)
+            //   x(t) = v0 * cos(theta) * S(t)
+            //   y(t) = v0 * sin(theta) * S(t) - (g / (1 - k)) * (t - S(t))
+            // Valid t satisfies f(t) = dx^2 + (dy + (g/(1-k))*(t - S(t)))^2 - (v0 * S(t))^2 = 0.
+            double v0 = 1.5;
+            double drag = DRAG_AIR;
+            double oneMinusDrag = 1.0 - drag;
+            double gravityOverDrag = GRAVITY / oneMinusDrag;
+            double dxSq = dx * dx;
+
+            double prevT = 0.0;
+            double prevF = dxSq + dy * dy;
+            double powK = 1.0;
+            double lo = -1.0;
+            double hi = -1.0;
+            double minF = prevF;
+            int minTick = 0;
+
+            for (int t = 1; t <= 200; ++t) {
+                powK *= drag;
+                double s = (1.0 - powK) / oneMinusDrag;
+                double yReq = dy + gravityOverDrag * ((double)t - s);
+                double maxR = v0 * s;
+                double f = dxSq + yReq * yReq - maxR * maxR;
+                if (f < minF) {
+                    minF = f;
+                    minTick = t;
+                }
+                if (f <= 0.0) {
+                    lo = prevT;
+                    hi = (double)t;
+                    break;
+                }
+                prevT = (double)t;
+                prevF = f;
+            }
+
+            // Check grazing root between integer ticks near the minimum if no integer tick crossed <= 0
+            if (hi < 0.0 && minTick > 0) {
+                double a = Math.max(0.05, (double)minTick - 1.0);
+                double b = (double)minTick + 1.0;
+                for (int i = 0; i < 20; ++i) {
+                    double m1 = a + (b - a) / 3.0;
+                    double m2 = b - (b - a) / 3.0;
+                    double s1 = (1.0 - Math.pow(drag, m1)) / oneMinusDrag;
+                    double y1 = dy + gravityOverDrag * (m1 - s1);
+                    double f1 = dxSq + y1 * y1 - (v0 * s1) * (v0 * s1);
+                    double s2 = (1.0 - Math.pow(drag, m2)) / oneMinusDrag;
+                    double y2 = dy + gravityOverDrag * (m2 - s2);
+                    double f2 = dxSq + y2 * y2 - (v0 * s2) * (v0 * s2);
+                    if (f1 < f2) {
+                        b = m2;
+                    } else {
+                        a = m1;
+                    }
+                }
+                double mid = (a + b) * 0.5;
+                double sMid = (1.0 - Math.pow(drag, mid)) / oneMinusDrag;
+                double yMid = dy + gravityOverDrag * (mid - sMid);
+                double fMid = dxSq + yMid * yMid - (v0 * sMid) * (v0 * sMid);
+                if (fMid > 0.0) {
+                    return Double.NaN;
+                }
+                lo = Math.max(0.0, (double)minTick - 1.0);
+                hi = mid;
+            }
+            if (hi < 0.0) {
+                return Double.NaN;
+            }
+
+            // Refine exact low-arc flight time via bisection
+            for (int i = 0; i < 24; ++i) {
+                double mid = (lo + hi) * 0.5;
+                double s = (1.0 - Math.pow(drag, mid)) / oneMinusDrag;
+                double yReq = dy + gravityOverDrag * (mid - s);
+                double maxR = v0 * s;
+                double f = dxSq + yReq * yReq - maxR * maxR;
+                if (f <= 0.0) {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+
+            double tSol = (lo + hi) * 0.5;
+            double sSol = (1.0 - Math.pow(drag, tSol)) / oneMinusDrag;
+            double ySol = dy + gravityOverDrag * (tSol - sSol);
+            return Math.atan2(ySol, dx);
         }
 
         private final boolean isFinite(Vec3d v) {

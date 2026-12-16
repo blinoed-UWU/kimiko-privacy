@@ -176,6 +176,26 @@ public final class Manager {
         }
         catch (Throwable ignored) {}
         try {
+            rtx.kimiko.api.voice.VoiceBindManager.INSTANCE.setActive(false);
+        }
+        catch (Throwable ignored) {}
+        try {
+            rtx.kimiko.api.chat.voice.VoiceNoteRecorder.cancel();
+        }
+        catch (Throwable ignored) {}
+        try {
+            rtx.kimiko.api.party.voice.PartyVoice.INSTANCE.stop();
+        }
+        catch (Throwable ignored) {}
+        try {
+            rtx.kimiko.utils.render.modules.post.scarglass.ScarGlassRenderer.clear();
+        }
+        catch (Throwable ignored) {}
+        try {
+            rtx.kimiko.utils.render.modules.post.targetcircle.TargetCircleBloomRenderer.clear();
+        }
+        catch (Throwable ignored) {}
+        try {
             Render2D.close();
         }
         catch (Throwable ignored) {}

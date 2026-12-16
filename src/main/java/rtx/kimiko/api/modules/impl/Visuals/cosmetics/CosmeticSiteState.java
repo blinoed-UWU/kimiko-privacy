@@ -60,6 +60,7 @@ public final class CosmeticSiteState {
 
     private static final String STORAGE_KEY = "cosmetics_state";
     private volatile boolean localOverride = false;
+    private volatile int robotType = 0;
 
     private CosmeticSiteState() {
         this.loadLocal();
@@ -153,6 +154,20 @@ public final class CosmeticSiteState {
         this.saveLocal();
     }
 
+    public final int robotType() {
+        return this.robotType;
+    }
+
+    public final void setRobotType(int type) {
+        this.localOverride = true;
+        this.robotType = Math.floorMod(type, 9);
+        this.saveLocal();
+    }
+
+    public final void cycleRobotType() {
+        this.setRobotType(this.robotType + 1);
+    }
+
     public void saveLocal() {
         try {
             JsonObject obj = new JsonObject();
@@ -161,6 +176,7 @@ public final class CosmeticSiteState {
             obj.addProperty("bodyModel", this.bodyModel);
             obj.addProperty("goatOn", this.goatOn);
             obj.addProperty("petKind", this.petKind);
+            obj.addProperty("robotType", this.robotType);
             rtx.kimiko.utils.storage.RepositoryStorage.write(STORAGE_KEY, obj);
         } catch (Throwable ignored) {
         }
@@ -185,6 +201,9 @@ public final class CosmeticSiteState {
                 }
                 if (obj.has("petKind") && obj.get("petKind").isJsonPrimitive()) {
                     this.petKind = obj.get("petKind").getAsString();
+                }
+                if (obj.has("robotType") && obj.get("robotType").isJsonPrimitive()) {
+                    this.robotType = Math.floorMod(obj.get("robotType").getAsInt(), 9);
                 }
             }
         } catch (Throwable ignored) {
