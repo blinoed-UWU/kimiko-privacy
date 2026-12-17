@@ -172,7 +172,12 @@ public final class SharedConfig {
             if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
                 return fallback;
             }
-            return value.getAsLong();
+            try {
+                return value.getAsLong();
+            }
+            catch (Exception ex) {
+                return fallback;
+            }
         }
 
         private final boolean bool(JsonObject object, String key) {

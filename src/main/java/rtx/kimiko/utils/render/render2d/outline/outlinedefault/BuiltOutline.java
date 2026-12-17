@@ -262,12 +262,12 @@ public final class BuiltOutline {
 
     @NotNull
     public final BuiltOutline withSmoothness(float smoothness) {
-        return new BuiltOutline(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.thickness, this.colorTopLeft, this.colorTopRight, this.colorBottomRight, this.colorBottomLeft, smoothness);
+        return new BuiltOutline(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.thickness, this.colorTopLeft, this.colorTopRight, this.colorBottomRight, this.colorBottomLeft, smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, this.scissorCos, this.scissorSin, this.paletteStrength, this.colorOffset, this.scissorFade);
     }
 
     @NotNull
     public final BuiltOutline withColor(int color) {
-        return new BuiltOutline(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.thickness, color, color, color, color, this.smoothness);
+        return new BuiltOutline(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.thickness, color, color, color, color, this.smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, this.scissorCos, this.scissorSin, this.paletteStrength, this.colorOffset, this.scissorFade);
     }
 
     public final void render(@Nullable DrawContext graphics) {

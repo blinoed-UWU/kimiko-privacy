@@ -168,7 +168,7 @@ public final class FogBlurRenderer {
                 return;
             }
             GpuDevice device = gpuDevice;
-            if (opaqueDepthTexture == null || opaqueDepthWidth != main.textureWidth || opaqueDepthHeight != main.textureHeight) {
+            if (opaqueDepthTexture == null || opaqueDepthTexture.isClosed() || opaqueDepthTextureView == null || opaqueDepthTextureView.isClosed() || opaqueDepthTexture.getFormat() != src.getFormat() || opaqueDepthWidth != main.textureWidth || opaqueDepthHeight != main.textureHeight) {
                 INSTANCE.closeOpaqueDepth();
                 GpuTexture gpuTexture2 = opaqueDepthTexture = device.createTexture(FogBlurRenderer::captureOpaqueDepth$lambda$0, 5, src.getFormat(), main.textureWidth, main.textureHeight, 1, 1);
                 Intrinsics.checkNotNull((Object)gpuTexture2);
@@ -247,14 +247,16 @@ public final class FogBlurRenderer {
         }
         try {
             boolean hasOpaqueSnapshot;
-            boolean bl = hasOpaqueSnapshot = opaqueCaptured && opaqueDepthTextureView != null;
+            boolean bl = hasOpaqueSnapshot = opaqueCaptured && opaqueDepthTextureView != null && !opaqueDepthTextureView.isClosed() && opaqueDepthWidth == renderTarget.textureWidth && opaqueDepthHeight == renderTarget.textureHeight;
             if (!hasOpaqueSnapshot) {
-                INSTANCE.ensureDepthCopy(renderTarget.textureWidth, renderTarget.textureHeight);
-                CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
                 GpuTexture gpuTexture = renderTarget.getDepthAttachment();
                 Intrinsics.checkNotNull((Object)gpuTexture);
+                INSTANCE.ensureDepthCopy(renderTarget.textureWidth, renderTarget.textureHeight, gpuTexture.getFormat());
                 GpuTexture gpuTexture2 = depthCopyTexture;
-                Intrinsics.checkNotNull((Object)gpuTexture2);
+                if (gpuTexture2 == null || gpuTexture2.isClosed() || depthCopyTextureView == null || depthCopyTextureView.isClosed()) {
+                    return;
+                }
+                CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
                 commandEncoder.copyTextureToTexture(gpuTexture, gpuTexture2, 0, 0, 0, 0, 0, renderTarget.textureWidth, renderTarget.textureHeight);
             }
             float distance = distanceBlocks;
@@ -318,10 +320,6 @@ public final class FogBlurRenderer {
         }
         catch (Throwable throwable) {
             disabledAfterError = true;
-            kawaseDownPipeline = null;
-            kawaseUpPipeline = null;
-            compositePipeline = null;
-            preparePipeline = null;
             this.closeCompositeBuffer();
             this.closeKawaseBuffer();
         }
@@ -357,15 +355,30 @@ public final class FogBlurRenderer {
     }
 
     private final void ensureDepthCopy(int width, int height) {
-        if (depthCopyTexture != null) {
+        this.ensureDepthCopy(width, height, TextureFormat.DEPTH32);
+    }
+
+    private final void ensureDepthCopy(int width, int height, TextureFormat depthFormat) {
+        TextureFormat targetDepthFormat = depthFormat != null ? depthFormat : TextureFormat.DEPTH32;
+        if (depthCopyTexture != null && !depthCopyTexture.isClosed() && depthCopyTextureView != null && !depthCopyTextureView.isClosed() && depthCopyTexture.getFormat() == targetDepthFormat && depthCopyTexture.getWidth(0) == width && depthCopyTexture.getHeight(0) == height) {
             return;
         }
+        GpuTextureView oldView = depthCopyTextureView;
+        if (oldView != null) {
+            oldView.close();
+        }
+        depthCopyTextureView = null;
+        GpuTexture oldTex = depthCopyTexture;
+        if (oldTex != null) {
+            oldTex.close();
+        }
+        depthCopyTexture = null;
         GpuDevice gpuDevice = RenderSystem.tryGetDevice();
         if (gpuDevice == null) {
             return;
         }
         GpuDevice device = gpuDevice;
-        GpuTexture gpuTexture = depthCopyTexture = device.createTexture(FogBlurRenderer::ensureDepthCopy$lambda$0, 5, TextureFormat.DEPTH32, width, height, 1, 1);
+        GpuTexture gpuTexture = depthCopyTexture = device.createTexture(FogBlurRenderer::ensureDepthCopy$lambda$0, 5, targetDepthFormat, width, height, 1, 1);
         Intrinsics.checkNotNull((Object)gpuTexture);
         depthCopyTextureView = device.createTextureView(gpuTexture);
     }

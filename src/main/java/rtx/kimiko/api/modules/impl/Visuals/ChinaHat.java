@@ -99,6 +99,8 @@ extends Module {
     private final float[] scratchCy;
     @NotNull
     private final float[] scratchCz;
+    @Nullable
+    private ClientWorld lastWorld;
     private static final int SEGMENTS = 144;
     private static final int OUTLINE_CROSS_SIDES = 16;
     private static final float TAU = (float)Math.PI * 2;
@@ -149,6 +151,7 @@ extends Module {
     @Protect(value=Level.CROWN)
     protected void onDisable() {
         this.hatTransforms.clear();
+        this.lastWorld = null;
     }
 
     @Override
@@ -185,37 +188,51 @@ extends Module {
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
         ClientWorld clientWorld3 = this.mc.world;
         if (clientWorld3 == null) {
+            this.hatTransforms.clear();
+            this.lastWorld = null;
             return;
         }
         ClientWorld level = clientWorld3;
+        if (this.lastWorld != level) {
+            this.hatTransforms.clear();
+            this.lastWorld = level;
+        }
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
         if (clientPlayerEntity2 == null) {
             return;
         }
         ClientPlayerEntity localPlayer = clientPlayerEntity2;
         float partialTicks = event.getPartialTicks();
-        Vec3d vec3d2 = event.getCamera() != null ? event.getCamera().getCameraPos() : this.mc.gameRenderer.getCamera().getCameraPos();
-        Intrinsics.checkNotNull((Object)vec3d2);
+        Vec3d vec3d2 = event.getCamera() != null ? event.getCamera().getCameraPos() : (this.mc.gameRenderer != null ? this.mc.gameRenderer.getCamera().getCameraPos() : null);
+        if (vec3d2 == null) {
+            return;
+        }
         Vec3d cam = vec3d2;
         MatrixStack stack = event.getStack();
         VertexConsumerProvider.Immediate immediate2 = this.mc.getBufferBuilders().getEntityVertexConsumers();
         Intrinsics.checkNotNullExpressionValue((Object)immediate2, (String)"bufferSource(...)");
         VertexConsumerProvider.Immediate provider = immediate2;
-        VertexConsumer vertexConsumer2 = provider.getBuffer(ClientPipelines.CHINA_HAT);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
         long now = System.currentTimeMillis();
+        this.hatTransforms.values().removeIf(t -> now - t.getTime() > 250L);
         boolean rendered = false;
         for (AbstractClientPlayerEntity entity : level.getPlayers()) {
             if (!this.shouldRender(entity) || entity.isInvisible() || entity.isSpectator() || entity.isBaby() || Intrinsics.areEqual((Object)entity, (Object)localPlayer) && !event.isPortalPass() && this.mc.options.getPerspective() == Perspective.FIRST_PERSON) continue;
             HatTransform transform = this.hatTransforms.get(entity.getId());
             if (transform == null || now - transform.getTime() > 250L) continue;
+            if (consumer == null) {
+                consumer = provider.getBuffer(ClientPipelines.CHINA_HAT);
+            }
             Vec3d pos = entity.getLerpedPos(partialTicks);
             stack.push();
-            stack.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
-            stack.multiplyPositionMatrix((Matrix4fc)transform.getMatrix());
-            this.renderHat(stack, consumer, entity);
-            stack.pop();
+            try {
+                stack.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
+                stack.multiplyPositionMatrix((Matrix4fc)transform.getMatrix());
+                this.renderHat(stack, consumer, entity);
+            }
+            finally {
+                stack.pop();
+            }
             rendered = true;
         }
         if (rendered) {

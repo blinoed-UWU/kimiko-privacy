@@ -33,14 +33,14 @@ import rtx.kimiko.utils.render.shaders.EmbeddedShaders;
 public abstract class ShaderManagerEmbedMixin {
     @Redirect(method={"prepare"}, at=@At(value="INVOKE", target="Lnet/minecraft/resource/ResourceManager;findResources(Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Map;"))
     private Map<Identifier, Resource> kimiko$injectEmbeddedShaders(ResourceManager manager, String path, Predicate<Identifier> filter) {
-        Map resources = manager.findResources(path, filter);
-        if (EmbeddedShaders.SOURCES.isEmpty()) {
+        Map<Identifier, Resource> resources = manager.findResources(path, filter);
+        if (!"shaders".equals(path) || EmbeddedShaders.SOURCES.isEmpty()) {
             return resources;
         }
         ResourcePack pack = null;
-        Iterator iterator = resources.values().iterator();
+        Iterator<Resource> iterator = resources.values().iterator();
         if (iterator.hasNext()) {
-            Resource resource = (Resource)iterator.next();
+            Resource resource = iterator.next();
             pack = resource.getPack();
         }
         if (pack == null) {
@@ -48,8 +48,16 @@ public abstract class ShaderManagerEmbedMixin {
         }
         HashMap<Identifier, Resource> merged = new HashMap<Identifier, Resource>(resources);
         for (Map.Entry<String, String> entry : EmbeddedShaders.SOURCES.entrySet()) {
-            Identifier id = Identifier.of((String)"kimiko", (String)("shaders/" + entry.getKey()));
-            byte[] bytes = entry.getValue().getBytes(StandardCharsets.UTF_8);
+            String key = entry.getKey();
+            String source = entry.getValue();
+            if (key == null || source == null) {
+                continue;
+            }
+            Identifier id = Identifier.of("kimiko", "shaders/" + key);
+            if (filter != null && !filter.test(id)) {
+                continue;
+            }
+            byte[] bytes = source.getBytes(StandardCharsets.UTF_8);
             merged.putIfAbsent(id, new Resource(pack, () -> new ByteArrayInputStream(bytes)));
         }
         return merged;

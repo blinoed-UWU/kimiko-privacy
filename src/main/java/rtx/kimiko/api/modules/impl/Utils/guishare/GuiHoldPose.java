@@ -46,7 +46,7 @@ public final class GuiHoldPose {
             return null;
         }
         HoldTarget target = GuiShareController.holdTargetFor(entity);
-        if (target == null || target.weight < 0.02f || target.anchor == null) {
+        if (target == null || !Float.isFinite(target.weight) || target.weight < 0.02f || target.anchor == null || !Float.isFinite(tickDelta) || !Float.isFinite(target.yaw) || !Float.isFinite(target.pitch) || !Float.isFinite(target.animScale) || !Double.isFinite(target.anchor.x) || !Double.isFinite(target.anchor.y) || !Double.isFinite(target.anchor.z)) {
             return null;
         }
         Vec3d vec3d2 = entity.getLerpedPos(tickDelta);

@@ -77,7 +77,14 @@ public final class DiscordNativeLoader {
                     return;
                 }
                 CopyOption[] copyOptionArray = new CopyOption[]{StandardCopyOption.REPLACE_EXISTING};
-                long l = Files.copy(inputStream, targetDll, copyOptionArray);
+                try {
+                    long l = Files.copy(inputStream, targetDll, copyOptionArray);
+                }
+                catch (IOException copyError) {
+                    if (!Files.isRegularFile(targetDll)) {
+                        throw copyError;
+                    }
+                }
             }
             catch (Throwable throwable2) {
                 throwable = throwable2;
@@ -88,7 +95,7 @@ public final class DiscordNativeLoader {
             }
             NativeLibrary.addSearchPath((String)"discord-rpc", (String)((Object)tempDir.toAbsolutePath()).toString());
         }
-        catch (IOException iOException) {
+        catch (Throwable ignored) {
             // empty catch block
         }
     }

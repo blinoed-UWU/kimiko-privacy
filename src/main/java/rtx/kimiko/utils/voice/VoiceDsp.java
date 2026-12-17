@@ -128,7 +128,7 @@ public final class VoiceDsp {
         float[][] fArrayArray = new float[n2][];
         while (n < n2) {
             int n3 = n++;
-            fArrayArray[n3] = (float[])frames[n3].clone();
+            fArrayArray[n3] = frames[n3] != null ? (float[])frames[n3].clone() : new float[0];
         }
         return fArrayArray;
     }
@@ -151,6 +151,9 @@ public final class VoiceDsp {
     }
 
     private final float[] frameEnergies(float[] x) {
+        if (x.length < 400) {
+            return new float[0];
+        }
         int frames = (x.length - 400) / 160 + 1;
         if (frames <= 0) {
             return new float[0];
@@ -175,6 +178,9 @@ public final class VoiceDsp {
     }
 
     private final float[][] cepstra(float[] x) {
+        if (x.length < 400) {
+            return null;
+        }
         int frames = (x.length - 400) / 160 + 1;
         if (frames <= 0) {
             return null;
@@ -274,25 +280,31 @@ public final class VoiceDsp {
 
     private final void normalise(float[][] frames) {
         int n = ((Object[])frames).length;
+        if (n == 0) {
+            return;
+        }
         for (int d = 0; d < 24; ++d) {
             float sum = 0.0f;
-            int n2 = ((Object[])frames).length;
-            for (int i = 0; i < n2; ++i) {
+            int count = 0;
+            for (int i = 0; i < n; ++i) {
                 float[] frame = frames[i];
+                if (frame == null || d >= frame.length) continue;
                 sum += frame[d];
+                ++count;
             }
-            float mean = sum / (float)n;
+            if (count == 0) continue;
+            float mean = sum / (float)count;
             float variance = 0.0f;
-            int n3 = ((Object[])frames).length;
-            for (int frame = 0; frame < n3; ++frame) {
+            for (int frame = 0; frame < n; ++frame) {
                 float[] frame2 = frames[frame];
+                if (frame2 == null || d >= frame2.length) continue;
                 float diff = frame2[d] - mean;
                 variance += diff * diff;
             }
-            float scale = 1.0f / Math.max(0.001f, (float)Math.sqrt(variance / (float)n));
-            int n4 = ((Object[])frames).length;
-            for (n3 = 0; n3 < n4; ++n3) {
-                float[] frame = frames[n3];
+            float scale = 1.0f / Math.max(0.001f, (float)Math.sqrt(variance / (float)count));
+            for (int i = 0; i < n; ++i) {
+                float[] frame = frames[i];
+                if (frame == null || d >= frame.length) continue;
                 frame[d] = (frame[d] - mean) * scale;
             }
         }

@@ -340,6 +340,7 @@ public final class HudLayerRenderer {
     @JvmStatic
     public static final void shutdown() {
         INSTANCE.closeTargets();
+        INSTANCE.closeBuffers();
     }
 
     /*
@@ -486,6 +487,18 @@ public final class HudLayerRenderer {
         disabledAfterError = true;
         activeIndex = -1;
         this.closeTargets();
+        this.closeBuffers();
+    }
+
+    private final void closeBuffers() {
+        if (blurUniform != null) {
+            blurUniform.close();
+            blurUniform = null;
+        }
+        if (compositeUniform != null) {
+            compositeUniform.close();
+            compositeUniform = null;
+        }
     }
 
     private final int clampRadius(int radius) {

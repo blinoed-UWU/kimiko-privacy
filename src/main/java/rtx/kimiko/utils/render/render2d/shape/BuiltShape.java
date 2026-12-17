@@ -272,27 +272,27 @@ public final class BuiltShape {
     @NotNull
     public final BuiltShape withSpans(@NotNull float[] spanData, int count, float innerRad) {
         Intrinsics.checkNotNullParameter((Object)spanData, (String)"spanData");
-        return new BuiltShape(this.x, this.y, this.width, this.height, spanData, count, innerRad, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, this.leftAligned, this.bottomAnchored, this.splitIndex, 0.0f, 0.0f, false, 0x38000000, null);
+        return new BuiltShape(this.x, this.y, this.width, this.height, spanData, count, innerRad, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, this.leftAligned, this.bottomAnchored, this.splitIndex, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltShape withAlignment(boolean isLeftAligned, boolean isBottomAnchored) {
-        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, isLeftAligned ? 1.0f : 0.0f, isBottomAnchored ? 1.0f : 0.0f, this.splitIndex, 0.0f, 0.0f, false, 0x38000000, null);
+        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, isLeftAligned ? 1.0f : 0.0f, isBottomAnchored ? 1.0f : 0.0f, this.splitIndex, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltShape withSplitIndex(int splitIndex) {
-        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, this.leftAligned, this.bottomAnchored, splitIndex, 0.0f, 0.0f, false, 0x38000000, null);
+        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, this.leftAligned, this.bottomAnchored, splitIndex, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltShape withSecondColor(int second, float offset) {
-        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, second, offset, this.leftAligned, this.bottomAnchored, this.splitIndex, 0.0f, 0.0f, false, 0x38000000, null);
+        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, second, offset, this.leftAligned, this.bottomAnchored, this.splitIndex, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltShape withBlurRadius(float radius) {
-        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, radius, this.secondColor, this.colorOffset, this.leftAligned, this.bottomAnchored, this.splitIndex, 0.0f, 0.0f, false, 0x38000000, null);
+        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, radius, this.secondColor, this.colorOffset, this.leftAligned, this.bottomAnchored, this.splitIndex, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
@@ -300,7 +300,7 @@ public final class BuiltShape {
         int sr = Math.max(0, Math.min(255, Math.round(spread * 255.0f)));
         int sg = Math.max(0, Math.min(255, Math.round(saturation * 255.0f)));
         int packed = 0xFF000000 | sr << 16 | sg << 8;
-        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, 1.0f, this.blurRadius, packed, this.colorOffset, this.leftAligned, this.bottomAnchored, this.splitIndex, 0.0f, 0.0f, false, 0x38000000, null);
+        return new BuiltShape(this.x, this.y, this.width, this.height, this.spans, this.spanCount, this.innerRadius, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, 1.0f, this.blurRadius, packed, this.colorOffset, this.leftAligned, this.bottomAnchored, this.splitIndex, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     public final float component1() {

@@ -153,7 +153,7 @@ extends Screen {
         this.panelWidth = panel;
         this.panelHeight = cursor += 38;
         this.panelX = (this.width - this.panelWidth) / 2;
-        this.panelY = Math.min(Math.max(4, (this.height - this.panelHeight) / 2), this.height - this.panelHeight - 4);
+        this.panelY = Math.max(4, Math.min(Math.max(4, (this.height - this.panelHeight) / 2), this.height - this.panelHeight - 4));
         int n = Math.min(150, (contentWidth - 8) / 2);
         int buttonsX = this.panelX + (this.panelWidth - n * 2 - 8) / 2;
         int buttonsTop = this.panelY + this.buttonsY;
@@ -167,9 +167,13 @@ extends Screen {
         int top = this.panelY;
         int centerX = left + this.panelWidth / 2;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().scale(1.5f, 1.5f);
-        graphics.drawCenteredTextWithShadow(this.textRenderer, this.title, MathKt.roundToInt((float)((float)centerX / 1.5f)), MathKt.roundToInt((float)((float)(top + this.titleY) / 1.5f)), -14756);
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().scale(1.5f, 1.5f);
+            graphics.drawCenteredTextWithShadow(this.textRenderer, this.title, MathKt.roundToInt((float)((float)centerX / 1.5f)), MathKt.roundToInt((float)((float)(top + this.titleY) / 1.5f)), -14756);
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
         graphics.drawCenteredTextWithShadow(this.textRenderer, this.subtitle, centerX, top + this.subtitleY, -855307);
         if (((CharSequence)this.address).length() > 0) {
             graphics.drawCenteredTextWithShadow(this.textRenderer, (Text)Text.literal((String)this.address), centerX, top + this.addressY, -7564384);
@@ -206,20 +210,25 @@ extends Screen {
     }
 
     private final void leave() {
-        MinecraftClient minecraftClient2 = this.client;
-        Intrinsics.checkNotNull((Object)minecraftClient2);
-        minecraftClient2.setScreen(this.parent);
+        MinecraftClient mc = this.client;
+        if (mc != null) {
+            mc.setScreen(this.parent);
+        }
     }
 
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void proceed() {
+        MinecraftClient mc = this.client;
+        ServerInfo serverInfo2 = this.serverData;
+        if (mc == null || serverInfo2 == null) {
+            this.leave();
+            return;
+        }
         FunTimeJoinGuard.bypass = true;
         try {
-            ServerInfo serverInfo2 = this.serverData;
-            Intrinsics.checkNotNull((Object)serverInfo2);
-            ConnectScreen.connect((Screen)this.parent, (MinecraftClient)this.client, (ServerAddress)this.serverAddress, (ServerInfo)serverInfo2, (boolean)this.quickPlay, (CookieStorage)this.transferState);
+            ConnectScreen.connect((Screen)this.parent, (MinecraftClient)mc, (ServerAddress)this.serverAddress, (ServerInfo)serverInfo2, (boolean)this.quickPlay, (CookieStorage)this.transferState);
         }
         finally {
             FunTimeJoinGuard.bypass = false;

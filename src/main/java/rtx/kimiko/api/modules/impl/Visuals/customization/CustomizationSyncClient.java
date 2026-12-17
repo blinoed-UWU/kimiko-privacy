@@ -102,10 +102,15 @@ public final class CustomizationSyncClient {
         }
         this.manualClose = false;
         this.connecting.set(true);
-        java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
-        this.httpClient.newWebSocketBuilder()
-                .buildAsync(uri, (WebSocket.Listener)new SocketListener())
-                .whenComplete((webSocket, error) -> connect$lambda$0(this, webSocket, error));
+        try {
+            java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
+            recovery.privacy.NetworkPolicy.webSocket(this.httpClient.newWebSocketBuilder(), uri, (WebSocket.Listener)new SocketListener())
+                    .whenComplete((webSocket, error) -> connect$lambda$0(this, webSocket, error));
+        }
+        catch (Throwable t) {
+            this.connecting.set(false);
+            this.connected.set(false);
+        }
     }
 
     public final synchronized void disconnect(@NotNull String reason) {
@@ -163,7 +168,11 @@ public final class CustomizationSyncClient {
         packet.addProperty("a", this.headAccessory);
         packet.addProperty("w", Boolean.valueOf(this.wings));
         packet.addProperty("b", this.bodyModel);
-        current.sendText(this.gson.toJson((JsonElement)packet), true);
+        try {
+            current.sendText(this.gson.toJson((JsonElement)packet), true);
+        }
+        catch (Throwable ignored) {
+        }
     }
 
     private final void handlePacket(String rawPacket) {
@@ -306,6 +315,12 @@ public final class CustomizationSyncClient {
             this$0.connecting.set(false);
             this$0.connected.set(false);
             this$0.remoteStates.clear();
+        } else if (this$0.manualClose && webSocket != null) {
+            try {
+                webSocket.sendClose(1000, "disabled");
+            }
+            catch (Throwable ignored) {
+            }
         }
         return Unit.INSTANCE;
     }

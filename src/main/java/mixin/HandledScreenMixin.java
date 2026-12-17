@@ -24,6 +24,7 @@
  */
 package mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.HashMap;
@@ -79,40 +80,39 @@ public abstract class HandledScreenMixin {
         BetterMinecraft.markInventoryOpen();
     }
 
-    @Inject(method={"renderBackground"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/screen/Screen;renderBackground(Lnet/minecraft/client/gui/DrawContext;IIF)V", shift=At.Shift.AFTER)}, require=0)
-    private void kimiko$animatePanel(DrawContext graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    @WrapOperation(method={"renderBackground"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawBackground(Lnet/minecraft/client/gui/DrawContext;FII)V")}, require=0)
+    private void kimiko$animatePanel(HandledScreen<?> instance, DrawContext graphics, float partialTick, int mouseX, int mouseY, Operation<Void> original) {
         this.kimiko$panelAnimated = BetterMinecraft.inventoryAnimationEnabled();
         if (!this.kimiko$panelAnimated) {
+            original.call(new Object[]{instance, graphics, Float.valueOf(partialTick), mouseX, mouseY});
             return;
         }
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(0.0f, BetterMinecraft.inventorySlideOffset());
-    }
-
-    @Inject(method={"renderBackground"}, at={@At(value="RETURN")}, require=0)
-    private void kimiko$endPanelAnimation(DrawContext graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        if (!this.kimiko$panelAnimated) {
-            return;
+        try {
+            graphics.getMatrices().translate(0.0f, BetterMinecraft.inventorySlideOffset());
+            original.call(new Object[]{instance, graphics, Float.valueOf(partialTick), mouseX, mouseY});
         }
-        this.kimiko$panelAnimated = false;
-        graphics.getMatrices().popMatrix();
-    }
-
-    @Inject(method={"renderMain"}, at={@At(value="HEAD")}, require=0)
-    private void kimiko$beginContentsAnimation(DrawContext graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        this.kimiko$contentsAnimated = BetterMinecraft.inventoryAnimationEnabled();
-        if (!this.kimiko$contentsAnimated) {
-            return;
-        }
-        graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(0.0f, BetterMinecraft.inventorySlideOffset());
-    }
-
-    @Inject(method={"renderMain"}, at={@At(value="RETURN")}, require=0)
-    private void kimiko$endContentsAnimation(DrawContext graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        if (this.kimiko$contentsAnimated) {
-            this.kimiko$contentsAnimated = false;
+        finally {
+            this.kimiko$panelAnimated = false;
             graphics.getMatrices().popMatrix();
+        }
+    }
+
+    @WrapMethod(method={"renderMain"}, require=0)
+    private void kimiko$wrapContentsAnimation(DrawContext graphics, int mouseX, int mouseY, float partialTick, Operation<Void> original) {
+        this.kimiko$contentsAnimated = BetterMinecraft.inventoryAnimationEnabled();
+        if (this.kimiko$contentsAnimated) {
+            graphics.getMatrices().pushMatrix();
+            try {
+                graphics.getMatrices().translate(0.0f, BetterMinecraft.inventorySlideOffset());
+                original.call(new Object[]{graphics, mouseX, mouseY, Float.valueOf(partialTick)});
+            }
+            finally {
+                this.kimiko$contentsAnimated = false;
+                graphics.getMatrices().popMatrix();
+            }
+        } else {
+            original.call(new Object[]{graphics, mouseX, mouseY, Float.valueOf(partialTick)});
         }
         EventBus.get().post(new HandledScreenEvent(graphics, this.focusedSlot, this.backgroundWidth, this.backgroundHeight));
     }

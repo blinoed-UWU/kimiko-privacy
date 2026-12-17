@@ -186,8 +186,15 @@ public final class ConfigShareClient {
         HttpResponse<String> response;
         try {
             response = NetworkPolicy.send(this.http, builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Сервер недоступен", e);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            String msg = e.getMessage();
+            if (msg != null && msg.contains("Blocked by")) {
+                throw new IllegalStateException(msg, e);
+            }
+            throw new IllegalStateException("Сервер недоступен", e);
         }
         JsonObject root = null;
         try {
@@ -256,7 +263,7 @@ public final class ConfigShareClient {
     }
 
     private static final boolean delete$lambda$0(ConfigShareClient this$0, String $normalized, int $uid) {
-        HttpRequest.Builder builder = this$0.request("/api/config/" + $normalized + "?uid=" + $uid).DELETE();
+        HttpRequest.Builder builder = this$0.request("/api/config/" + $normalized + "?uid=" + $uid).header("Accept", "application/json").DELETE();
         Intrinsics.checkNotNullExpressionValue((Object)builder, (String)"DELETE(...)");
         this$0.send(builder);
         return true;
@@ -294,10 +301,10 @@ public final class ConfigShareClient {
             if (callback == null) {
                 return;
             }
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient minecraft = minecraftClient2;
-            minecraft.execute(() -> Companion.reply$lambda$0(callback, value, error));
+            MinecraftClient minecraft = MinecraftClient.getInstance();
+            if (minecraft != null) {
+                minecraft.execute(() -> Companion.reply$lambda$0(callback, value, error));
+            }
         }
 
         private final String friendly(Exception ex) {

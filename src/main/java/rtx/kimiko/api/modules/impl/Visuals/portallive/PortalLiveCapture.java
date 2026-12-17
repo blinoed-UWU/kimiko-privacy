@@ -225,7 +225,7 @@ public final class PortalLiveCapture {
     @JvmStatic
     public static final void requestMirror(int n, @NotNull Vec3d vec3d2, @NotNull Vec3d vec3d3) {
         // Recode by ShadowTLS: body was lost in decompilation (see request()).
-        requestedQuality = Math.max(1, n);
+        requestedFps = Math.max(1, n);
         requestedCamera = vec3d2;
         requestedLook = vec3d3;
         requestedConsumer = null;
@@ -284,6 +284,10 @@ public final class PortalLiveCapture {
             }
             return;
         }
+        boolean handedOff = false;
+        GpuTexture bTex = null;
+        GpuTexture colorTex = null;
+        boolean copiedBackup = false;
         try {
             byte[] rBack;
             Vec3d vec3d2;
@@ -332,10 +336,11 @@ public final class PortalLiveCapture {
             if (pBuf == null) {
                 projectionBuffer = pBuf = new RawProjectionMatrix("kimiko portal");
             }
-            GpuTexture bTex = backupTexture;
-            GpuTexture colorTex = main.getColorAttachment();
+            bTex = backupTexture;
+            colorTex = main.getColorAttachment();
             if (bTex != null && colorTex != null) {
                 RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(colorTex, bTex, 0, 0, 0, 0, 0, main.textureWidth, main.textureHeight);
+                copiedBackup = true;
             }
             GpuBufferSlice savedFog = RenderSystem.getShaderFog();
             GpuBufferSlice savedProjection = RenderSystem.getProjectionMatrixBuffer();
@@ -370,6 +375,7 @@ public final class PortalLiveCapture {
             }
             SimpleFramebuffer targetTex = downTarget;
             RenderPipeline pipe = downscalePipeline;
+            boolean downscaleMissing = false;
             if (mirror) {
                 GpuTexture mTex = mirrorTexture;
                 if (mTex != null && colorTex != null) {
@@ -381,35 +387,36 @@ public final class PortalLiveCapture {
                 CommandEncoder downEncoder = commandEncoder;
                 GpuTextureView gpuTextureView = targetTex.getColorAttachmentView();
                 if (gpuTextureView == null) {
-                    return;
-                }
-                GpuTextureView targetView = gpuTextureView;
-                AutoCloseable autoCloseable = (AutoCloseable)downEncoder.createRenderPass(PortalLiveCapture::renderPortalPass$lambda$2, targetView, OptionalInt.empty());
-                Throwable throwable = null;
-                try {
-                    RenderPass pass = (RenderPass)autoCloseable;
-                    boolean bl = false;
-                    pass.setPipeline(pipe);
-                    pass.bindTexture("Sampler0", main.getColorAttachmentView(), RenderSampler.linear());
-                    pass.draw(0, 6);
-// pass = Unit.INSTANCE;
-                }
-                catch (Throwable bl) {
-                    throwable = bl;
-                    throw bl;
-                }
-                finally {
-                    AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+                    downscaleMissing = true;
+                } else {
+                    GpuTextureView targetView = gpuTextureView;
+                    AutoCloseable autoCloseable = (AutoCloseable)downEncoder.createRenderPass(PortalLiveCapture::renderPortalPass$lambda$2, targetView, OptionalInt.empty());
+                    Throwable throwable = null;
+                    try {
+                        RenderPass pass = (RenderPass)autoCloseable;
+                        boolean bl = false;
+                        pass.setPipeline(pipe);
+                        pass.bindTexture("Sampler0", main.getColorAttachmentView(), RenderSampler.linear());
+                        pass.draw(0, 6);
+                    }
+                    catch (Throwable bl) {
+                        throwable = bl;
+                        throw bl;
+                    }
+                    finally {
+                        AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+                    }
                 }
             }
-            if (bTex != null && colorTex != null) {
+            if (copiedBackup && bTex != null && colorTex != null) {
                 RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(bTex, colorTex, 0, 0, 0, 0, 0, main.textureWidth, main.textureHeight);
+                copiedBackup = false;
             }
             if (mirror) {
                 mirrorFrameAtMsVal = now;
                 return;
             }
-            if (targetTex == null) {
+            if (downscaleMissing || targetTex == null) {
                 return;
             }
             GpuTexture downTex = targetTex.getColorAttachment();
@@ -434,11 +441,24 @@ public final class PortalLiveCapture {
             }
             GpuBuffer safeRBuf = gpuBuffer;
             RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(downTex, safeRBuf, 0L, () -> PortalLiveCapture.renderPortalPass$lambda$5(safeRBuf, onEncoded, capturedRBack, px, width, height, size), 0);
+            handedOff = true;
         }
         catch (Throwable throwable) {
+            if (copiedBackup && bTex != null && colorTex != null) {
+                try {
+                    RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(bTex, colorTex, 0, 0, 0, 0, 0, main.textureWidth, main.textureHeight);
+                }
+                catch (Throwable ignored) {
+                }
+            }
             disabledAfterError = true;
             readInFlight.set(false);
             INSTANCE.closeResources();
+        }
+        finally {
+            if (!mirror && !handedOff) {
+                readInFlight.set(false);
+            }
         }
     }
 
@@ -469,6 +489,12 @@ public final class PortalLiveCapture {
             executorService.shutdownNow();
         }
         encoderBusy.set(false);
+        readInFlight.set(false);
+        disabledAfterError = false;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null) {
+            mc.execute(() -> INSTANCE.closeResources());
+        }
     }
 
     private final Vec3d clampLens(MinecraftClient mc, Vec3d focus, Vec3d lens) {

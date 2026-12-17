@@ -311,6 +311,8 @@ extends BaseScreen {
             return true;
         }
         if (key == 256) {
+            MenuSettings.setLastTab(this.tab.name());
+            MenuSettings.save();
             setOpenedVanilla(true);
             MinecraftClient.getInstance().setScreen(new net.minecraft.client.gui.screen.TitleScreen());
             return true;

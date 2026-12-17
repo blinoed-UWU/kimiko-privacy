@@ -43,7 +43,7 @@ public final class MacroHandler {
     @EventHandler
     public final void onKey(@NotNull KeyPressEvent event) {
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
-        if (event.action != KeyPressEvent.Action.PRESS) {
+        if (event.action != KeyPressEvent.Action.PRESS || event.keyCode <= 0) {
             return;
         }
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
@@ -63,22 +63,31 @@ public final class MacroHandler {
         if (charSequence == null || StringsKt.isBlank((CharSequence)charSequence)) {
             return;
         }
+        String trimmed = message.trim();
         CommandManager commands = CommandManager.Companion.get();
-        if (commands.isClientCommand(message)) {
-            String string = message.substring(commands.getPrefix().length());
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
-            commands.executeRaw(string);
-        } else if (String.valueOf(message).startsWith("/")) {
+        if (commands.isClientCommand(trimmed)) {
+            String prefix = commands.getPrefix();
+            if (trimmed.length() >= prefix.length()) {
+                String string = trimmed.substring(prefix.length());
+                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
+                commands.executeRaw(string);
+            }
+        } else if (trimmed.startsWith("/")) {
             ClientPlayerEntity clientPlayerEntity2 = mc.player;
-            Intrinsics.checkNotNull((Object)clientPlayerEntity2);
-            ClientPlayNetworkHandler clientPlayNetworkHandler2 = clientPlayerEntity2.networkHandler;
-            String string = message.substring(1);
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
-            clientPlayNetworkHandler2.sendChatCommand(string);
+            ClientPlayNetworkHandler clientPlayNetworkHandler2 = clientPlayerEntity2 != null ? clientPlayerEntity2.networkHandler : null;
+            if (clientPlayNetworkHandler2 != null) {
+                String string = trimmed.substring(1);
+                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
+                if (!string.isBlank()) {
+                    clientPlayNetworkHandler2.sendChatCommand(string);
+                }
+            }
         } else {
             ClientPlayerEntity clientPlayerEntity3 = mc.player;
-            Intrinsics.checkNotNull((Object)clientPlayerEntity3);
-            clientPlayerEntity3.networkHandler.sendChatMessage(message);
+            ClientPlayNetworkHandler handler = clientPlayerEntity3 != null ? clientPlayerEntity3.networkHandler : null;
+            if (handler != null) {
+                handler.sendChatMessage(trimmed);
+            }
         }
     }
 

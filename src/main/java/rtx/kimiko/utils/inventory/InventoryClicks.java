@@ -112,6 +112,10 @@ public final class InventoryClicks {
         if (!InventoryClicks.canInteract() || slotA < 0 || slotB < 0 || slotA == slotB) {
             return;
         }
+        ScreenHandler menu = InventoryClicks.menu();
+        if (menu == null || slotA >= menu.slots.size() || slotB >= menu.slots.size()) {
+            return;
+        }
         InventoryClicks.pickup(slotA);
         InventoryClicks.pickup(slotB);
         InventoryClicks.pickup(slotA);

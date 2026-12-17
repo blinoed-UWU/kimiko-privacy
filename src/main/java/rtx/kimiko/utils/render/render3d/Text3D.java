@@ -258,12 +258,18 @@ public final class Text3D {
         }
         atlasView = view;
         float localWidth = quad.x1() - quad.x0();
+        float localHeight = quad.y1() - quad.y0();
         float uvWidth = quad.u1() - quad.u0();
+        float uvHeight = quad.v1() - quad.v0();
         float uvPerLocal = localWidth > 1.0E-5f ? uvWidth / localWidth : 0.0f;
+        float uvPerLocalY = localHeight > 1.0E-5f ? uvHeight / localHeight : uvPerLocal;
         float radius = blur * uvPerLocal;
         float padLocal = blur > 0.0f ? blur * 1.15f : 0.0f;
         float padUv = padLocal * uvPerLocal;
-        uvScale = uvPerLocal;
+        float padUvY = padLocal * uvPerLocalY;
+        if (uvPerLocal > 0.0f) {
+            uvScale = uvPerLocal;
+        }
         maxHeat = Math.max(maxHeat, heat * alpha);
         float leftX = quad.x0() - padLocal - planeCenterX + shiftX;
         float rightEdge = quad.x1() + padLocal - planeCenterX + shiftX;
@@ -271,8 +277,8 @@ public final class Text3D {
         float bottomY = planeCenterY - (quad.y1() + padLocal) + shiftY;
         float u0 = quad.u0() - padUv;
         float u1 = quad.u1() + padUv;
-        float v0 = quad.v0() - padUv;
-        float v1 = quad.v1() + padUv;
+        float v0 = quad.v0() - padUvY;
+        float v1 = quad.v1() + padUvY;
         int page = quads / 256;
         int slot = quads % 256;
         int boundsOffset = page * 8192 + slot * 16;
@@ -424,7 +430,9 @@ public final class Text3D {
     private final void glowChain(CommandEncoder encoder, Framebuffer target, GpuSampler sampler, RenderSystem.ShapeIndexBuffer indices, GpuBuffer indexBuffer, int total, int pages, boolean throughWalls) {
         int index;
         SimpleFramebuffer simpleFramebuffer2 = glowTarget;
-        Intrinsics.checkNotNull((Object)simpleFramebuffer2);
+        if (simpleFramebuffer2 == null || simpleFramebuffer2.getColorAttachmentView() == null) {
+            return;
+        }
         SimpleFramebuffer glow = simpleFramebuffer2;
         Supplier<String> supplier = Text3D::glowChain$lambda$0;
         GpuTextureView gpuTextureView = glow.getColorAttachmentView();
@@ -555,7 +563,9 @@ public final class Text3D {
         }
         Supplier<String> supplier3 = Text3D::glowChain$lambda$5;
         GpuTextureView gpuTextureView4 = target.getColorAttachmentView();
-        Intrinsics.checkNotNull((Object)gpuTextureView4);
+        if (gpuTextureView4 == null || current == null) {
+            return;
+        }
         autoCloseable2 = (AutoCloseable)encoder.createRenderPass(supplier3, gpuTextureView4, OptionalInt.empty());
         throwable2 = null;
         try {
@@ -584,6 +594,9 @@ public final class Text3D {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void kawase(CommandEncoder encoder, RenderPipeline pipeline, GpuTextureView source, int sourceWidth, int sourceHeight, SimpleFramebuffer target, GpuSampler sampler) {
+        if (source == null || target.getColorAttachmentView() == null) {
+            return;
+        }
         AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
         Throwable throwable = null;
         try {
@@ -742,7 +755,7 @@ public final class Text3D {
 
     private final boolean ensureReady() {
         boolean bl;
-        if (depthPipeline != null && overlayPipeline != null && uniformBuffer != null && uniformData != null && glyphData != null) {
+        if (depthPipeline != null && overlayPipeline != null && glowSourcePipeline != null && glowDownPipeline != null && glowUpPipeline != null && glowCompositePipeline != null && uniformBuffer != null && !uniformBuffer.isClosed() && kawaseBuffer != null && !kawaseBuffer.isClosed() && glowParamsBuffer != null && !glowParamsBuffer.isClosed() && uniformData != null && glyphData != null) {
             return true;
         }
         try {
@@ -837,6 +850,16 @@ public final class Text3D {
                     gpuBuffer5.close();
                 }
                 Text3D.glyphBuffers[page] = null;
+            }
+            ByteBuffer uData = uniformData;
+            if (uData != null) {
+                MemoryUtil.memFree((Buffer)uData);
+                uniformData = null;
+            }
+            ByteBuffer gData = glyphData;
+            if (gData != null) {
+                MemoryUtil.memFree((Buffer)gData);
+                glyphData = null;
             }
             ByteBuffer byteBuffer = vertexData;
             if (byteBuffer == null) break block6;

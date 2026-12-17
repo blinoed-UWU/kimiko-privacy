@@ -21,6 +21,7 @@
  */
 package mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -75,22 +76,22 @@ implements TabListAnimationAccess {
         }
     }
 
-    @Inject(method={"render"}, at={@At(value="HEAD")}, require=0)
-    private void kimiko$beginTabAnimation(DrawContext graphics, int windowWidth, Scoreboard scoreboard, ScoreboardObjective objective, CallbackInfo ci) {
+    @WrapMethod(method={"render"}, require=0)
+    private void kimiko$wrapTabAnimation(DrawContext graphics, int windowWidth, Scoreboard scoreboard, ScoreboardObjective objective, Operation<Void> original) {
         this.kimiko$scaledForAnimation = BetterMinecraft.tabAnimationEnabled();
         if (!this.kimiko$scaledForAnimation) {
+            original.call(new Object[]{graphics, windowWidth, scoreboard, objective});
             return;
         }
         float scale = Math.max(0.01f, Math.min(1.15f, this.kimiko$currentScale()));
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate((float)windowWidth / 2.0f, 10.0f);
-        graphics.getMatrices().scale(scale, scale);
-        graphics.getMatrices().translate((float)(-windowWidth) / 2.0f, -10.0f);
-    }
-
-    @Inject(method={"render"}, at={@At(value="RETURN")}, require=0)
-    private void kimiko$endTabAnimation(DrawContext graphics, int windowWidth, Scoreboard scoreboard, ScoreboardObjective objective, CallbackInfo ci) {
-        if (this.kimiko$scaledForAnimation) {
+        try {
+            graphics.getMatrices().translate((float)windowWidth / 2.0f, 10.0f);
+            graphics.getMatrices().scale(scale, scale);
+            graphics.getMatrices().translate((float)(-windowWidth) / 2.0f, -10.0f);
+            original.call(new Object[]{graphics, windowWidth, scoreboard, objective});
+        }
+        finally {
             graphics.getMatrices().popMatrix();
             this.kimiko$scaledForAnimation = false;
         }

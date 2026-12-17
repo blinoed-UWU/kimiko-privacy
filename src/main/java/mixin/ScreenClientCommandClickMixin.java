@@ -23,14 +23,14 @@ import rtx.kimiko.api.chat.commands.CommandManager;
 public abstract class ScreenClientCommandClickMixin {
     @Inject(method={"runClickEventCommand"}, at={@At(value="HEAD")}, cancellable=true, require=1)
     private void kimiko$routeUnattendedClick(String command, Screen screen, CallbackInfo ci) {
-        if (ScreenClientCommandClickMixin.kimiko$dispatchLocal(command)) {
+        if (ScreenClientCommandClickMixin.kimiko$dispatchCommand(command)) {
             ci.cancel();
         }
     }
 
     @Inject(method={"sendChatCommand"}, at={@At(value="HEAD")}, cancellable=true, require=1)
     private void kimiko$routeSendCommand(String command, CallbackInfo ci) {
-        if (ScreenClientCommandClickMixin.kimiko$dispatchLocal(command)) {
+        if (ScreenClientCommandClickMixin.kimiko$dispatchCommand(command)) {
             ci.cancel();
         }
     }
@@ -42,12 +42,25 @@ public abstract class ScreenClientCommandClickMixin {
         }
     }
 
+    private static boolean kimiko$dispatchCommand(String command) {
+        if (command == null) {
+            return false;
+        }
+        CommandManager manager = CommandManager.get();
+        if (manager == null) {
+            return false;
+        }
+        String prefix = manager.getPrefix();
+        String candidate = prefix != null && prefix.startsWith("/") ? "/" + command : command;
+        return ScreenClientCommandClickMixin.kimiko$dispatchLocal(candidate);
+    }
+
     private static boolean kimiko$dispatchLocal(String text) {
         if (text == null) {
             return false;
         }
         CommandManager manager = CommandManager.get();
-        if (!manager.isClientCommand(text)) {
+        if (manager == null || !manager.isClientCommand(text)) {
             return false;
         }
         manager.executeRaw(text.substring(manager.getPrefix().length()));

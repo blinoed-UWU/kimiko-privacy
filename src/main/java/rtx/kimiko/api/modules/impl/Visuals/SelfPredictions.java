@@ -139,6 +139,7 @@ extends Module {
     private final List<LandingMarker> landingMarkers;
     @NotNull
     private final Vector4f projectionScratch;
+    private ClientWorld lastWorld;
     private static final int MAX_SIMULATION_TICKS = 300;
     private static final float MARKER_RADIUS = 10.5f;
     private static final float MARKER_POINTER_HEIGHT = 7.0f;
@@ -199,6 +200,7 @@ extends Module {
         this.projectilePaths.clear();
         this.landingInterpolations.clear();
         this.landingMarkers.clear();
+        this.lastWorld = null;
     }
 
     @EventHandler
@@ -213,7 +215,13 @@ extends Module {
         if (player == null || level == null) {
             this.projectilePaths.clear();
             this.landingInterpolations.clear();
+            this.lastWorld = null;
             return;
+        }
+        if (this.lastWorld != level) {
+            this.projectilePaths.clear();
+            this.landingInterpolations.clear();
+            this.lastWorld = level;
         }
         boolean landingEnabled = this.landingMarker.getValue();
         if (!landingEnabled) {
@@ -224,6 +232,9 @@ extends Module {
         Intrinsics.checkNotNullExpressionValue((Object)immediate2, (String)"bufferSource(...)");
         VertexConsumerProvider.Immediate provider = immediate2;
         if (event.getCamera() == null) {
+            if (this.mc.gameRenderer == null) {
+                return;
+            }
             Camera camera3 = this.mc.gameRenderer.getCamera();
             camera2 = camera3;
             Intrinsics.checkNotNullExpressionValue((Object)camera3, (String)"getMainCamera(...)");
@@ -262,6 +273,9 @@ extends Module {
             return;
         }
         DrawContext graphics = event.getGraphics();
+        if (graphics == null) {
+            return;
+        }
         RenderItem.beginFrame(graphics);
         Render2D.beginFrame(graphics);
         int gradientIndex = 0;
@@ -317,9 +331,7 @@ extends Module {
         if (points.size() < 2) {
             return;
         }
-        VertexConsumer vertexConsumer2 = provider.getBuffer(ClientPipelines.WORLD_PARTICLES_COLOR);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
         MatrixStack.Entry entry2 = stack.peek();
         Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
         MatrixStack.Entry pose = entry2;
@@ -336,13 +348,18 @@ extends Module {
             float fade = fadeProgress * fadeProgress * (3.0f - 2.0f * fadeProgress);
             int pointColor = ColorEngine.multAlpha(this.trajectoryColorAt((float)i * progressStep), fade);
             if (ColorEngine.alpha(previousColor) > 0 || ColorEngine.alpha(pointColor) > 0) {
+                if (consumer == null) {
+                    consumer = provider.getBuffer(ClientPipelines.WORLD_PARTICLES_COLOR);
+                }
                 this.emitRibbonSegment(consumer, pose, previousPoint, point, cameraPos, previousOffset, offset, previousColor, pointColor);
             }
             previousPoint = point;
             previousOffset = offset;
             previousColor = pointColor;
         }
-        provider.draw(ClientPipelines.WORLD_PARTICLES_COLOR);
+        if (consumer != null) {
+            provider.draw(ClientPipelines.WORLD_PARTICLES_COLOR);
+        }
     }
 
     private final Vec3d pathOffset(List<? extends Vec3d> points, int index, Vec3d cameraPos, Vec3d previousOffset) {
@@ -411,6 +428,9 @@ extends Module {
         Vec3d vec3d2 = interpolation.getPrevious().lerp(interpolation.getCurrent(), (double)partialTick).subtract(cameraPos);
         Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"subtract(...)");
         Vec3d pos = vec3d2;
+        if (event.getPositionMatrix() == null || event.getProjectionMatrix() == null) {
+            return;
+        }
         Vector4f projected = this.projectionScratch.set((float)pos.x, (float)pos.y, (float)pos.z, 1.0f);
         event.getPositionMatrix().transform(projected);
         event.getProjectionMatrix().transform(projected);

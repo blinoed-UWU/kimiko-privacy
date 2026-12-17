@@ -101,7 +101,7 @@ public final class WorldGuiCloseAnimation {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient mc = minecraftClient2;
-        if (mc.world == null || mc.player == null || mc.getWindow() == null || !hasWorldMatrices) {
+        if (mc.world == null || mc.player == null || mc.getWindow() == null || mc.getWindow().getFramebufferWidth() <= 0 || mc.getWindow().getFramebufferHeight() <= 0 || !hasWorldMatrices) {
             WorldGuiCloseAnimation.cancel();
             return;
         }
@@ -202,7 +202,7 @@ public final class WorldGuiCloseAnimation {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient mc = minecraftClient2;
-        if (mc.world == null || mc.gameRenderer == null || mc.getWindow() == null) {
+        if (mc.world == null || mc.gameRenderer == null || mc.getWindow() == null || mc.getWindow().getFramebufferWidth() <= 0 || mc.getWindow().getFramebufferHeight() <= 0) {
             return;
         }
         Camera camera2 = mc.gameRenderer.getCamera();

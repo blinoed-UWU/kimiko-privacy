@@ -22,6 +22,7 @@ import mods.acountswiher.ru.vidtu.ias.screen.AccountScreen;
 import mods.acountswiher.ru.vidtu.ias.screen.MultiLineLabelCompat;
 import mods.acountswiher.ru.vidtu.ias.screen.PopupBox;
 import mods.acountswiher.ru.vidtu.ias.screen.PopupButton;
+import mods.acountswiher.ru.vidtu.ias.utils.exceptions.FriendlyException;
 import net.minecraft.util.Formatting;
 import net.minecraft.text.Text;
 import net.minecraft.client.MinecraftClient;
@@ -39,7 +40,7 @@ implements LoginHandler {
     private Text stage = Text.translatable((String)"ias.login.initializing").copy().formatted(Formatting.YELLOW);
     private MultiLineLabelCompat label = MultiLineLabelCompat.EMPTY;
     private PopupBox password;
-    private CompletableFuture<String> passwordFuture;
+    private volatile CompletableFuture<String> passwordFuture;
     private MultiLineLabelCompat passwordTip = MultiLineLabelCompat.EMPTY;
     private MultiLineLabelCompat errorNote = MultiLineLabelCompat.EMPTY;
     private float error = Float.NaN;
@@ -107,22 +108,38 @@ implements LoginHandler {
 
     @Override
     public CompletableFuture<String> password() {
-        if (this.passwordFuture != null) {
-            return this.passwordFuture;
+        CompletableFuture<String> existing = this.passwordFuture;
+        if (existing != null) {
+            return existing;
         }
-        this.passwordFuture = new CompletableFuture();
-        this.passwordFuture.whenComplete((value, throwable) -> {
-            this.password = null;
-            this.passwordTip = MultiLineLabelCompat.EMPTY;
-            this.passwordFuture = null;
-            if (this.client != null) {
-                this.client.execute(this::init);
+        CompletableFuture<String> future = new CompletableFuture<String>();
+        this.passwordFuture = future;
+        future.whenComplete((value, throwable) -> {
+            MinecraftClient mc = this.client;
+            if (mc != null) {
+                mc.execute(() -> {
+                    this.password = null;
+                    this.passwordTip = MultiLineLabelCompat.EMPTY;
+                    this.passwordFuture = null;
+                    if (mc.currentScreen == this) {
+                        this.init();
+                    }
+                });
+            } else {
+                this.password = null;
+                this.passwordTip = MultiLineLabelCompat.EMPTY;
+                this.passwordFuture = null;
             }
         });
-        if (this.client != null) {
-            this.client.execute(this::init);
+        MinecraftClient mc = this.client;
+        if (mc != null) {
+            mc.execute(() -> {
+                if (mc.currentScreen == this) {
+                    this.init();
+                }
+            });
         }
-        return this.passwordFuture;
+        return future;
     }
 
     @Override
@@ -152,7 +169,9 @@ implements LoginHandler {
             }
             Object object = this.lock;
             synchronized (object) {
-                this.stage = Text.translatable((String)"ias.error").copy().formatted(Formatting.RED);
+                FriendlyException friendly = FriendlyException.friendlyInChain(error);
+                String key = friendly != null ? friendly.key() : "ias.error";
+                this.stage = Text.translatable((String)key).copy().formatted(Formatting.RED);
                 this.label = MultiLineLabelCompat.EMPTY;
                 this.error = 1.0f;
             }

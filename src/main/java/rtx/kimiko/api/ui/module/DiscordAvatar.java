@@ -66,9 +66,9 @@ public final class DiscordAvatar {
     @Nullable
     private static volatile BufferedImage decoded;
     @Nullable
-    private static String loadedUrl;
+    private static volatile String loadedUrl;
     @Nullable
-    private static String textureId;
+    private static volatile String textureId;
 
     private DiscordAvatar() {
     }
@@ -142,6 +142,9 @@ public final class DiscordAvatar {
     }
 
     private final void upload(BufferedImage img) {
+        if (state != State.UPLOADING) {
+            return;
+        }
         try {
             int w = img.getWidth();
             int h = img.getHeight();
@@ -201,6 +204,9 @@ public final class DiscordAvatar {
                 CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
             }
             BufferedImage img = bufferedImage;
+            if (!Intrinsics.areEqual((Object)$url, (Object)loadedUrl)) {
+                return;
+            }
             if (img != null) {
                 decoded = img;
                 state = State.DECODED;
@@ -209,7 +215,9 @@ public final class DiscordAvatar {
             }
         }
         catch (Exception ex) {
-            state = State.FAILED;
+            if (Intrinsics.areEqual((Object)$url, (Object)loadedUrl)) {
+                state = State.FAILED;
+            }
         }
     }
 

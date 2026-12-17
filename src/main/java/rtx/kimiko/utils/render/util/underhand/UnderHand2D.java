@@ -62,6 +62,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -142,10 +143,9 @@ public final class UnderHand2D {
     }
 
     private final void begin(Framebuffer main) {
+        this.discardBuilders();
         this.active = true;
         this.frameTarget = main;
-        this.rectBuilder = null;
-        this.textBuilders.clear();
     }
 
     public final void barrier() {
@@ -163,7 +163,7 @@ public final class UnderHand2D {
         if (builder == null) {
             this.rectBuilder = builder = new BufferBuilder(this.rectBytes, VertexFormat.DrawMode.QUADS, RECT_FORMAT);
         }
-        float r = Math.min(radius, Math.min(w, h) * 0.5f);
+        float r = Math.max(0.0f, Math.min(radius, Math.min(w, h) * 0.5f));
         int hw = Math.min(Short.MAX_VALUE, Math.round(w * 8.0f));
         int hh = Math.min(Short.MAX_VALUE, Math.round(h * 8.0f));
         builder.vertex(x, y, r).texture(0.0f, 0.0f).overlay(hw, hh).color(argb);
@@ -265,25 +265,27 @@ public final class UnderHand2D {
             Intrinsics.checkNotNullExpressionValue((Object)commandEncoder, (String)"createCommandEncoder(...)");
             CommandEncoder encoder = commandEncoder;
             BufferBuilder builder = this.rectBuilder;
+            this.rectBuilder = null;
             if (builder != null) {
                 this.drawMesh(encoder, main, "rect", builder.endNullable(), RECT_PIPELINE, null, proj, transforms);
-                this.rectBuilder = null;
             }
-            for (Map.Entry<Fonts, BufferBuilder> entry : this.textBuilders.entrySet()) {
-                Fonts key = entry.getKey();
-                BufferBuilder value = entry.getValue();
-                BuiltBuffer mesh = value.endNullable();
-                GpuTextureView texture = this.resolveFontTexture(key);
-                if (texture == null) {
-                    BuiltBuffer builtBuffer2 = mesh;
-                    if (builtBuffer2 != null) {
-                        builtBuffer2.close();
+            if (!this.textBuilders.isEmpty()) {
+                LinkedHashMap<Fonts, BufferBuilder> snapshot = new LinkedHashMap<Fonts, BufferBuilder>(this.textBuilders);
+                this.textBuilders.clear();
+                for (Map.Entry<Fonts, BufferBuilder> entry : snapshot.entrySet()) {
+                    Fonts key = entry.getKey();
+                    BufferBuilder value = entry.getValue();
+                    BuiltBuffer mesh = value.endNullable();
+                    GpuTextureView texture = this.resolveFontTexture(key);
+                    if (texture == null) {
+                        if (mesh != null) {
+                            mesh.close();
+                        }
+                        continue;
                     }
-                    continue;
+                    this.drawMesh(encoder, main, "text_" + key.id(), mesh, MsdfTextRenderer.MSDF_PIPELINE, texture, proj, transforms);
                 }
-                this.drawMesh(encoder, main, "text_" + key.id(), mesh, MsdfTextRenderer.MSDF_PIPELINE, texture, proj, transforms);
             }
-            this.textBuilders.clear();
         }
         catch (Throwable throwable) {
             this.discardBuilders();
@@ -302,6 +304,10 @@ public final class UnderHand2D {
             ByteBuffer byteBuffer = mesh.getBuffer();
             Intrinsics.checkNotNullExpressionValue((Object)byteBuffer, (String)"vertexBuffer(...)");
             ByteBuffer vertices = byteBuffer;
+            GpuTextureView targetColor = main.getColorAttachmentView();
+            if (indexCount <= 0 || vertices.remaining() <= 0 || targetColor == null) {
+                return;
+            }
             GpuBuffer vb = this.ensureVertexBuffer(key, vertices.remaining());
             if (vb == null) {
                 return;
@@ -314,9 +320,7 @@ public final class UnderHand2D {
             Intrinsics.checkNotNullExpressionValue((Object)gpuBuffer2, (String)"getBuffer(...)");
             GpuBuffer indices = gpuBuffer2;
             Supplier<String> supplier = () -> UnderHand2D.drawMesh$lambda$0(key);
-            GpuTextureView gpuTextureView = main.getColorAttachmentView();
-            Intrinsics.checkNotNull((Object)gpuTextureView);
-            AutoCloseable autoCloseable = (AutoCloseable)encoder.createRenderPass(supplier, gpuTextureView, OptionalInt.empty());
+            AutoCloseable autoCloseable = (AutoCloseable)encoder.createRenderPass(supplier, targetColor, OptionalInt.empty());
             Throwable throwable = null;
             try {
                 RenderPass pass = (RenderPass)autoCloseable;
@@ -363,35 +367,45 @@ public final class UnderHand2D {
     }
 
     private final GpuTextureView resolveFontTexture(Fonts fontName) {
-        MsdfFont msdfFont = MsdfFonts.get(fontName);
-        if (msdfFont == null) {
+        MsdfFont font = MsdfFonts.get(fontName);
+        if (font == null) {
             return null;
         }
-        MsdfFont font = msdfFont;
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        AbstractTexture abstractTexture3 = mc.getTextureManager().getTexture(font.atlasTexture());
-        Intrinsics.checkNotNullExpressionValue((Object)abstractTexture3, (String)"getTexture(...)");
-        AbstractTexture texture = abstractTexture3;
-        return texture.getGlTextureView();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getTextureManager() == null) {
+            return null;
+        }
+        AbstractTexture texture = mc.getTextureManager().getTexture(font.atlasTexture());
+        return texture != null ? texture.getGlTextureView() : null;
     }
 
     private final void discardBuilders() {
         BufferBuilder builder = this.rectBuilder;
+        this.rectBuilder = null;
         if (builder != null) {
-            BuiltBuffer builtBuffer2 = builder.endNullable();
-            if (builtBuffer2 != null) {
-                builtBuffer2.close();
+            try {
+                BuiltBuffer builtBuffer2 = builder.endNullable();
+                if (builtBuffer2 != null) {
+                    builtBuffer2.close();
+                }
             }
-            this.rectBuilder = null;
+            catch (Throwable ignored) {
+            }
         }
-        for (BufferBuilder value : this.textBuilders.values()) {
-            BuiltBuffer builtBuffer3 = value.endNullable();
-            if (builtBuffer3 == null) continue;
-            builtBuffer3.close();
+        if (!this.textBuilders.isEmpty()) {
+            ArrayList<BufferBuilder> builders = new ArrayList<BufferBuilder>(this.textBuilders.values());
+            this.textBuilders.clear();
+            for (BufferBuilder value : builders) {
+                try {
+                    BuiltBuffer builtBuffer3 = value.endNullable();
+                    if (builtBuffer3 != null) {
+                        builtBuffer3.close();
+                    }
+                }
+                catch (Throwable ignored) {
+                }
+            }
         }
-        this.textBuilders.clear();
     }
 
     private static final String drawMesh$lambda$0(String $key) {

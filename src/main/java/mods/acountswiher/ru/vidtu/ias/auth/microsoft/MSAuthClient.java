@@ -44,13 +44,13 @@ implements Closeable {
     private final Crypt crypt;
     @NotNull
     private final CreateHandler handler;
-    private DeviceAuth auth;
+    private volatile DeviceAuth auth;
     @Nullable
-    private Instant expire;
+    private volatile Instant expire;
     @Nullable
-    private Instant poll;
+    private volatile Instant poll;
     @Nullable
-    private ScheduledFuture<?> task;
+    private volatile ScheduledFuture<?> task;
 
     @Contract(pure=true)
     public MSAuthClient(@NotNull Crypt crypt, @NotNull CreateHandler handler) {
@@ -84,6 +84,11 @@ implements Closeable {
                 this.close();
                 return;
             }
+            if (this.expire != null && Instant.now().isAfter(this.expire)) {
+                this.close();
+                this.handler.error(new FriendlyException("Device auth code expired.", "ias.error.cancel"));
+                return;
+            }
             try {
                 ms = MSAuth.dacToMsaMsr(this.auth.device());
             }
@@ -92,7 +97,9 @@ implements Closeable {
                     return;
                 }
                 this.close();
-                this.handler.error(new RuntimeException("HTTP polling error.", t2));
+                if (!this.handler.cancelled()) {
+                    this.handler.error(new RuntimeException("HTTP polling error.", t2));
+                }
                 return;
             }
             this.close();
@@ -197,19 +204,24 @@ implements Closeable {
                 MicrosoftAccount account = new MicrosoftAccount(this.crypt.insecure(), uuid, name, (byte[])data.get());
                 this.handler.success(account);
             }, IAS.executor()).exceptionallyAsync((Throwable t) -> {
-                this.handler.error(new RuntimeException("Unable to create an MS account.", t));
+                if (!this.handler.cancelled()) {
+                    this.handler.error(new RuntimeException("Unable to create an MS account.", t));
+                }
                 return null;
             }, IAS.executor());
         }
         catch (Throwable t3) {
-            this.handler.error(new RuntimeException("Unable to finalize MS auth.", t3));
+            if (!this.handler.cancelled()) {
+                this.handler.error(new RuntimeException("Unable to finalize MS auth.", t3));
+            }
         }
     }
 
     @Override
     public void close() {
-        if (this.task != null) {
-            this.task.cancel(false);
+        ScheduledFuture<?> current = this.task;
+        if (current != null) {
+            current.cancel(false);
             this.task = null;
         }
     }

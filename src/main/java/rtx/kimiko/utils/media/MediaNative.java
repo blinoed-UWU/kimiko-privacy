@@ -9,6 +9,7 @@ import com.sun.jna.Native;
 import kotlin.jvm.JvmStatic;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import recovery.privacy.NetworkPolicy;
 
 import java.io.InputStream;
 import java.net.URI;
@@ -50,6 +51,10 @@ public final class MediaNative {
     // Linux   -> MPRIS media session + pure-Java radio engine.
     private static final boolean IS_WINDOWS =
             System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+    private static final HttpClient LYRICS_HTTP = NetworkPolicy.redirects(
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)),
+            HttpClient.Redirect.NORMAL
+    ).build();
     @Nullable
     private static Boolean available;
     private static OptMediaLibrary optMedia;
@@ -58,6 +63,7 @@ public final class MediaNative {
 
     private static volatile String currentTitle = "";
     private static volatile String currentArtist = "";
+    private static volatile String currentAlbumTitle = "";
     private static volatile String currentAppId = "";
     private static volatile boolean isPlaying = false;
     private static volatile long currentDurationMs = 0L;
@@ -107,8 +113,9 @@ public final class MediaNative {
             }
             Path tempDll = Files.createTempFile("OptMedia_", ".dll");
             tempDll.toFile().deleteOnExit();
-            Files.copy(in, tempDll, StandardCopyOption.REPLACE_EXISTING);
-            in.close();
+            try (InputStream stream = in) {
+                Files.copy(stream, tempDll, StandardCopyOption.REPLACE_EXISTING);
+            }
 
             Map<String, Object> options = new HashMap<>();
             options.put(Library.OPTION_ALLOW_OBJECTS, Boolean.TRUE);
@@ -157,11 +164,13 @@ public final class MediaNative {
         }
         currentTitle = "";
         currentArtist = "";
+        currentAlbumTitle = "";
         currentAppId = "";
         isPlaying = false;
         currentDurationMs = 0L;
         currentPositionMs = 0L;
         currentThumbnail = null;
+        lastThumbnailHash = 0;
     }
 
     private static void poll() {
@@ -176,25 +185,35 @@ public final class MediaNative {
         try {
             MprisMediaSession.Track t = MprisMediaSession.poll();
             if (t == null || t.isEmpty()) {
-                if (isPlaying || !currentTitle.isEmpty() || !currentAppId.isEmpty()) {
+                if (isPlaying || !currentTitle.isEmpty() || !currentAlbumTitle.isEmpty() || !currentAppId.isEmpty()) {
                     isPlaying = false;
                     currentTitle = "";
                     currentArtist = "";
+                    currentAlbumTitle = "";
                     currentAppId = "";
                     currentDurationMs = 0L;
                     currentPositionMs = 0L;
                     revision++;
                 }
+                if (currentThumbnail != null || !lastArtUrl.isEmpty()) {
+                    currentThumbnail = null;
+                    lastThumbnailHash = 0;
+                    lastArtUrl = "";
+                    thumbnailVersion++;
+                }
                 return;
             }
             boolean trackChanged = !Objects.equals(t.title, currentTitle)
                     || !Objects.equals(t.artist, currentArtist)
+                    || !Objects.equals(t.album, currentAlbumTitle)
+                    || !Objects.equals(t.source, currentAppId)
                     || t.playing != isPlaying
                     || t.durationMs != currentDurationMs;
 
             if (trackChanged) {
                 currentTitle = t.title;
                 currentArtist = t.artist;
+                currentAlbumTitle = t.album;
                 currentAppId = t.source;
                 isPlaying = t.playing;
                 currentDurationMs = t.durationMs;
@@ -214,7 +233,7 @@ public final class MediaNative {
                         thumbnailVersion++;
                     }
                 }
-            } else if (currentThumbnail != null && (t.title == null || t.title.isEmpty())) {
+            } else if (currentThumbnail != null || !lastArtUrl.isEmpty()) {
                 currentThumbnail = null;
                 lastThumbnailHash = 0;
                 lastArtUrl = "";
@@ -230,45 +249,47 @@ public final class MediaNative {
             OptMediaArtist artist = new OptMediaArtist();
             boolean ok = optMedia.GetCurrentMediaInfo(artist);
             if (ok) {
-                String t = artist.getTitle();
-                String a = artist.getArtist();
-                String app = artist.getSource();
-                boolean playing = artist.isPlaying();
-                long dur = Math.max(0L, artist.durationMs);
-                long pos = Math.max(0L, artist.positionMs);
-                byte[] art = artist.getAlbumArt();
+                try {
+                    String t = artist.getTitle();
+                    String a = artist.getArtist();
+                    String app = artist.getSource();
+                    boolean playing = artist.isPlaying();
+                    long dur = Math.max(0L, artist.durationMs);
+                    long pos = Math.max(0L, artist.positionMs);
+                    byte[] art = artist.getAlbumArt();
 
-                boolean trackChanged = !Objects.equals(t, currentTitle)
-                        || !Objects.equals(a, currentArtist)
-                        || playing != isPlaying
-                        || dur != currentDurationMs;
+                    boolean trackChanged = !Objects.equals(t, currentTitle)
+                            || !Objects.equals(a, currentArtist)
+                            || playing != isPlaying
+                            || dur != currentDurationMs;
 
-                if (trackChanged) {
-                    currentTitle = t;
-                    currentArtist = a;
-                    currentAppId = app;
-                    isPlaying = playing;
-                    currentDurationMs = dur;
-                    currentPositionMs = pos;
-                    revision++;
-                } else {
-                    currentPositionMs = pos;
-                }
+                    if (trackChanged) {
+                        currentTitle = t;
+                        currentArtist = a;
+                        currentAppId = app;
+                        isPlaying = playing;
+                        currentDurationMs = dur;
+                        currentPositionMs = pos;
+                        revision++;
+                    } else {
+                        currentPositionMs = pos;
+                    }
 
-                if (art != null && art.length > 0) {
-                    int h = Arrays.hashCode(art);
-                    if (h != lastThumbnailHash) {
-                        lastThumbnailHash = h;
-                        currentThumbnail = art;
+                    if (art != null && art.length > 0) {
+                        int h = Arrays.hashCode(art);
+                        if (h != lastThumbnailHash) {
+                            lastThumbnailHash = h;
+                            currentThumbnail = art;
+                            thumbnailVersion++;
+                        }
+                    } else if (currentThumbnail != null && (t == null || t.isEmpty())) {
+                        currentThumbnail = null;
+                        lastThumbnailHash = 0;
                         thumbnailVersion++;
                     }
-                } else if (currentThumbnail != null && (t == null || t.isEmpty())) {
-                    currentThumbnail = null;
-                    lastThumbnailHash = 0;
-                    thumbnailVersion++;
+                } finally {
+                    optMedia.FreeMediaInfo(artist);
                 }
-
-                optMedia.FreeMediaInfo(artist);
             } else {
                 if (isPlaying) {
                     isPlaying = false;
@@ -312,7 +333,7 @@ public final class MediaNative {
     @JvmStatic
     @Nullable
     public static String nativeAlbumTitle() {
-        return "";
+        return currentAlbumTitle;
     }
 
     @JvmStatic
@@ -592,10 +613,7 @@ public final class MediaNative {
             return null;
         }
         try {
-            HttpClient client = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofSeconds(4))
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build();
+            HttpClient client = LYRICS_HTTP;
 
             String cleanArtist = cleanArtistName(artist);
             String cleanTitle = cleanLyricsTitle(title, cleanArtist);
@@ -722,9 +740,11 @@ public final class MediaNative {
         int cumWeight = 0;
         for (int i = 0; i < validLines.size(); i++) {
             double t = intro + ((double) cumWeight / totalWeight) * singTime;
-            int m = (int) (t / 60.0);
-            double s = t % 60.0;
-            sb.append(String.format(Locale.ROOT, "[%02d:%05.2f]%s\n", m, s, validLines.get(i)));
+            long centis = Math.round(t * 100.0);
+            long m = centis / 6000L;
+            long s = (centis / 100L) % 60L;
+            long cs = centis % 100L;
+            sb.append(String.format(Locale.ROOT, "[%02d:%02d.%02d]%s\n", m, s, cs, validLines.get(i)));
             cumWeight += weights[i];
         }
         return sb.toString();
@@ -738,19 +758,22 @@ public final class MediaNative {
                     .timeout(Duration.ofSeconds(5))
                     .GET()
                     .build();
-            HttpResponse<String> resp = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> resp = NetworkPolicy.send(client, request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 200) {
                 String body = resp.body();
                 if (body == null || body.isBlank()) return null;
 
+                JsonElement root = JsonParser.parseString(body);
                 if (isArray) {
-                    JsonArray arr = JsonParser.parseString(body).getAsJsonArray();
+                    if (!root.isJsonArray()) return null;
+                    JsonArray arr = root.getAsJsonArray();
                     // 1. Try to find syncedLyrics first
                     for (JsonElement e : arr) {
                         if (e.isJsonObject()) {
                             JsonObject o = e.getAsJsonObject();
-                            if (o.has("syncedLyrics") && !o.get("syncedLyrics").isJsonNull()) {
-                                String synced = o.get("syncedLyrics").getAsString();
+                            JsonElement syncedEl = o.get("syncedLyrics");
+                            if (syncedEl != null && syncedEl.isJsonPrimitive()) {
+                                String synced = syncedEl.getAsString();
                                 if (synced != null && !synced.isBlank()) return synced;
                             }
                         }
@@ -759,8 +782,9 @@ public final class MediaNative {
                     for (JsonElement e : arr) {
                         if (e.isJsonObject()) {
                             JsonObject o = e.getAsJsonObject();
-                            if (o.has("plainLyrics") && !o.get("plainLyrics").isJsonNull()) {
-                                String plain = o.get("plainLyrics").getAsString();
+                            JsonElement plainEl = o.get("plainLyrics");
+                            if (plainEl != null && plainEl.isJsonPrimitive()) {
+                                String plain = plainEl.getAsString();
                                 if (plain != null && !plain.isBlank()) {
                                     return plainToLrc(plain, durationSeconds);
                                 }
@@ -768,13 +792,16 @@ public final class MediaNative {
                         }
                     }
                 } else {
-                    JsonObject o = JsonParser.parseString(body).getAsJsonObject();
-                    if (o.has("syncedLyrics") && !o.get("syncedLyrics").isJsonNull()) {
-                        String synced = o.get("syncedLyrics").getAsString();
+                    if (!root.isJsonObject()) return null;
+                    JsonObject o = root.getAsJsonObject();
+                    JsonElement syncedEl = o.get("syncedLyrics");
+                    if (syncedEl != null && syncedEl.isJsonPrimitive()) {
+                        String synced = syncedEl.getAsString();
                         if (synced != null && !synced.isBlank()) return synced;
                     }
-                    if (o.has("plainLyrics") && !o.get("plainLyrics").isJsonNull()) {
-                        String plain = o.get("plainLyrics").getAsString();
+                    JsonElement plainEl = o.get("plainLyrics");
+                    if (plainEl != null && plainEl.isJsonPrimitive()) {
+                        String plain = plainEl.getAsString();
                         if (plain != null && !plain.isBlank()) {
                             return plainToLrc(plain, durationSeconds);
                         }
@@ -838,6 +865,9 @@ public final class MediaNative {
 
     @JvmStatic
     public static void nativeRadioSetVolume(float volume) {
+        if (!Float.isFinite(volume)) {
+            return;
+        }
         radioVolume = Math.max(0.0f, Math.min(1.0f, volume));
         JavaRadioPlayer.setVolume(radioVolume);
     }

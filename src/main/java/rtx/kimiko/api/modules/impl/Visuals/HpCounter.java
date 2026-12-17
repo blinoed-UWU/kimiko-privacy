@@ -72,6 +72,8 @@ extends Module {
     @NotNull
     private final Vector4f projectionScratch = new Vector4f();
     private int nextOffset;
+    @Nullable
+    private ClientWorld lastWorld;
     private static final long LIFETIME_MS = 900L;
     private static final int DAMAGE_COLOR = -46531;
     private static final int HEAL_COLOR = -12659877;
@@ -89,6 +91,7 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        this.lastWorld = null;
         this.healthByEntity.clear();
         this.numbers.clear();
         this.screenNumbers.clear();
@@ -103,9 +106,18 @@ extends Module {
         ClientPlayerEntity player = this.mc.player;
         ClientWorld level = this.mc.world;
         if (player == null || level == null) {
+            this.lastWorld = null;
             this.healthByEntity.clear();
             this.numbers.clear();
+            this.screenNumbers.clear();
             return;
+        }
+        if (this.lastWorld != level) {
+            this.lastWorld = level;
+            this.healthByEntity.clear();
+            this.numbers.clear();
+            this.screenNumbers.clear();
+            this.nextOffset = 0;
         }
         long now = System.currentTimeMillis();
         for (AbstractClientPlayerEntity other : level.getPlayers()) {
@@ -114,9 +126,12 @@ extends Module {
             Float previous = this.healthByEntity.put(other.getId(), Float.valueOf(health));
             if (previous == null || Math.abs(health - previous.floatValue()) < 0.01f || !this.isVisible((PlayerEntity)other)) continue;
             float change = health - previous.floatValue();
-            int n = this.nextOffset++;
-            Vec3d offset = OFFSETS[n % OFFSETS.length];
+            int n = Math.floorMod(this.nextOffset++, OFFSETS.length);
+            Vec3d offset = OFFSETS[n];
             Vec3d position = other.getEntityPos().add(offset.x, (double)other.getHeight() * 0.55 + offset.y, offset.z);
+            if (this.numbers.size() >= 128) {
+                this.numbers.remove(0);
+            }
             this.numbers.add(new FloatingNumber(position, Math.abs(change), change > 0.0f, now));
         }
         this.healthByEntity.keySet().removeIf(id -> level.getEntityById(id.intValue()) == null);
@@ -134,12 +149,18 @@ extends Module {
         if (player == null || level == null || this.numbers.isEmpty()) {
             return;
         }
+        Matrix4f positionMatrix = event.getPositionMatrix();
+        Matrix4f projectionMatrix = event.getProjectionMatrix();
+        if (positionMatrix == null || projectionMatrix == null) {
+            return;
+        }
+        if (event.getCamera() == null && this.mc.gameRenderer == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
         Vec3d vec3d2 = event.getCamera() == null ? this.mc.gameRenderer.getCamera().getCameraPos() : event.getCamera().getCameraPos();
         Intrinsics.checkNotNull((Object)vec3d2);
         Vec3d cameraPos = vec3d2;
-        Matrix4f positionMatrix = event.getPositionMatrix();
-        Matrix4f projectionMatrix = event.getProjectionMatrix();
         float screenWidth = Position.Companion.screenWidth();
         float screenHeight = Position.Companion.screenHeight();
         for (FloatingNumber number : this.numbers) {
@@ -150,7 +171,7 @@ extends Module {
             float x = (projected.x / projected.w * 0.5f + 0.5f) * screenWidth;
             float screenY = (1.0f - (projected.y / projected.w * 0.5f + 0.5f)) * screenHeight;
             if (!Float.isFinite(x) || !Float.isFinite(screenY)) continue;
-            float distance = (float)Math.sqrt(cameraPos.squaredDistanceTo(number.getPosition()));
+            float distance = Math.max(0.01f, (float)Math.sqrt(cameraPos.squaredDistanceTo(number.getPosition())));
             this.screenNumbers.add(new ScreenNumber(number, x, screenY, progress, MathHelper.clamp((float)(7.0f / distance), (float)0.38f, (float)1.05f)));
         }
     }
@@ -161,6 +182,9 @@ extends Module {
             return;
         }
         DrawContext graphics = event.getGraphics();
+        if (graphics == null) {
+            return;
+        }
         Render2D.beginFrame(graphics);
         for (ScreenNumber screenNumber : this.screenNumbers) {
             FloatingNumber number = screenNumber.getNumber();

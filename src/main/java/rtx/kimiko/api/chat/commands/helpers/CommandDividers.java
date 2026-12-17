@@ -90,7 +90,7 @@ public final class CommandDividers {
         int count = Math.max(3, lineCount);
         int titleWidth = mc.textRenderer.getWidth(title);
         int starWidth = mc.textRenderer.getWidth(STAR);
-        int lineCharWidth = mc.textRenderer.getWidth(LINE_CHAR);
+        int lineCharWidth = Math.max(1, mc.textRenderer.getWidth(LINE_CHAR));
         int widthDiff = titleWidth - starWidth;
         int extraPixelsPerSide = widthDiff / 2;
         int extraCharsPerSide = Math.max(0, (extraPixelsPerSide + lineCharWidth - 1) / lineCharWidth);
@@ -125,7 +125,7 @@ public final class CommandDividers {
         }
         int count = Math.max(3, lineCount);
         int starWidth = mc.textRenderer.getWidth(STAR);
-        int lineCharWidth = mc.textRenderer.getWidth(LINE_CHAR);
+        int lineCharWidth = Math.max(1, mc.textRenderer.getWidth(LINE_CHAR));
         int widthDiff = titleWidth - starWidth;
         int extraPixelsPerSide = widthDiff / 2;
         int extraCharsPerSide = Math.max(0, (extraPixelsPerSide + lineCharWidth - 1) / lineCharWidth);
@@ -183,7 +183,7 @@ public final class CommandDividers {
             maxContentWidth = width;
         }
         int diamondWidth = mc.textRenderer.getWidth(DIAMOND);
-        int lineCharWidth = mc.textRenderer.getWidth(LINE_CHAR);
+        int lineCharWidth = Math.max(1, mc.textRenderer.getWidth(LINE_CHAR));
         int spaceWidth = mc.textRenderer.getWidth(" ");
         int titleWidth = mc.textRenderer.getWidth(title);
         int fixedWidth = 2 * diamondWidth + 4 * spaceWidth + titleWidth;

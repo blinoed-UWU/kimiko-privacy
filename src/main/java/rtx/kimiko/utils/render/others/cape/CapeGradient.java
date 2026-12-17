@@ -122,13 +122,14 @@ public final class CapeGradient {
         if (initialized || failed) {
             return;
         }
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getResourceManager() == null || mc.getTextureManager() == null) {
+            return;
+        }
         initialized = true;
         try {
-            NativeImageBackedTexture dynamicTexture;
-            NativeImage canvas;
             int p;
             int n2;
-            MinecraftClient mc = MinecraftClient.getInstance();
             Resource res = mc.getResourceManager().getResourceOrThrow(BASE_TEXTURE);
             NativeImage image;
             try (InputStream is = res.getInputStream()) {
@@ -200,9 +201,25 @@ public final class CapeGradient {
                 }
             }
             this.buildDynamicIndex();
-            work = canvas = new NativeImage(baseW, baseH, false);
-            texture = dynamicTexture = new NativeImageBackedTexture(CapeGradient::ensureInit$lambda$1, canvas);
-            mc.getTextureManager().registerTexture(DYNAMIC_TEXTURE, (AbstractTexture)dynamicTexture);
+            NativeImage canvas = new NativeImage(baseW, baseH, false);
+            NativeImageBackedTexture dynamicTexture = null;
+            boolean registered = false;
+            try {
+                dynamicTexture = new NativeImageBackedTexture(CapeGradient::ensureInit$lambda$1, canvas);
+                mc.getTextureManager().registerTexture(DYNAMIC_TEXTURE, (AbstractTexture)dynamicTexture);
+                registered = true;
+            }
+            finally {
+                if (!registered) {
+                    if (dynamicTexture != null) {
+                        dynamicTexture.close();
+                    } else {
+                        canvas.close();
+                    }
+                }
+            }
+            work = canvas;
+            texture = dynamicTexture;
             dynamicAsset = (AssetInfo.TextureAsset)new AssetInfo.TextureAssetInfo(DYNAMIC_ASSET_ID, DYNAMIC_TEXTURE);
             this.recolor(true);
         }
@@ -245,6 +262,9 @@ public final class CapeGradient {
         }
         lastSig = sig;
         int[] pal = ClientAccent.currentPalette();
+        if (pal == null || pal.length == 0) {
+            return;
+        }
         int cA = pal[0] & 0xFFFFFF;
         int cB = pal[pal.length - 1] & 0xFFFFFF;
         int rA = cA >> 16 & 0xFF;
@@ -313,6 +333,9 @@ public final class CapeGradient {
 
     private final int colorSignature() {
         int[] pal = ClientAccent.currentPalette();
+        if (pal == null || pal.length == 0) {
+            return 0;
+        }
         return (pal[0] & 0xFFFFFF) * 31 + (pal[pal.length - 1] & 0xFFFFFF);
     }
 

@@ -67,7 +67,9 @@ extends Screen {
     }
 
     public void close() {
-        this.client.setScreen((Screen)this.parent);
+        if (this.client != null) {
+            this.client.setScreen((Screen)this.parent);
+        }
     }
 
     public boolean keyPressed(KeyInput event) {
@@ -116,7 +118,10 @@ extends Screen {
     }
 
     private void save() {
-        if (this.name == null) {
+        if (this.locked || this.name == null) {
+            return;
+        }
+        if (this.done != null && !this.done.active) {
             return;
         }
         String value = this.name.getText().trim();
@@ -139,11 +144,12 @@ extends Screen {
         this.locked = true;
         this.updateButton(false);
         MSAuth.nameToMcp(value).whenCompleteAsync((profile, throwable) -> {
+            if (this.client == null || this.client.currentScreen != this) {
+                return;
+            }
             UUID skin = profile != null ? profile.uuid() : null;
             this.parent.addOrReplace(this.original, new OfflineAccount(value, skin));
-            if (this.client != null) {
-                this.client.setScreen((Screen)this.parent);
-            }
+            this.client.setScreen((Screen)this.parent);
         }, (Executor)this.client);
     }
 

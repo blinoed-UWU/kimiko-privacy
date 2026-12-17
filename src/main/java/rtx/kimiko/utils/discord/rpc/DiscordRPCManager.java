@@ -65,6 +65,8 @@ public final class DiscordRPCManager {
     @NotNull
     private static volatile String username;
     private static volatile boolean linuxMode;
+    @Nullable
+    private static volatile DiscordEventHandlers eventHandlers;
 
     private DiscordRPCManager() {
     }
@@ -104,16 +106,25 @@ public final class DiscordRPCManager {
             catch (Throwable throwable) {
                 running = false;
                 linuxMode = false;
+                shutdownHook = null;
+                try {
+                    LinuxDiscordRpc.shutdown();
+                }
+                catch (Throwable ignored) {
+                }
                 STARTED.set(false);
             }
             return;
         }
+        boolean nativeInitialized = false;
         try {
             Thread hook;
             DiscordNativeLoader.prepare();
             startedAt = System.currentTimeMillis() / 1000L;
             DiscordEventHandlers handlers = new DiscordEventHandlers.Builder().ready(DiscordRPCManager::start$lambda$0).build();
+            eventHandlers = handlers;
             DiscordRPC.INSTANCE.Discord_Initialize(CLIENT_ID, handlers, true, "");
+            nativeInitialized = true;
             running = true;
             Thread thread = new Thread(DiscordRPCManager::start$lambda$1, "Kimiko-Discord-RPC");
             thread.setDaemon(true);
@@ -124,6 +135,20 @@ public final class DiscordRPCManager {
         }
         catch (Throwable throwable) {
             running = false;
+            Thread localThread = callbackThread;
+            callbackThread = null;
+            if (localThread != null) {
+                localThread.interrupt();
+            }
+            shutdownHook = null;
+            if (nativeInitialized) {
+                try {
+                    DiscordRPC.INSTANCE.Discord_Shutdown();
+                }
+                catch (Throwable ignored) {
+                }
+            }
+            eventHandlers = null;
             STARTED.set(false);
         }
     }
@@ -133,12 +158,14 @@ public final class DiscordRPCManager {
         if (!STARTED.compareAndSet(true, false)) {
             return;
         }
-        running = false;
-        ScheduledExecutorService localScheduler = detailsScheduler;
-        detailsScheduler = null;
-        ScheduledExecutorService scheduledExecutorService = localScheduler;
-        if (scheduledExecutorService != null) {
-            scheduledExecutorService.shutdownNow();
+        ScheduledExecutorService localScheduler;
+        synchronized (INSTANCE) {
+            running = false;
+            localScheduler = detailsScheduler;
+            detailsScheduler = null;
+        }
+        if (localScheduler != null) {
+            localScheduler.shutdownNow();
         }
         Thread localThread = callbackThread;
         callbackThread = null;
@@ -159,14 +186,15 @@ public final class DiscordRPCManager {
                 Unit unit = Unit.INSTANCE;
             }
         }
-        try {
-            if (linuxMode) {
+        if (linuxMode) {
+            linuxMode = false;
+            try {
                 LinuxDiscordRpc.shutdown();
-                return;
             }
-        }
-        catch (Throwable throwable) {
-            // empty catch block
+            catch (Throwable throwable) {
+                // empty catch block
+            }
+            return;
         }
         try {
             DiscordRPC.INSTANCE.Discord_ClearPresence();
@@ -180,6 +208,7 @@ public final class DiscordRPCManager {
         catch (Throwable throwable) {
             // empty catch block
         }
+        eventHandlers = null;
     }
 
     private final void runCallbacksLoop() {
@@ -288,12 +317,14 @@ public final class DiscordRPCManager {
     }
 
     private final void startDetailsAnimation() {
-        ScheduledExecutorService scheduler;
-        if (detailsScheduler != null) {
-            return;
+        synchronized (INSTANCE) {
+            if (!running || detailsScheduler != null) {
+                return;
+            }
+            ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(DiscordRPCManager::startDetailsAnimation$lambda$0);
+            detailsScheduler = scheduler;
+            scheduler.scheduleAtFixedRate(DiscordRPCManager::startDetailsAnimation$lambda$1, 3500L, 3500L, TimeUnit.MILLISECONDS);
         }
-        detailsScheduler = scheduler = Executors.newSingleThreadScheduledExecutor(DiscordRPCManager::startDetailsAnimation$lambda$0);
-        scheduler.scheduleAtFixedRate(DiscordRPCManager::startDetailsAnimation$lambda$1, 3500L, 3500L, TimeUnit.MILLISECONDS);
     }
 
     private final void tickDetails() {

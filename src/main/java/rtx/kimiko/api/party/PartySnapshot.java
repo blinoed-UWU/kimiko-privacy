@@ -107,31 +107,48 @@ public final class PartySnapshot {
         @JvmStatic
         @NotNull
         public final PartySnapshot fromJson(@Nullable JsonObject party) {
-            if (party == null || party.isJsonNull() || !party.has("name") || party.get("name").isJsonNull()) {
+            if (party == null || party.isJsonNull() || !party.has("name") || !party.get("name").isJsonPrimitive()) {
                 return NONE;
             }
             String name = party.get("name").getAsString();
-            String leader = party.has("leader") ? party.get("leader").getAsString() : "";
-            int max = party.has("max") && party.get("max").isJsonPrimitive() ? party.get("max").getAsInt() : 10;
+            String leader = party.has("leader") && party.get("leader").isJsonPrimitive() ? party.get("leader").getAsString() : "";
+            int max = 10;
+            if (party.has("max") && party.get("max").isJsonPrimitive()) {
+                try {
+                    max = party.get("max").getAsInt();
+                }
+                catch (Throwable ignored) {}
+            }
             ArrayList<PartyMember> members = new ArrayList<PartyMember>();
             if (party.has("members") && party.get("members").isJsonArray()) {
                 JsonArray arr = party.getAsJsonArray("members");
-                Iterator iterator = arr.iterator();
-                Intrinsics.checkNotNullExpressionValue((Object)iterator, (String)"iterator(...)");
-                Iterator iterator2 = iterator;
-                while (iterator2.hasNext()) {
-                    boolean on;
-                    JsonElement el = (JsonElement)iterator2.next();
-                    if (!el.isJsonObject()) continue;
+                for (JsonElement el : arr) {
+                    if (el == null || !el.isJsonObject()) continue;
                     JsonObject m = el.getAsJsonObject();
-                    String mn = m.has("name") ? m.get("name").getAsString() : "?";
-                    boolean ld = m.has("leader") && m.get("leader").getAsBoolean();
-                    boolean bl = on = m.has("online") && m.get("online").getAsBoolean();
-                    String wr = m.has("world") ? m.get("world").getAsString() : (m.has("dim") ? m.get("dim").getAsString() : "");
-                    double x = m.has("x") ? m.get("x").getAsDouble() : 0.0;
-                    double y = m.has("y") ? m.get("y").getAsDouble() : 0.0;
-                    double z = m.has("z") ? m.get("z").getAsDouble() : 0.0;
-                    float hp = m.has("hp") ? m.get("hp").getAsFloat() : 20.0f;
+                    String mn = m.has("name") && m.get("name").isJsonPrimitive() ? m.get("name").getAsString() : "?";
+                    boolean ld = m.has("leader") && m.get("leader").isJsonPrimitive() && m.get("leader").getAsBoolean();
+                    boolean on = m.has("online") && m.get("online").isJsonPrimitive() && m.get("online").getAsBoolean();
+                    String wr = m.has("world") && m.get("world").isJsonPrimitive() ? m.get("world").getAsString() : (m.has("dim") && m.get("dim").isJsonPrimitive() ? m.get("dim").getAsString() : "");
+                    double x = 0.0;
+                    double y = 0.0;
+                    double z = 0.0;
+                    float hp = 20.0f;
+                    try {
+                        if (m.has("x") && m.get("x").isJsonPrimitive()) x = m.get("x").getAsDouble();
+                    }
+                    catch (Throwable ignored) {}
+                    try {
+                        if (m.has("y") && m.get("y").isJsonPrimitive()) y = m.get("y").getAsDouble();
+                    }
+                    catch (Throwable ignored) {}
+                    try {
+                        if (m.has("z") && m.get("z").isJsonPrimitive()) z = m.get("z").getAsDouble();
+                    }
+                    catch (Throwable ignored) {}
+                    try {
+                        if (m.has("hp") && m.get("hp").isJsonPrimitive()) hp = m.get("hp").getAsFloat();
+                    }
+                    catch (Throwable ignored) {}
                     Intrinsics.checkNotNull((Object)mn);
                     Intrinsics.checkNotNull((Object)wr);
                     members.add(new PartyMember(mn, ld, on, wr, x, y, z, hp));

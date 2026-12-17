@@ -16,10 +16,11 @@ import mods.acountswiher.ru.vidtu.ias.auth.handlers.LoginHandler;
 import mods.acountswiher.ru.vidtu.ias.config.IASConfig;
 import mods.acountswiher.ru.vidtu.ias.config.IASStorage;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
 import rtx.kimiko.utils.session.SessionChanger;
 
 public final class IasService {
-    private static boolean initialized;
+    private static volatile boolean initialized;
 
     private IasService() {
     }
@@ -29,8 +30,8 @@ public final class IasService {
             return;
         }
         IAS.init(FabricLoader.getInstance().getGameDir(), FabricLoader.getInstance().getConfigDir());
-        IasService.restoreLastAccount();
         initialized = true;
+        IasService.restoreLastAccount();
     }
 
     public static synchronized void close() {
@@ -47,6 +48,9 @@ public final class IasService {
     }
 
     public static void addOffline(String name) {
+        if (name == null || name.isBlank()) {
+            return;
+        }
         IasService.ensureInitialized();
         IASStorage.ACCOUNTS.removeIf(account -> {
             OfflineAccount offline;
@@ -108,7 +112,7 @@ public final class IasService {
             SessionChanger.applyLoginData(new LoginData(account.name(), OfflineAccount.uuid(account.name()), "ias:offline", false));
             return;
         }
-        account.login(new LoginHandler(){
+        IAS.executor().execute(() -> account.login(new LoginHandler(){
 
             @Override
             public boolean cancelled() {
@@ -129,7 +133,12 @@ public final class IasService {
                 if (data == null) {
                     return;
                 }
-                SessionChanger.applyLoginData(data);
+                MinecraftClient mc = MinecraftClient.getInstance();
+                if (mc != null) {
+                    mc.execute(() -> SessionChanger.applyLoginData(data));
+                } else {
+                    SessionChanger.applyLoginData(data);
+                }
                 if (changed) {
                     IAS.saveStorage();
                 }
@@ -139,7 +148,7 @@ public final class IasService {
             @Override
             public void error(Throwable error) {
             }
-        });
+        }));
     }
 }
 

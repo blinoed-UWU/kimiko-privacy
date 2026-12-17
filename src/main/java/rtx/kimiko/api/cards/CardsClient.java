@@ -94,7 +94,7 @@ public final class CardsClient {
     @NotNull
     private final StringBuilder rx;
     @Nullable
-    private ScheduledExecutorService executor;
+    private volatile ScheduledExecutorService executor;
     @Nullable
     private volatile ExecutorService outbound;
     @Nullable
@@ -171,8 +171,11 @@ public final class CardsClient {
                 // empty catch block
             }
         }
-        this.online.clear();
+        synchronized (this.online) {
+            this.online.clear();
+        }
         this.invites.clear();
+        this.wasInRoom = false;
         this.state.set(null);
         this.local = null;
         this.stateVersionRef.incrementAndGet();
@@ -223,7 +226,9 @@ public final class CardsClient {
 
     @NotNull
     public final List<CardsUser> online() {
-        return new ArrayList(this.online);
+        synchronized (this.online) {
+            return new ArrayList<CardsUser>(this.online);
+        }
     }
 
     @NotNull
@@ -541,28 +546,27 @@ public final class CardsClient {
             switch (n) {
                 case 4: {
                     ArrayList<CardsUser> users = new ArrayList<CardsUser>();
-                    if (root.has("users") || root.has("online")) {
-                        JsonArray arr = root.has("users") ? root.getAsJsonArray("users") : root.getAsJsonArray("online");
-                        Iterator iterator = arr.iterator();
-                        Intrinsics.checkNotNullExpressionValue((Object)iterator, (String)"iterator(...)");
-                        Iterator iterator2 = iterator;
-                        while (iterator2.hasNext()) {
-                            JsonElement e = (JsonElement)iterator2.next();
+                    JsonArray arr = null;
+                    if (root.has("users") && root.get("users").isJsonArray()) {
+                        arr = root.getAsJsonArray("users");
+                    } else if (root.has("online") && root.get("online").isJsonArray()) {
+                        arr = root.getAsJsonArray("online");
+                    }
+                    if (arr != null) {
+                        for (JsonElement e : arr) {
+                            if (e == null || !e.isJsonObject()) continue;
                             JsonObject u = e.getAsJsonObject();
-                            String string2 = u.has("id") ? u.get("id").getAsString() : "";
-                            Intrinsics.checkNotNull((Object)string2);
-                            String string3 = string2;
-                            string2 = u.has("name") ? u.get("name").getAsString() : "?";
-                            Intrinsics.checkNotNull((Object)string2);
-                            String string4 = string2;
-                            boolean bl = u.has("game") && u.get("game").getAsBoolean();
-                            string2 = u.has("avatar") && u.get("avatar").isJsonPrimitive() ? u.get("avatar").getAsString() : "";
-                            Intrinsics.checkNotNull((Object)string2);
-                            users.add(new CardsUser(string3, string4, bl, string2));
+                            String string3 = u.has("id") && u.get("id").isJsonPrimitive() ? u.get("id").getAsString() : "";
+                            String string4 = u.has("name") && u.get("name").isJsonPrimitive() ? u.get("name").getAsString() : "?";
+                            boolean bl = u.has("game") && u.get("game").isJsonPrimitive() && u.get("game").getAsBoolean();
+                            String avatar = u.has("avatar") && u.get("avatar").isJsonPrimitive() ? u.get("avatar").getAsString() : "";
+                            users.add(new CardsUser(string3, string4, bl, avatar));
                         }
                     }
-                    this.online.clear();
-                    this.online.addAll((Collection<CardsUser>)users);
+                    synchronized (this.online) {
+                        this.online.clear();
+                        this.online.addAll((Collection<CardsUser>)users);
+                    }
                     if (Intrinsics.areEqual((Object)"welcome", (Object)type) && (!root.has("room") || root.get("room").isJsonNull())) {
                         this.wasInRoom = false;
                         this.state.set(null);
@@ -571,20 +575,22 @@ public final class CardsClient {
                     break;
                 }
                 case 6: {
-                    String id = root.has("invite") ? root.get("invite").getAsString() : "";
+                    String id = root.has("invite") && root.get("invite").isJsonPrimitive() ? root.get("invite").getAsString() : "";
                     JsonObject from = root.has("from") && root.get("from").isJsonObject() ? root.getAsJsonObject("from") : null;
-                    Intrinsics.checkNotNull((Object)id);
                     if (!(((CharSequence)id).length() > 0) || from == null) break;
-                    long ttl = root.has("expires") ? root.get("expires").getAsLong() : 45000L;
-                    String string5 = from.has("id") ? from.get("id").getAsString() : "";
-                    Intrinsics.checkNotNull((Object)string5);
-                    String string6 = string5;
-                    string5 = from.has("name") ? from.get("name").getAsString() : "?";
-                    Intrinsics.checkNotNull((Object)string5);
-                    String string7 = string5;
-                    string5 = from.has("avatar") && from.get("avatar").isJsonPrimitive() ? from.get("avatar").getAsString() : "";
-                    Intrinsics.checkNotNull((Object)string5);
-                    CardsInvite invite = new CardsInvite(id, string6, string7, string5, System.currentTimeMillis() + ttl);
+                    long ttl = 45000L;
+                    if (root.has("expires") && root.get("expires").isJsonPrimitive()) {
+                        try {
+                            ttl = root.get("expires").getAsLong();
+                        }
+                        catch (Throwable ignored) {}
+                    }
+                    String string6 = from.has("id") && from.get("id").isJsonPrimitive() ? from.get("id").getAsString() : "";
+                    String string7 = from.has("name") && from.get("name").isJsonPrimitive() ? from.get("name").getAsString() : "?";
+                    String avatar = from.has("avatar") && from.get("avatar").isJsonPrimitive() ? from.get("avatar").getAsString() : "";
+                    long now = System.currentTimeMillis();
+                    this.invites.values().removeIf(it -> it.expired(now));
+                    CardsInvite invite = new CardsInvite(id, string6, string7, avatar, now + ttl);
                     this.invites.put(id, invite);
                     this.stateVersionRef.incrementAndGet();
                     Consumer<CardsInvite> listener = this.inviteListener;
@@ -592,8 +598,7 @@ public final class CardsClient {
                     break;
                 }
                 case 8: {
-                    String id = root.has("invite") ? root.get("invite").getAsString() : "";
-                    Intrinsics.checkNotNull((Object)id);
+                    String id = root.has("invite") && root.get("invite").isJsonPrimitive() ? root.get("invite").getAsString() : "";
                     if (!(((CharSequence)id).length() > 0)) break;
                     this.invites.remove(id);
                     this.stateVersionRef.incrementAndGet();
@@ -626,9 +631,14 @@ public final class CardsClient {
                     break;
                 }
                 case 5: {
-                    int n2 = root.has("n") ? root.get("n").getAsInt() : 0;
-                    String from = root.has("from") ? root.get("from").getAsString() : "";
-                    Intrinsics.checkNotNull((Object)from);
+                    int n2 = 0;
+                    if (root.has("n") && root.get("n").isJsonPrimitive()) {
+                        try {
+                            n2 = root.get("n").getAsInt();
+                        }
+                        catch (Throwable ignored) {}
+                    }
+                    String from = root.has("from") && root.get("from").isJsonPrimitive() ? root.get("from").getAsString() : "";
                     this.lastEmote.set(new Emote(from, n2, System.currentTimeMillis()));
                     this.stateVersionRef.incrementAndGet();
                     break;
@@ -639,11 +649,9 @@ public final class CardsClient {
                     break;
                 }
                 case 7: {
-                    String msg = root.has("message") ? root.get("message").getAsString() : "";
-                    String level = root.has("level") ? root.get("level").getAsString() : "error";
-                    Intrinsics.checkNotNull((Object)msg);
+                    String msg = root.has("message") && root.get("message").isJsonPrimitive() ? root.get("message").getAsString() : "";
+                    String level = root.has("level") && root.get("level").isJsonPrimitive() ? root.get("level").getAsString() : "error";
                     if (!(((CharSequence)msg).length() > 0)) break;
-                    Intrinsics.checkNotNull((Object)level);
                     this.lastNotice.set(new Notice(level, msg, System.currentTimeMillis()));
                     this.stateVersionRef.incrementAndGet();
                 }
@@ -793,42 +801,44 @@ public final class CardsClient {
                 return profileName;
             }
             MinecraftClient mc = MinecraftClient.getInstance();
-            try {
-                if (mc.player != null) {
-                    ClientPlayerEntity clientPlayerEntity2 = mc.player;
-                    Intrinsics.checkNotNull((Object)clientPlayerEntity2);
-                    if (clientPlayerEntity2.getGameProfile() != null) {
-                        ClientPlayerEntity clientPlayerEntity3 = mc.player;
-                        Intrinsics.checkNotNull((Object)clientPlayerEntity3);
-                        String n = clientPlayerEntity3.getGameProfile().name();
-                        if (n != null && !StringsKt.isBlank((CharSequence)n)) {
-                            return n;
+            if (mc != null) {
+                try {
+                    if (mc.player != null) {
+                        ClientPlayerEntity clientPlayerEntity2 = mc.player;
+                        Intrinsics.checkNotNull((Object)clientPlayerEntity2);
+                        if (clientPlayerEntity2.getGameProfile() != null) {
+                            ClientPlayerEntity clientPlayerEntity3 = mc.player;
+                            Intrinsics.checkNotNull((Object)clientPlayerEntity3);
+                            String n = clientPlayerEntity3.getGameProfile().name();
+                            if (n != null && !StringsKt.isBlank((CharSequence)n)) {
+                                return n;
+                            }
                         }
                     }
                 }
-            }
-            catch (Throwable throwable) {
-                // empty catch block
-            }
-            try {
-                if (mc.getSession() != null && mc.getSession().getUsername() != null) {
-                    String username = mc.getSession().getUsername();
-                    if (!StringsKt.isBlank((CharSequence)username)) {
-                        return username;
+                catch (Throwable throwable) {
+                    // empty catch block
+                }
+                try {
+                    if (mc.getSession() != null && mc.getSession().getUsername() != null) {
+                        String username = mc.getSession().getUsername();
+                        if (!StringsKt.isBlank((CharSequence)username)) {
+                            return username;
+                        }
                     }
                 }
-            }
-            catch (Throwable throwable) {
-                // empty catch block
+                catch (Throwable throwable) {
+                    // empty catch block
+                }
             }
             return "Player";
         }
 
         private final void runGame(Runnable r) {
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
-            mc.execute(r);
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc != null) {
+                mc.execute(r);
+            }
         }
 
         public /* synthetic */ Companion(DefaultConstructorMarker $constructor_marker) {
@@ -934,6 +944,14 @@ public final class CardsClient {
         @Override
         public void onOpen(@NotNull WebSocket ws) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
+            if (CardsClient.this.executor == null) {
+                try {
+                    ws.abort();
+                }
+                catch (Throwable ignored) {}
+                return;
+            }
+            CardsClient.this.rx.setLength(0);
             CardsClient.this.socket = ws;
             CardsClient.this.connected = true;
             CardsClient.this.failStreak = 0;
@@ -947,16 +965,21 @@ public final class CardsClient {
         public CompletionStage<?> onText(@NotNull WebSocket ws, @NotNull CharSequence data, boolean last) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)data, (String)"data");
-            CardsClient.this.rx.append(data);
+            if (CardsClient.this.rx.length() + data.length() <= 2097152) {
+                CardsClient.this.rx.append(data);
+            } else {
+                CardsClient.this.rx.setLength(0);
+                ws.request(1L);
+                return null;
+            }
             if (last) {
-                String string = CardsClient.this.rx.toString();
-                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
-                String full = string;
+                String full = CardsClient.this.rx.toString();
                 CardsClient.this.rx.setLength(0);
                 try {
-                    JsonObject jsonObject = JsonParser.parseString((String)full).getAsJsonObject();
-                    Intrinsics.checkNotNullExpressionValue((Object)jsonObject, (String)"getAsJsonObject(...)");
-                    CardsClient.this.handle(jsonObject);
+                    JsonElement parsed = JsonParser.parseString(full);
+                    if (parsed.isJsonObject()) {
+                        CardsClient.this.handle(parsed.getAsJsonObject());
+                    }
                 }
                 catch (Throwable throwable) {
                     // empty catch block
@@ -971,9 +994,11 @@ public final class CardsClient {
         public CompletionStage<?> onClose(@NotNull WebSocket ws, int statusCode, @NotNull String reason) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
-            CardsClient.this.connected = false;
-            CardsClient.this.socket = null;
-            CardsClient.this.rx.setLength(0);
+            if (CardsClient.this.socket == ws) {
+                CardsClient.this.connected = false;
+                CardsClient.this.socket = null;
+                CardsClient.this.rx.setLength(0);
+            }
             return null;
         }
 
@@ -981,9 +1006,11 @@ public final class CardsClient {
         public void onError(@NotNull WebSocket ws, @NotNull Throwable error) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)error, (String)"error");
-            CardsClient.this.connected = false;
-            CardsClient.this.socket = null;
-            CardsClient.this.rx.setLength(0);
+            if (CardsClient.this.socket == ws) {
+                CardsClient.this.connected = false;
+                CardsClient.this.socket = null;
+                CardsClient.this.rx.setLength(0);
+            }
         }
     }
 

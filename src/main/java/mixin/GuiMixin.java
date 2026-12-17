@@ -224,15 +224,27 @@ public abstract class GuiMixin {
         }
     }
 
-    @Inject(method={"renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V"}, at={@At(value="HEAD")}, require=0)
-    private void kimiko$beginScoreboard(DrawContext graphics, ScoreboardObjective objective, CallbackInfo ci) {
+    @WrapMethod(method={"renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V"}, require=0)
+    private void kimiko$wrapScoreboard(DrawContext graphics, ScoreboardObjective objective, Operation<Void> original) {
         this.kimiko$boxStarted = false;
         this.kimiko$scoreboardPushed = false;
         ScoreboardComp comp = ScoreboardComp.get();
-        if (comp == null || !comp.hasLayout()) {
-            return;
+        if (comp != null && comp.hasLayout()) {
+            this.kimiko$scoreboardPushed = VanillaHudTransform.push(graphics, comp, comp.vanillaLeft(), comp.vanillaTop(), comp.scale());
         }
-        this.kimiko$scoreboardPushed = VanillaHudTransform.push(graphics, comp, comp.vanillaLeft(), comp.vanillaTop(), comp.scale());
+        try {
+            original.call(new Object[]{graphics, objective});
+        }
+        finally {
+            if (this.kimiko$scoreboardPushed) {
+                VanillaHudTransform.pop(graphics);
+                this.kimiko$scoreboardPushed = false;
+            }
+        }
+        ScoreboardComp measuredComp = ScoreboardComp.get();
+        if (measuredComp != null && this.kimiko$boxStarted) {
+            measuredComp.measured(this.kimiko$left, this.kimiko$top, this.kimiko$right - this.kimiko$left, this.kimiko$bottom - this.kimiko$top);
+        }
     }
 
     @WrapOperation(method={"renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/DrawContext;fill(IIIII)V")}, require=0)
@@ -250,18 +262,6 @@ public abstract class GuiMixin {
             this.kimiko$bottom = Math.max(this.kimiko$bottom, (float)y2);
         }
         original.call(new Object[]{instance, x1, y1, x2, y2, color});
-    }
-
-    @Inject(method={"renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V"}, at={@At(value="RETURN")}, require=0)
-    private void kimiko$endScoreboard(DrawContext graphics, ScoreboardObjective objective, CallbackInfo ci) {
-        ScoreboardComp comp;
-        if (this.kimiko$scoreboardPushed) {
-            VanillaHudTransform.pop(graphics);
-            this.kimiko$scoreboardPushed = false;
-        }
-        if ((comp = ScoreboardComp.get()) != null && this.kimiko$boxStarted) {
-            comp.measured(this.kimiko$left, this.kimiko$top, this.kimiko$right - this.kimiko$left, this.kimiko$bottom - this.kimiko$top);
-        }
     }
 
     @Inject(method={"renderPlayerList"}, at={@At(value="TAIL")}, require=0)
@@ -334,18 +334,26 @@ public abstract class GuiMixin {
         int argb = module.backgroundFor(stack, true);
         if (argb != 0) {
             if (CustomHotbar.isActive()) {
-                float nativeScale = (float)Render2DCoordinateSpace.guiScale() / Render2DCoordinateSpace.designGuiScale();
-                graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().scale(nativeScale);
-                Render2D.beginFrame(graphics);
-                float[] frame = HotbarItemAnimator.highlightFrame(graphics, x, y, CustomHotbar.cellCornerRadius());
-                if (frame != null) {
-                    module.drawRoundedSlotBackground(frame[0], frame[1], frame[2], frame[3], frame[4], argb, 1.0f);
-                } else {
-                    module.drawRoundedSlotBackground(x, y, 16.0f, argb, 1.0f);
+                float designScale = Render2DCoordinateSpace.designGuiScale();
+                if (designScale <= 0.0f) {
+                    return;
                 }
-                Render2D.flush();
-                graphics.getMatrices().popMatrix();
+                float nativeScale = (float)Render2DCoordinateSpace.guiScale() / designScale;
+                graphics.getMatrices().pushMatrix();
+                try {
+                    graphics.getMatrices().scale(nativeScale);
+                    Render2D.beginFrame(graphics);
+                    float[] frame = HotbarItemAnimator.highlightFrame(graphics, x, y, CustomHotbar.cellCornerRadius());
+                    if (frame != null) {
+                        module.drawRoundedSlotBackground(frame[0], frame[1], frame[2], frame[3], frame[4], argb, 1.0f);
+                    } else {
+                        module.drawRoundedSlotBackground(x, y, 16.0f, argb, 1.0f);
+                    }
+                    Render2D.flush();
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                }
             } else {
                 module.drawSlotBackground(graphics, x, y, argb);
             }

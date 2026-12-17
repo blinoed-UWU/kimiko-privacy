@@ -179,80 +179,88 @@ public final class SearchField {
         float baseX = this.textStartX - this.xOffset;
         float textY = y + (height - 7.0f) * 0.5f - 0.5f;
         Render2D.pushScissor(g, this.textStartX - 2.0f, y, this.textVisibleW + 2.0f, height);
-        if (this.typing && this.hasSelection()) {
-            int s = this.getStartOfSelection();
-            int e = this.getEndOfSelection();
-            String string = this.text.substring(0, s);
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
-            float sx = baseX + SearchField.Companion.w(string);
-            String string2 = this.text.substring(0, e);
-            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"substring(...)");
-            float ex = baseX + SearchField.Companion.w(string2);
-            Render2D.rect(sx, y + 2.5f, ex - sx, height - 5.0f, 1.5f, SearchField.Companion.col(60, 128, 240, (float)165 * alpha));
-        }
-        float reveal = dt * 3.6f;
-        boolean anyAnimating = false;
-        int ex = ((Collection)this.charAnim).size();
-        for (int i = 0; i < ex; ++i) {
-            Float f = this.charAnim.get(i);
-            Intrinsics.checkNotNullExpressionValue((Object)f, (String)"get(...)");
-            float p = ((Number)f).floatValue();
-            if (!(p < 1.0f)) continue;
-            this.charAnim.set(i, Float.valueOf(Math.min(1.0f, p + reveal)));
-            anyAnimating = true;
-        }
-        if (((CharSequence)this.text).length() > 0) {
-            int textColor = SearchField.Companion.col(255, 255, 255, (float)235 * alpha);
-            if (!anyAnimating) {
-                Fonts.MEDIUM.draw(this.text, baseX, textY, 7.0f, textColor);
-            } else {
-                float cy = textY + 3.5f;
-                int n = ((CharSequence)this.text).length();
-                for (int i = 0; i < n; ++i) {
-                    float p = SearchField.Companion.clamp01(this.charProgress(i));
-                    if (p <= 0.0f) continue;
-                    String string = this.text.substring(0, i);
-                    Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
-                    float xi = baseX + SearchField.Companion.w(string);
-                    String ch = String.valueOf(this.text.charAt(i));
-                    int a = SearchField.Companion.clampA((float)235 * alpha * p);
-                    if (a <= 0) continue;
-                    int cc = a << 24 | 0xFFFFFF;
-                    if (p >= 1.0f) {
-                        Fonts.MEDIUM.draw(ch, xi, textY, 7.0f, cc);
-                        continue;
+        try {
+            if (this.typing && this.hasSelection()) {
+                int s = this.getStartOfSelection();
+                int e = this.getEndOfSelection();
+                String string = this.text.substring(0, s);
+                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
+                float sx = baseX + SearchField.Companion.w(string);
+                String string2 = this.text.substring(0, e);
+                Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"substring(...)");
+                float ex = baseX + SearchField.Companion.w(string2);
+                Render2D.rect(sx, y + 2.5f, ex - sx, height - 5.0f, 1.5f, SearchField.Companion.col(60, 128, 240, (float)165 * alpha));
+            }
+            float reveal = dt * 3.6f;
+            boolean anyAnimating = false;
+            int ex = ((Collection)this.charAnim).size();
+            for (int i = 0; i < ex; ++i) {
+                Float f = this.charAnim.get(i);
+                Intrinsics.checkNotNullExpressionValue((Object)f, (String)"get(...)");
+                float p = ((Number)f).floatValue();
+                if (!(p < 1.0f)) continue;
+                this.charAnim.set(i, Float.valueOf(Math.min(1.0f, p + reveal)));
+                anyAnimating = true;
+            }
+            if (((CharSequence)this.text).length() > 0) {
+                int textColor = SearchField.Companion.col(255, 255, 255, (float)235 * alpha);
+                if (!anyAnimating) {
+                    Fonts.MEDIUM.draw(this.text, baseX, textY, 7.0f, textColor);
+                } else {
+                    float cy = textY + 3.5f;
+                    int n = ((CharSequence)this.text).length();
+                    for (int i = 0; i < n; ++i) {
+                        float p = SearchField.Companion.clamp01(this.charProgress(i));
+                        if (p <= 0.0f) continue;
+                        String string = this.text.substring(0, i);
+                        Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
+                        float xi = baseX + SearchField.Companion.w(string);
+                        String ch = String.valueOf(this.text.charAt(i));
+                        int a = SearchField.Companion.clampA((float)235 * alpha * p);
+                        if (a <= 0) continue;
+                        int cc = a << 24 | 0xFFFFFF;
+                        if (p >= 1.0f) {
+                            Fonts.MEDIUM.draw(ch, xi, textY, 7.0f, cc);
+                            continue;
+                        }
+                        float s = SearchField.Companion.easeOutBack(p);
+                        float cx = xi + SearchField.Companion.w(ch) * 0.5f;
+                        g.getMatrices().pushMatrix();
+                        try {
+                            g.getMatrices().translate(cx, cy);
+                            g.getMatrices().scale(s, s);
+                            g.getMatrices().translate(-cx, -cy);
+                            Fonts.MEDIUM.draw(ch, xi, textY, 7.0f, cc);
+                        }
+                        finally {
+                            g.getMatrices().popMatrix();
+                        }
                     }
-                    float s = SearchField.Companion.easeOutBack(p);
-                    float cx = xi + SearchField.Companion.w(ch) * 0.5f;
-                    g.getMatrices().pushMatrix();
-                    g.getMatrices().translate(cx, cy);
-                    g.getMatrices().scale(s, s);
-                    g.getMatrices().translate(-cx, -cy);
-                    Fonts.MEDIUM.draw(ch, xi, textY, 7.0f, cc);
-                    g.getMatrices().popMatrix();
+                }
+            } else {
+                float ph = 1.0f - this.focusT;
+                if (ph > 0.01f && ((CharSequence)this.placeholder).length() > 0) {
+                    Fonts.MEDIUM.draw(I18n.tr(this.placeholder), baseX, textY, 7.0f, SearchField.Companion.col(255, 255, 255, (float)95 * alpha * ph));
                 }
             }
-        } else {
-            float ph = 1.0f - this.focusT;
-            if (ph > 0.01f && ((CharSequence)this.placeholder).length() > 0) {
-                Fonts.MEDIUM.draw(I18n.tr(this.placeholder), baseX, textY, 7.0f, SearchField.Companion.col(255, 255, 255, (float)95 * alpha * ph));
+            String string = this.text.substring(0, this.cursorPosition);
+            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
+            float targetCursorX = SearchField.Companion.w(string);
+            if (this.cursorSnap || !this.typing) {
+                this.animCursorX = targetCursorX;
+                this.cursorSnap = false;
+            } else {
+                this.animCursorX += (targetCursorX - this.animCursorX) * (1.0f - (float)Math.exp(-dt * 20.0f));
+            }
+            long now = System.currentTimeMillis();
+            if (this.focusT > 0.01f && !this.hasSelection()) {
+                float pulse = (float)(Math.sin((double)now / 200.0) * 0.5 + 0.5);
+                float cx = baseX + this.animCursorX;
+                Render2D.rect(cx, y + 2.5f, 0.6f, height - 5.0f, 0.0f, SearchField.Companion.col(255, 255, 255, ((float)70 + (float)185 * pulse) * this.focusT * alpha));
             }
         }
-        Render2D.popScissor(g);
-        String string = this.text.substring(0, this.cursorPosition);
-        Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
-        float targetCursorX = SearchField.Companion.w(string);
-        if (this.cursorSnap || !this.typing) {
-            this.animCursorX = targetCursorX;
-            this.cursorSnap = false;
-        } else {
-            this.animCursorX += (targetCursorX - this.animCursorX) * (1.0f - (float)Math.exp(-dt * 20.0f));
-        }
-        long now = System.currentTimeMillis();
-        if (this.focusT > 0.01f && !this.hasSelection()) {
-            float pulse = (float)(Math.sin((double)now / 200.0) * 0.5 + 0.5);
-            float cx = baseX + this.animCursorX;
-            Render2D.rect(cx, y + 2.5f, 0.6f, height - 5.0f, 0.0f, SearchField.Companion.col(255, 255, 255, ((float)70 + (float)185 * pulse) * this.focusT * alpha));
+        finally {
+            Render2D.popScissor(g);
         }
         if (this.dragging) {
             int newCursor = this.cursorIndexAt(mouseX);
@@ -394,7 +402,7 @@ public final class SearchField {
                 this.deleteNext(false);
                 yield true;
             }
-            case 257 -> {
+            case 257, 335 -> {
                 this.blur();
                 yield true;
             }
@@ -411,10 +419,8 @@ public final class SearchField {
     }
 
     private final void pasteFromClipboard() {
-        String string = IMinecraft.mc.keyboard.getClipboard();
-        Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getClipboard(...)");
-        String clipboard = string;
-        if (((CharSequence)clipboard).length() == 0) {
+        String clipboard = IMinecraft.mc.keyboard != null ? IMinecraft.mc.keyboard.getClipboard() : null;
+        if (clipboard == null || ((CharSequence)clipboard).length() == 0) {
             return;
         }
         String normalized = clipboard.replace("\r", "").replace("\n", " ");

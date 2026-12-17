@@ -106,44 +106,56 @@ public final class CardsState {
         this.opponentName = CardsState.Companion.jStr(opp, "name");
         this.opponentAvatar = CardsState.Companion.jStr(opp, "avatar");
         this.opponentCards = (int)CardsState.Companion.jLong(opp, "cards");
-        this.opponentOnline = !opp.has("online") || opp.get("online").getAsBoolean();
+        this.opponentOnline = !opp.has("online") || !opp.get("online").isJsonPrimitive() || opp.get("online").getAsBoolean();
         this.hand = new ArrayList();
         if (o.has("hand") && o.get("hand").isJsonArray()) {
-            Iterator iterator = o.getAsJsonArray("hand").iterator();
-            Intrinsics.checkNotNullExpressionValue((Object)iterator, (String)"iterator(...)");
-            Iterator iterator2 = iterator;
-            while (iterator2.hasNext()) {
-                JsonElement e = (JsonElement)iterator2.next();
-                ((ArrayList)this.hand).add(e.getAsInt());
+            for (JsonElement e : o.getAsJsonArray("hand")) {
+                if (e == null || !e.isJsonPrimitive()) continue;
+                try {
+                    ((ArrayList)this.hand).add(e.getAsInt());
+                }
+                catch (Throwable ignored) {}
             }
         }
         this.table = new ArrayList();
         if (o.has("table") && o.get("table").isJsonArray()) {
             JsonArray arr = o.getAsJsonArray("table");
-            Iterator iterator = arr.iterator();
-            Intrinsics.checkNotNullExpressionValue((Object)iterator, (String)"iterator(...)");
-            Iterator iterator3 = iterator;
-            while (iterator3.hasNext()) {
-                JsonElement e = (JsonElement)iterator3.next();
+            for (JsonElement e : arr) {
+                if (e == null || !e.isJsonObject()) continue;
                 JsonObject p = e.getAsJsonObject();
-                int a = p.has("a") ? p.get("a").getAsInt() : -1;
-                int d = p.has("d") && !p.get("d").isJsonNull() ? p.get("d").getAsInt() : -1;
+                int a = -1;
+                int d = -1;
+                try {
+                    if (p.has("a") && p.get("a").isJsonPrimitive()) a = p.get("a").getAsInt();
+                }
+                catch (Throwable ignored) {}
+                try {
+                    if (p.has("d") && p.get("d").isJsonPrimitive()) d = p.get("d").getAsInt();
+                }
+                catch (Throwable ignored) {}
                 ((ArrayList)this.table).add(new Pair(a, d));
             }
         }
         this.deckCount = (int)CardsState.Companion.jLong(o, "deckCount");
-        this.trumpCard = o.has("trumpCard") ? o.get("trumpCard").getAsInt() : -1;
+        int parsedTrump = -1;
+        if (o.has("trumpCard") && o.get("trumpCard").isJsonPrimitive()) {
+            try {
+                parsedTrump = o.get("trumpCard").getAsInt();
+            }
+            catch (Throwable ignored) {}
+        }
+        this.trumpCard = parsedTrump;
         this.trumpSuit = (int)CardsState.Companion.jLong(o, "trumpSuit");
         this.discardCount = (int)CardsState.Companion.jLong(o, "discardCount");
-        this.taking = o.has("taking") && o.get("taking").getAsBoolean();
+        this.taking = o.has("taking") && o.get("taking").isJsonPrimitive() && o.get("taking").getAsBoolean();
         this.attacker = CardsState.Companion.jStr(o, "attacker");
         this.actor = CardsState.Companion.jStr(o, "actor");
         long remaining = CardsState.Companion.jLong(o, "deadline");
         this.deadlineAt = remaining > 0L ? System.currentTimeMillis() + remaining : 0L;
         this.deadlineTotal = remaining;
-        this.over = o.has("over") && o.get("over").getAsBoolean();
+        this.over = o.has("over") && o.get("over").isJsonPrimitive() && o.get("over").getAsBoolean();
         this.winner = CardsState.Companion.jStr(o, "winner");
-        this.draw = o.has("draw") && o.get("draw").getAsBoolean();
+        this.draw = o.has("draw") && o.get("draw").isJsonPrimitive() && o.get("draw").getAsBoolean();
         JsonObject score = o.has("score") && o.get("score").isJsonObject() ? o.getAsJsonObject("score") : new JsonObject();
         Intrinsics.checkNotNull((Object)score);
         this.scoreYou = (int)CardsState.Companion.jLong(score, "you");
@@ -179,20 +191,20 @@ public final class CardsState {
     }
 
     public final boolean canAttackWith(int card) {
-        if (this.over || !this.youAttack() || this.table.size() >= 6) {
+        if (this.over || !Card.isValid(card) || !this.youAttack() || this.table.size() >= 6) {
+            return false;
+        }
+        if (this.undefended() + 1 > this.opponentCards) {
             return false;
         }
         if (this.taking) {
             return this.rankOnTable(Card.rankOf(card));
         }
-        if (this.undefended() + 1 > this.opponentCards) {
-            return false;
-        }
         return this.table.isEmpty() || this.rankOnTable(Card.rankOf(card));
     }
 
     public final boolean canTransferWith(int card) {
-        if (this.over || this.youAttack() || this.taking || this.table.isEmpty() || this.table.size() >= 6) {
+        if (this.over || !Card.isValid(card) || this.youAttack() || this.taking || this.table.isEmpty() || this.table.size() >= 6) {
             return false;
         }
         if (this.undefended() != this.table.size()) {
@@ -205,7 +217,7 @@ public final class CardsState {
     }
 
     public final boolean canDefendWith(int slot, int card) {
-        if (this.over || this.youAttack() || this.taking || slot < 0 || slot >= this.table.size()) {
+        if (this.over || !Card.isValid(card) || this.youAttack() || this.taking || slot < 0 || slot >= this.table.size()) {
             return false;
         }
         Pair p = this.table.get(slot);

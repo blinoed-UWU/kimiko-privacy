@@ -75,6 +75,7 @@ public final class ConfigLibrary {
     @NotNull
     private String lockedCode = "";
     private boolean remoteLoading;
+    private int pendingRemoteRequests;
     private boolean storeLoaded;
     private long lastRemoteRefresh;
     private long version;
@@ -187,6 +188,7 @@ public final class ConfigLibrary {
             return;
         }
         this.remoteLoading = true;
+        this.pendingRemoteRequests = 2;
         this.lastRemoteRefresh = System.currentTimeMillis();
         ConfigShareClient.INSTANCE.owned((arg_0, arg_1) -> ConfigLibrary.refreshRemote$lambda$0(this, arg_0, arg_1));
         ConfigShareClient.INSTANCE.mine((arg_0, arg_1) -> ConfigLibrary.refreshRemote$lambda$1(this, arg_0, arg_1));
@@ -218,7 +220,9 @@ public final class ConfigLibrary {
             return true;
         }
         String string = entry.getLocalName$rtx_kimiko_kimiko();
-        Intrinsics.checkNotNull((Object)string);
+        if (entry.kind() != Kind.LOCAL || string == null || string.isEmpty()) {
+            return false;
+        }
         ConfigManager.Companion.loadProfile(string);
         Object[] objectArray = new Object[]{entry.getName$rtx_kimiko_kimiko()};
         Notifications.push(I18n.tr("Конфиги"), I18n.tr("Загружен «%s»", objectArray), 1800L);
@@ -256,7 +260,7 @@ public final class ConfigLibrary {
     }
 
     public final boolean saveInto(@Nullable Entry entry) {
-        if (entry == null || entry.premium()) {
+        if (entry == null || entry.kind() != Kind.LOCAL || entry.getLocalName$rtx_kimiko_kimiko() == null) {
             return false;
         }
         if (this.savingBlocked()) {
@@ -286,7 +290,7 @@ public final class ConfigLibrary {
     }
 
     public final boolean rename(@Nullable Entry entry, @Nullable String rawName) {
-        if (entry == null || entry.premium()) {
+        if (entry == null || entry.kind() != Kind.LOCAL || entry.getLocalName$rtx_kimiko_kimiko() == null) {
             return false;
         }
         String name = ConfigLibrary.Companion.sanitize(rawName);
@@ -301,12 +305,17 @@ public final class ConfigLibrary {
         String oldName = entry.getLocalName$rtx_kimiko_kimiko();
         if (oldName != null) {
             String oldKey = oldName.toLowerCase(Locale.ROOT);
+            String newKey = name.toLowerCase(Locale.ROOT);
             String code = this.links.remove(oldKey);
             if (code != null) {
-                this.links.put(name.toLowerCase(Locale.ROOT), code);
+                this.links.put(newKey, code);
             }
             if (this.cloudNames.remove(oldKey)) {
-                this.cloudNames.add(name.toLowerCase(Locale.ROOT));
+                this.cloudNames.add(newKey);
+            }
+            long[] cachedCount = this.counts.remove(oldKey);
+            if (cachedCount != null) {
+                this.counts.put(newKey, cachedCount);
             }
         }
         if (Intrinsics.areEqual((Object)this.activeKey, (Object)entry.key())) {
@@ -318,33 +327,26 @@ public final class ConfigLibrary {
     }
 
     public final boolean delete(@Nullable Entry entry) {
-        if (entry == null || entry.premium()) {
+        if (entry == null || entry.kind() != Kind.LOCAL || entry.getLocalName$rtx_kimiko_kimiko() == null) {
             return false;
         }
-        String string = entry.getLocalName$rtx_kimiko_kimiko();
-        Intrinsics.checkNotNull((Object)string);
-        ConfigManager.Companion.deleteProfile(string);
-        this.ensureStore();
         String localName = entry.getLocalName$rtx_kimiko_kimiko();
-        String code = null;
-        if (localName != null) {
-            String key = localName.toLowerCase(Locale.ROOT);
-            this.cloudNames.remove(key);
-            code = this.links.remove(key);
-        }
+        ConfigManager.Companion.deleteProfile(localName);
+        this.ensureStore();
+        String key = localName.toLowerCase(Locale.ROOT);
+        this.cloudNames.remove(key);
+        this.counts.remove(key);
+        String code = this.links.remove(key);
         if (Intrinsics.areEqual((Object)this.activeKey, (Object)entry.key())) {
             this.activeKey = "";
         }
         this.persist();
         this.reloadLocal();
         if (code != null) {
-            int n = ((Collection)this.remote).size() + -1;
-            if (0 <= n) {
-                do {
-                    int i;
-                    if (!Intrinsics.areEqual((Object)code, (Object)this.remote.get(i = n--).getCode$rtx_kimiko_kimiko())) continue;
+            for (int i = this.remote.size() - 1; i >= 0; --i) {
+                if (Intrinsics.areEqual((Object)code, (Object)this.remote.get(i).getCode$rtx_kimiko_kimiko())) {
                     this.remote.remove(i);
-                } while (0 <= n);
+                }
             }
             ConfigShareClient.INSTANCE.delete(code, (arg_0, arg_1) -> ConfigLibrary.delete$lambda$0(this, arg_0, arg_1));
             Notifications.push(I18n.tr("Конфиги"), I18n.tr("Удалён «%s» — и из облака тоже", entry.getName$rtx_kimiko_kimiko()), 2200L);
@@ -357,7 +359,7 @@ public final class ConfigLibrary {
     public final void publish(@Nullable Entry entry) {
         JsonObject root;
         boolean live;
-        if (entry == null || entry.premium()) {
+        if (entry == null || entry.kind() != Kind.LOCAL || entry.getLocalName$rtx_kimiko_kimiko() == null) {
             return;
         }
         live = Intrinsics.areEqual((Object)this.activeKey(), (Object)entry.key()) && !this.savingBlocked();
@@ -515,7 +517,10 @@ public final class ConfigLibrary {
     }
 
     private static final void refreshRemote$lambda$0(ConfigLibrary this$0, List<SharedConfig> configs, String error) {
-        this$0.remoteLoading = false;
+        if (--this$0.pendingRemoteRequests <= 0) {
+            this$0.pendingRemoteRequests = 0;
+            this$0.remoteLoading = false;
+        }
         if (error != null) {
             this$0.status = error;
             this$0.version++;
@@ -542,7 +547,12 @@ public final class ConfigLibrary {
     }
 
     private static final void refreshRemote$lambda$1(ConfigLibrary this$0, List<SharedConfig> configs, String error) {
+        if (--this$0.pendingRemoteRequests <= 0) {
+            this$0.pendingRemoteRequests = 0;
+            this$0.remoteLoading = false;
+        }
         if (error == null && configs != null) {
+            this$0.ensureStore();
             Map<String, SharedConfig> byCode = new HashMap<String, SharedConfig>();
             for (SharedConfig cfg : configs) {
                 byCode.put(cfg.code(), cfg);
@@ -556,9 +566,13 @@ public final class ConfigLibrary {
             }
             HashSet<String> linked = new HashSet<String>(this$0.links.values());
             for (Entry entry : this$0.local) {
-                SharedConfig config3 = entry.getCode$rtx_kimiko_kimiko() == null ? null : byCode.get(entry.getCode$rtx_kimiko_kimiko());
+                String entryCode = entry.getCode$rtx_kimiko_kimiko();
+                SharedConfig config3 = entryCode == null ? null : byCode.get(entryCode);
                 if (config3 != null) {
                     entry.setDownloads$rtx_kimiko_kimiko(config3.downloads());
+                } else if (entryCode != null) {
+                    entry.setCode$rtx_kimiko_kimiko(null);
+                    entry.setDownloads$rtx_kimiko_kimiko(0);
                 }
             }
             this$0.remote.clear();
@@ -597,10 +611,8 @@ public final class ConfigLibrary {
     private static final void publish$lambda$0(Entry $entry, ConfigLibrary this$0, SharedConfig config, String error) {
         if (error != null) {
             Notifications.push(I18n.tr("Конфиги"), I18n.tr(error), 2200L);
-        } else {
-            SharedConfig sharedConfig = config;
-            Intrinsics.checkNotNull((Object)sharedConfig);
-            $entry.setUpdatedAt$rtx_kimiko_kimiko(sharedConfig.updatedAt());
+        } else if (config != null) {
+            $entry.setUpdatedAt$rtx_kimiko_kimiko(config.updatedAt());
             $entry.setModules$rtx_kimiko_kimiko(config.modules());
             long l = this$0.version;
             this$0.version = l + 1L;
@@ -612,23 +624,14 @@ public final class ConfigLibrary {
     private static final void publish$lambda$1(Entry $entry, ConfigLibrary this$0, SharedConfig config, String error) {
         if (error != null) {
             Notifications.push(I18n.tr("Конфиги"), I18n.tr(error), 2200L);
-        } else {
-            SharedConfig sharedConfig = config;
-            Intrinsics.checkNotNull((Object)sharedConfig);
-            $entry.setCode$rtx_kimiko_kimiko(sharedConfig.code());
+        } else if (config != null) {
+            $entry.setCode$rtx_kimiko_kimiko(config.code());
             $entry.setUpdatedAt$rtx_kimiko_kimiko(config.updatedAt());
             this$0.ensureStore();
-            Map map = this$0.links;
-            String string = $entry.getLocalName$rtx_kimiko_kimiko();
-            Intrinsics.checkNotNull((Object)string);
-            String string2 = string;
-            Locale locale = Locale.ROOT;
-            Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
-            String string3 = string2.toLowerCase(locale);
-            Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"toLowerCase(...)");
-            string2 = string3;
-            String string4 = config.code();
-            map.put(string2, string4);
+            String localName = $entry.getLocalName$rtx_kimiko_kimiko();
+            if (localName != null) {
+                this$0.links.put(localName.toLowerCase(Locale.ROOT), config.code());
+            }
             this$0.persist();
             long l = this$0.version;
             this$0.version = l + 1L;
@@ -673,24 +676,14 @@ public final class ConfigLibrary {
     private static final void download$lambda$0(ConfigLibrary this$0, Entry $entry, SharedConfig config, String error) {
         if (error != null) {
             Notifications.push(I18n.tr("Конфиги"), I18n.tr(error), 2200L);
-        } else {
-            SharedConfig sharedConfig = config;
-            Intrinsics.checkNotNull((Object)sharedConfig);
-            JsonObject root = ConfigCodec.decode(sharedConfig.payload());
+        } else if (config != null) {
+            JsonObject root = ConfigCodec.decode(config.payload());
             if (root == null) {
                 Notifications.push(I18n.tr("Конфиги"), I18n.tr("Повреждённый конфиг"), 2000L);
             } else {
                 String name = ConfigLibrary.Companion.uniqueName(config.name());
                 this$0.ensureStore();
-                Map map = this$0.links;
-                String string = name;
-                Locale locale = Locale.ROOT;
-                Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
-                String string2 = string.toLowerCase(locale);
-                Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"toLowerCase(...)");
-                string = string2;
-                String string3 = config.code();
-                map.put(string, string3);
+                this$0.links.put(name.toLowerCase(Locale.ROOT), config.code());
                 this$0.persist();
                 ConfigManager.Companion.writeProfile(name, root, () -> ConfigLibrary.download$lambda$0$0(this$0, $entry, name));
             }
@@ -707,10 +700,8 @@ public final class ConfigLibrary {
         if (error != null) {
             boolean missing = Intrinsics.areEqual((Object)"Конфиг не найден", (Object)error);
             Notifications.push(I18n.tr("Конфиги"), missing ? I18n.tr("Код не найден. Купленные конфиги вводить не нужно — они приходят сами") : I18n.tr(error), missing ? 3200L : 2200L);
-        } else {
-            SharedConfig sharedConfig = config;
-            Intrinsics.checkNotNull((Object)sharedConfig);
-            JsonObject root = ConfigCodec.decode(sharedConfig.payload());
+        } else if (config != null) {
+            JsonObject root = ConfigCodec.decode(config.payload());
             if (root == null) {
                 Notifications.push(I18n.tr("Конфиги"), I18n.tr("Повреждённый конфиг"), 2000L);
             } else if (config.premium()) {
@@ -719,13 +710,7 @@ public final class ConfigLibrary {
             } else {
                 String name = ConfigLibrary.Companion.uniqueName(config.name());
                 this$0.ensureStore();
-                HashSet<String> hashSet = this$0.cloudNames;
-                String string = name;
-                Locale locale = Locale.ROOT;
-                Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
-                String string2 = string.toLowerCase(locale);
-                Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"toLowerCase(...)");
-                hashSet.add(string2);
+                this$0.cloudNames.add(name.toLowerCase(Locale.ROOT));
                 this$0.persist();
                 ConfigManager.Companion.writeProfile(name, root, () -> ConfigLibrary.importByCode$lambda$0$0(this$0, name, config));
             }
@@ -766,22 +751,21 @@ public final class ConfigLibrary {
         }
 
         private final String sanitize(String value) {
-            String string;
-            String string2;
             if (value == null) {
                 return "";
             }
-            Regex regex = new Regex("[\\\\/:*?\"<>|]");
+            Regex regex = new Regex("[\\\\/:*?\"<>|\\x00-\\x1F]");
             CharSequence charSequence = ((Object)StringsKt.trim((CharSequence)value)).toString();
-            String trimmed = regex.replace(charSequence, string2 = "");
+            String trimmed = ((Object)StringsKt.trim((CharSequence)regex.replace(charSequence, ""))).toString();
             if (trimmed.length() > 32) {
                 String string3 = trimmed.substring(0, 32);
                 Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"substring(...)");
-                string = ((Object)StringsKt.trim((CharSequence)string3)).toString();
-            } else {
-                string = trimmed;
+                trimmed = ((Object)StringsKt.trim((CharSequence)string3)).toString();
             }
-            return string;
+            if (".".equals(trimmed) || "..".equals(trimmed)) {
+                return "";
+            }
+            return trimmed;
         }
 
         private final void copyToClipboard(String value) {

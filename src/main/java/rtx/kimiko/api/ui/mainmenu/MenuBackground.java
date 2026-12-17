@@ -305,28 +305,28 @@ public final class MenuBackground {
         private final String upload(BufferedImage image, String tag) {
             int w = image.getWidth();
             int h = image.getHeight();
-            NativeImage nativeImage = new NativeImage(w, h, false);
-            for (int y = 0; y < h; ++y) {
-                for (int x = 0; x < w; ++x) {
-                    nativeImage.setColorArgb(x, y, image.getRGB(x, y));
+            try (NativeImage nativeImage = new NativeImage(w, h, false)) {
+                for (int y = 0; y < h; ++y) {
+                    for (int x = 0; x < w; ++x) {
+                        nativeImage.setColorArgb(x, y, image.getRGB(x, y));
+                    }
                 }
+                int uid = UPLOAD_ID.getAndIncrement();
+                GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> Companion.upload$lambda$0(uid), 5, TextureFormat.RGBA8, w, h, 1, 1);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
+                GpuTexture texture = gpuTexture;
+                RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, nativeImage);
+                GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(texture);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
+                GpuTextureView view = gpuTextureView;
+                Identifier identifier2 = Identifier.of((String)Kimiko.Companion.namespace(), (String)("menu/bg_" + tag + "_" + uid));
+                Intrinsics.checkNotNullExpressionValue((Object)identifier2, (String)"fromNamespaceAndPath(...)");
+                Identifier id = identifier2;
+                MinecraftClient.getInstance().getTextureManager().registerTexture(id, (AbstractTexture)new MenuTextures.SimpleTexture(texture, view));
+                String string = id.toString();
+                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
+                return string;
             }
-            int uid = UPLOAD_ID.getAndIncrement();
-            GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> Companion.upload$lambda$0(uid), 5, TextureFormat.RGBA8, w, h, 1, 1);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
-            GpuTexture texture = gpuTexture;
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, nativeImage);
-            GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(texture);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
-            GpuTextureView view = gpuTextureView;
-            nativeImage.close();
-            Identifier identifier2 = Identifier.of((String)Kimiko.Companion.namespace(), (String)("menu/bg_" + tag + "_" + uid));
-            Intrinsics.checkNotNullExpressionValue((Object)identifier2, (String)"fromNamespaceAndPath(...)");
-            Identifier id = identifier2;
-            MinecraftClient.getInstance().getTextureManager().registerTexture(id, (AbstractTexture)new MenuTextures.SimpleTexture(texture, view));
-            String string = id.toString();
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
-            return string;
         }
 
         private static final String upload$lambda$0(int $uid) {

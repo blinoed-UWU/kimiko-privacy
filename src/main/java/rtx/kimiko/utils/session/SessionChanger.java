@@ -31,7 +31,7 @@ public final class SessionChanger {
     @NotNull
     public static final SessionChanger INSTANCE = new SessionChanger();
     @Nullable
-    private static Consumer<Session> sessionSetter;
+    private static volatile Consumer<Session> sessionSetter;
 
     private SessionChanger() {
     }

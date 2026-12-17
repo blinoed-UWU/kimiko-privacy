@@ -187,8 +187,9 @@ extends Module {
 
     @EventHandler
     private final void onHudRender(HudRenderEvent event) {
-        if (Companion.isRunning()) {
-            this.renderOverlay(event.getGraphics());
+        DrawContext graphics;
+        if (Companion.isRunning() && (graphics = event.getGraphics()) != null) {
+            this.renderOverlay(graphics);
         }
     }
 
@@ -292,8 +293,10 @@ extends Module {
         WastedState.begin(LocalDeathWatcher.deathPosition(), LocalDeathWatcher.deathYaw(), (long)(this.duration.getFloat() * (float)1000L));
         this.respawnPending = true;
         this.respawnWaitUntilMs = 0L;
-        if (this.orbit.getValue()) {
-            this.savedCameraType = this.mc.options.getPerspective();
+        if (this.orbit.getValue() && this.mc.options != null) {
+            if (this.savedCameraType == null) {
+                this.savedCameraType = this.mc.options.getPerspective();
+            }
             this.mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
         }
         if (this.playSound.getValue()) {

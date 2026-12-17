@@ -80,35 +80,39 @@ public final class Render2DWarmup {
 
         @JvmStatic
         public final void runWarmupFrame(@Nullable DrawContext g) {
-            if (framesLeft <= 0) {
+            if (g == null || framesLeft <= 0) {
                 return;
             }
             int n = framesLeft;
             framesLeft = n + -1;
             Render2D.beginFrame(g);
-            Render2D.blur(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 8.0f, 1.0f, 0x1FFFFFF);
-            Render2D.glass(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0, 1.0f, 25.0f, 0x1FFFFFF, 0.5f, true, 0.5f, 0.1f, 1.0f, 0.0f);
-            float[] fArray = new float[]{1.0f, 1.0f, 1.0f, 1.0f};
-            Render2D.glassOutline(-20.0f, 0.0f, 2.0f, 2.0f, fArray, 1.0f, 0, 1.0f, 25.0f, 0x1FFFFFF, 0.5f, true, 0.5f, 0.1f, 1.0f, 0.0f);
-            Render2D.rect(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0x1FFFFFF);
-            Render2D.rect(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0x1FFFFFF, 0x1FFFFFF, 0x1FFFFFF, 0x1FFFFFF);
-            Render2D.outline(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.7f, 0, 25859059, 0, 25859059);
-            Render2D.outline360(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 0x1FFFFFF, new Outline360Range[0]);
-            Render2D.circle(-20.0f, 1.0f, 1.0f, 0x1FFFFFF);
-            Render2D.pickerHue(-20.0f, 0.0f, 2.0f, 2.0f, 0.003921569f);
-            Render2D.pickerAlpha(-20.0f, 0.0f, 2.0f, 2.0f, 0x1FFFFFF, 0.003921569f);
-            Render2D.zippy(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0x1FFFFFF);
-            Render2D.halftoneRect(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0x1FFFFFF, 0x1FFFFFF, 1.0f, 2.0f);
-            Render2D.ripple(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 1.0f, 0.5f, 0x1FFFFFF, 0x1FFFFFF);
-            Render2D.shimmer(-20.0f, 0.0f, 2.0f, 2.0f, 0.5f, 0.35f, 0.5f, 0x1FFFFFF);
-            Fonts.KIMIKO.msdf("pjri", -20.0f, 0.0f, 6.5f, 0x1FFFFFF);
-            Fonts.EVENT_ICONS.msdf("aif", -20.0f, 0.0f, 8.0f, 0x1FFFFFF);
-            Fonts.MEDIUM.draw("Ag", -20.0f, 0.0f, 7.0f, 0x1FFFFFF);
-            Fonts.MEDIUM.fade("Ag", -20.0f, 0.0f, 5.5f, 0x1FFFFFF, 0.0f, 10.0f, 5.0f, 1.0f, 1.0f);
-            Fonts.MEDIUM.shimmer("Ag", -20.0f, 0.0f, 7.0f, 0x1FFFFFF, 0.5f, 0.35f, 0.5f, 0.003921569f);
-            GifRenderer.draw(g, -20.0f, 0.0f, 2.0f, 2.0f, 1.0f, "kimiko:gif/kity.gif", 0.003921569f);
-            UI.INSTANCE.warmupRender();
-            Render2D.flush();
+            try {
+                Render2D.blur(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 8.0f, 1.0f, 0x1FFFFFF);
+                Render2D.glass(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0, 1.0f, 25.0f, 0x1FFFFFF, 0.5f, true, 0.5f, 0.1f, 1.0f, 0.0f);
+                float[] fArray = new float[]{1.0f, 1.0f, 1.0f, 1.0f};
+                Render2D.glassOutline(-20.0f, 0.0f, 2.0f, 2.0f, fArray, 1.0f, 0, 1.0f, 25.0f, 0x1FFFFFF, 0.5f, true, 0.5f, 0.1f, 1.0f, 0.0f);
+                Render2D.rect(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0x1FFFFFF);
+                Render2D.rect(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0x1FFFFFF, 0x1FFFFFF, 0x1FFFFFF, 0x1FFFFFF);
+                Render2D.outline(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.7f, 0, 25859059, 0, 25859059);
+                Render2D.outline360(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 0x1FFFFFF, new Outline360Range[0]);
+                Render2D.circle(-20.0f, 1.0f, 1.0f, 0x1FFFFFF);
+                Render2D.pickerHue(-20.0f, 0.0f, 2.0f, 2.0f, 0.003921569f);
+                Render2D.pickerAlpha(-20.0f, 0.0f, 2.0f, 2.0f, 0x1FFFFFF, 0.003921569f);
+                Render2D.zippy(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0x1FFFFFF);
+                Render2D.halftoneRect(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0x1FFFFFF, 0x1FFFFFF, 1.0f, 2.0f);
+                Render2D.ripple(-20.0f, 0.0f, 2.0f, 2.0f, 1.0f, 1.0f, 1.0f, 0.5f, 0x1FFFFFF, 0x1FFFFFF);
+                Render2D.shimmer(-20.0f, 0.0f, 2.0f, 2.0f, 0.5f, 0.35f, 0.5f, 0x1FFFFFF);
+                Fonts.KIMIKO.msdf("pjri", -20.0f, 0.0f, 6.5f, 0x1FFFFFF);
+                Fonts.EVENT_ICONS.msdf("aif", -20.0f, 0.0f, 8.0f, 0x1FFFFFF);
+                Fonts.MEDIUM.draw("Ag", -20.0f, 0.0f, 7.0f, 0x1FFFFFF);
+                Fonts.MEDIUM.fade("Ag", -20.0f, 0.0f, 5.5f, 0x1FFFFFF, 0.0f, 10.0f, 5.0f, 1.0f, 1.0f);
+                Fonts.MEDIUM.shimmer("Ag", -20.0f, 0.0f, 7.0f, 0x1FFFFFF, 0.5f, 0.35f, 0.5f, 0.003921569f);
+                GifRenderer.draw(g, -20.0f, 0.0f, 2.0f, 2.0f, 1.0f, "kimiko:gif/kity.gif", 0.003921569f);
+                UI.INSTANCE.warmupRender();
+            }
+            finally {
+                Render2D.flush();
+            }
         }
 
         public /* synthetic */ Companion(DefaultConstructorMarker $constructor_marker) {

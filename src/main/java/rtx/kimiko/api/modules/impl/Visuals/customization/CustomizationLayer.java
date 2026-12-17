@@ -82,7 +82,7 @@ extends FeatureRenderer<S, M> {
         EntityModel entityModel2 = this.getContextModel();
         Intrinsics.checkNotNullExpressionValue((Object)entityModel2, (String)"getParentModel(...)");
         EntityModel parentModel = entityModel2;
-        if (crown || hat || halo) {
+        if ((crown || hat || halo) && parentModel instanceof ModelWithHead) {
             poseStack.push();
             parentModel.getRootPart().applyTransform(poseStack);
             ((ModelWithHead)parentModel).applyTransform(poseStack);

@@ -136,19 +136,8 @@ extends Structure {
 
         @NotNull
         public final Builder setInstance(boolean var1) {
-            block3: {
-                block4: {
-                    block2: {
-                        if (this.richPresence.button_label_1 == null) break block2;
-                        String string = this.richPresence.button_label_1;
-                        Intrinsics.checkNotNull((Object)string);
-                        if (((CharSequence)string).length() == 0) break block3;
-                    }
-                    if (this.richPresence.button_label_2 == null) break block4;
-                    String string = this.richPresence.button_label_2;
-                    Intrinsics.checkNotNull((Object)string);
-                    if (((CharSequence)string).length() == 0) break block3;
-                }
+            if ((this.richPresence.button_label_1 == null || this.richPresence.button_label_1.isEmpty())
+                    && (this.richPresence.button_label_2 == null || this.richPresence.button_label_2.isEmpty())) {
                 this.richPresence.instance = var1 ? 1 : 0;
             }
             return this;
@@ -191,19 +180,8 @@ extends Structure {
 
         @NotNull
         public final Builder setSecrets(@Nullable String var1, @Nullable String var2, @Nullable String var3) {
-            block3: {
-                block4: {
-                    block2: {
-                        if (this.richPresence.button_label_1 == null) break block2;
-                        String string = this.richPresence.button_label_1;
-                        Intrinsics.checkNotNull((Object)string);
-                        if (((CharSequence)string).length() == 0) break block3;
-                    }
-                    if (this.richPresence.button_label_2 == null) break block4;
-                    String string = this.richPresence.button_label_2;
-                    Intrinsics.checkNotNull((Object)string);
-                    if (((CharSequence)string).length() == 0) break block3;
-                }
+            if ((this.richPresence.button_label_1 == null || this.richPresence.button_label_1.isEmpty())
+                    && (this.richPresence.button_label_2 == null || this.richPresence.button_label_2.isEmpty())) {
                 this.richPresence.matchSecret = var1;
                 this.richPresence.joinSecret = var2;
                 this.richPresence.spectateSecret = var3;
@@ -228,19 +206,8 @@ extends Structure {
 
         @NotNull
         public final Builder setSecrets(@Nullable String var1, @Nullable String var2) {
-            block3: {
-                block4: {
-                    block2: {
-                        if (this.richPresence.button_label_1 == null) break block2;
-                        String string = this.richPresence.button_label_1;
-                        Intrinsics.checkNotNull((Object)string);
-                        if (((CharSequence)string).length() == 0) break block3;
-                    }
-                    if (this.richPresence.button_label_2 == null) break block4;
-                    String string = this.richPresence.button_label_2;
-                    Intrinsics.checkNotNull((Object)string);
-                    if (((CharSequence)string).length() == 0) break block3;
-                }
+            if ((this.richPresence.button_label_1 == null || this.richPresence.button_label_1.isEmpty())
+                    && (this.richPresence.button_label_2 == null || this.richPresence.button_label_2.isEmpty())) {
                 this.richPresence.joinSecret = var1;
                 this.richPresence.spectateSecret = var2;
             }

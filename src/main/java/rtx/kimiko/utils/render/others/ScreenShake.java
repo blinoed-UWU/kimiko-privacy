@@ -43,6 +43,9 @@ public final class ScreenShake {
     @JvmStatic
     public static final synchronized boolean sample(@NotNull float[] out) {
         Intrinsics.checkNotNullParameter((Object)out, (String)"out");
+        if (out.length < 2) {
+            return false;
+        }
         out[0] = 0.0f;
         out[1] = 0.0f;
         if (impulses.isEmpty()) {
@@ -52,7 +55,7 @@ public final class ScreenShake {
         boolean any = false;
         for (int i = impulses.size() - 1; i >= 0; i--) {
             Impulse impulse = impulses.get(i);
-            float t = (float)(now - impulse.getStart()) / (float)impulse.getDurationMs();
+            float t = Math.max(0.0f, (float)(now - impulse.getStart()) / (float)impulse.getDurationMs());
             if (t >= 1.0f) {
                 impulses.remove(i);
                 continue;

@@ -10,23 +10,24 @@
 package recovery.privacy.mixin;
 
 import java.util.function.Supplier;
+import net.minecraft.util.SystemDetails;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(targets={"net.minecraft.util.SystemDetails"}, remap=false)
+@Mixin(value={SystemDetails.class})
 public abstract class SystemDetailsMixin {
-    @Inject(method={"tryAddGroup(Ljava/lang/String;Ljava/lang/Runnable;)V"}, at={@At(value="HEAD")}, cancellable=true, require=1, remap=false)
+    @Inject(method={"tryAddGroup(Ljava/lang/String;Ljava/lang/Runnable;)V"}, at={@At(value="HEAD")}, cancellable=true, require=1)
     private void privacy$hardware(String string, Runnable runnable, CallbackInfo callbackInfo) {
-        if (string.equals("hardware") || string.equals("processor") || string.equals("graphics") || string.equals("memory")) {
+        if ("hardware".equals(string) || "processor".equals(string) || "graphics".equals(string) || "memory".equals(string)) {
             callbackInfo.cancel();
         }
     }
 
-    @Inject(method={"addSection(Ljava/lang/String;Ljava/util/function/Supplier;)V"}, at={@At(value="HEAD")}, cancellable=true, require=1, remap=false)
+    @Inject(method={"addSection(Ljava/lang/String;Ljava/util/function/Supplier;)V"}, at={@At(value="HEAD")}, cancellable=true, require=1)
     private void privacy$details(String string, Supplier<String> supplier, CallbackInfo callbackInfo) {
-        if (string.equals("Memory") || string.equals("CPUs") || string.equals("JVM Flags") || string.equals("Debug Flags")) {
+        if ("Memory".equals(string) || "CPUs".equals(string) || "JVM Flags".equals(string) || "Debug Flags".equals(string)) {
             callbackInfo.cancel();
         }
     }

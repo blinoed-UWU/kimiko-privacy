@@ -156,6 +156,8 @@ implements EntityDeathWatcher.Listener {
     private boolean animate;
     @Nullable
     private String lastEffectMode;
+    @Nullable
+    private ClientWorld lastWorld;
     private float activeEffectSpeedMultiplier;
     @NotNull
     private final StopWatch cameraTimer;
@@ -346,8 +348,16 @@ implements EntityDeathWatcher.Listener {
             return;
         }
         if (this.mc.player == null || this.mc.world == null) {
+            this.lastWorld = null;
             this.resetState();
             return;
+        }
+        if (this.lastWorld != this.mc.world) {
+            this.lastWorld = this.mc.world;
+            this.resetState();
+        }
+        if (this.animate && this.effectTimer.elapsedTime() >= this.effectDurationMs()) {
+            this.animate = false;
         }
         String currentMode = this.effectMode.getSelected();
         if (this.lastEffectMode != null && !Intrinsics.areEqual((Object)this.lastEffectMode, (Object)currentMode)) {
@@ -451,6 +461,9 @@ implements EntityDeathWatcher.Listener {
         float height = Position.Companion.screenHeight();
         float extendX = width * 0.75f * overscan;
         float extendY = height * 0.75f * overscan;
+        if (event.getGraphics() == null) {
+            return;
+        }
         int color = ColorEngine.withAlpha(ColorEngine.lerpColor(KillEffect.Companion.lighten(this.accent(), 0.22f), -1, spikeProgress), Math.round(150.0f * alphaProgress));
         Render2D.beginFrame(event.getGraphics());
         Render2D.image(VIGNETTE_TEXTURE.toString(), -extendX, -extendY, width + extendX * 2.0f, height + extendY * 2.0f, 0.0f, color);

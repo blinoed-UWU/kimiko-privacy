@@ -43,10 +43,11 @@ extends Module {
         if (!event.isReceive()) {
             return;
         }
-        if (!(event.getPacket() instanceof DeathMessageS2CPacket)) {
+        if (!(event.getPacket() instanceof DeathMessageS2CPacket deathPacket)) {
             return;
         }
-        this.mc.execute(() -> DeathCoords.onPacket$lambda$0(this));
+        int deadPlayerId = deathPacket.playerId();
+        this.mc.execute(() -> DeathCoords.onPacket$lambda$0(this, deadPlayerId));
     }
 
     private static final Style onPacket$lambda$0$0(String $coords, Style style) {
@@ -54,9 +55,9 @@ extends Module {
         return style.withClickEvent((ClickEvent)new ClickEvent.CopyToClipboard($coords));
     }
 
-    private static final void onPacket$lambda$0(DeathCoords this$0) {
+    private static final void onPacket$lambda$0(DeathCoords this$0, int deadPlayerId) {
         ClientPlayerEntity player = this$0.mc.player;
-        if (player != null && this$0.mc.world != null) {
+        if (player != null && this$0.mc.world != null && player.getId() == deadPlayerId) {
             Locale locale = Locale.ROOT;
             String string = "%.0f %.0f %.0f";
             Object[] objectArray = new Object[]{player.getX(), player.getY(), player.getZ()};

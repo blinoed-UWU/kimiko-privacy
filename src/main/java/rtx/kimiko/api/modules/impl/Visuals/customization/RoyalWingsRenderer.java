@@ -376,14 +376,8 @@ public final class RoyalWingsRenderer {
                 targetWaveDelay = 0.35f;
                 double glidePhase = phase % 7.0;
                 if (glidePhase < 2.0) {
-                    float it = targetSpeed;
-                    boolean bl = false;
-                }
-                float localAmp = 0.0f;
-                float localSpeed = 2.2f;
-                if (glidePhase < 2.0) {
-                    localAmp = 18.0f;
-                    localSpeed = 2.4f;
+                    targetAmp = 18.0f;
+                    targetSpeed = 2.4f;
                 }
                 targetRootYaw = -10.0f;
                 targetMidYaw = -15.0f;

@@ -156,9 +156,13 @@ public abstract class ItemInHandRendererMixin {
             cy = 0.2f;
             cz = 0.070625f;
         }
+        int maxUseTime = stack.getMaxUseTime((LivingEntity)player);
+        if (maxUseTime <= 0) {
+            return;
+        }
         float ft = MinecraftClient.getInstance().getRenderTickCounter().getTickProgress(false);
         float g = (float)player.getItemUseTimeLeft() - ft + 1.0f;
-        float h = g / (float)stack.getMaxUseTime((LivingEntity)player);
+        float h = g / (float)maxUseTime;
         if (h < 0.8f) {
             float bob = MathHelper.abs((float)(MathHelper.cos((double)(g / 4.0f * (float)Math.PI)) * 0.1f));
             matrices.translate(0.0f, bob, 0.0f);
@@ -187,7 +191,7 @@ public abstract class ItemInHandRendererMixin {
         }
     }
 
-    @Inject(method={"renderFirstPersonItem"}, at={@At(value="TAIL")}, require=0)
+    @Inject(method={"renderFirstPersonItem"}, at={@At(value="RETURN")}, require=0)
     private void kimiko$clearSwingAnimation(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand, float swingProgress, ItemStack stack, float equipProgress, MatrixStack matrices, OrderedRenderCommandQueue nodeCollector, int light, CallbackInfo ci) {
         this.kimiko$clearCustomSwing();
         this.kimiko$outlineHand = null;
@@ -223,14 +227,21 @@ public abstract class ItemInHandRendererMixin {
 
     @WrapOperation(method={"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;draw()V")}, require=0)
     private void kimiko$captureShaderHands(VertexConsumerProvider.Immediate instance, Operation<Void> original) {
-        original.call(new Object[]{instance});
-        if (ShaderHandsRenderer.isCapturing()) {
-            ShaderHandsRenderer.endHandCapture();
+        try {
+            original.call(new Object[]{instance});
+        }
+        finally {
+            if (ShaderHandsRenderer.isCapturing()) {
+                ShaderHandsRenderer.endHandCapture();
+            }
         }
     }
 
-    @Inject(method={"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"}, at={@At(value="TAIL")}, require=0)
+    @Inject(method={"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"}, at={@At(value="RETURN")}, require=0)
     private void kimiko$drawItemOutline(float tickProgress, MatrixStack matrices, OrderedRenderCommandQueue collector, ClientPlayerEntity player, int light, CallbackInfo ci) {
+        if (ShaderHandsRenderer.isCapturing()) {
+            ShaderHandsRenderer.endHandCapture();
+        }
         if (ShaderHands.isCaptureModeActive()) {
             ShaderHands.composite();
         } else if (ViewModel.wantsHandMask()) {

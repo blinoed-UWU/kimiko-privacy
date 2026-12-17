@@ -239,9 +239,10 @@ public final class HandsFlameRenderer {
     }
 
     private final boolean ensureBlackTexture() {
-        if (blackTexture != null && blackTextureView != null) {
+        if (blackTexture != null && !blackTexture.isClosed() && blackTextureView != null && !blackTextureView.isClosed()) {
             return true;
         }
+        this.closeBlackTexture();
         blackTexture = RenderSystem.getDevice().createTexture(HandsFlameRenderer::ensureBlackTexture$lambda$0, 13, TextureFormat.RGBA8, 1, 1, 1, 1);
         GpuDevice gpuDevice = RenderSystem.getDevice();
         GpuTexture gpuTexture = blackTexture;
@@ -484,9 +485,6 @@ public final class HandsFlameRenderer {
         uniformBuffer = null;
         dummyVertexBuffer = null;
         dataBuffer = null;
-        trailPipeline = null;
-        compositePipeline = null;
-        restorePipeline = null;
         capturedBeforeHands = false;
     }
 
@@ -547,25 +545,46 @@ public final class HandsFlameRenderer {
     }
 
     private final boolean ensureReady(int width, int height) {
-        if (trailPipeline == null || compositePipeline == null || restorePipeline == null || uniformBuffer == null || dummyVertexBuffer == null || dataBuffer == null) {
+        if (trailPipeline == null || compositePipeline == null || restorePipeline == null || uniformBuffer == null || uniformBuffer.isClosed() || dummyVertexBuffer == null || dummyVertexBuffer.isClosed() || dataBuffer == null) {
             this.initPipelines();
         }
         this.ensureTextures(width, height);
-        return trailPipeline != null && compositePipeline != null && restorePipeline != null && uniformBuffer != null && dummyVertexBuffer != null && dataBuffer != null && beforeTexture != null && sceneTexture != null && trailTextureA != null && trailTextureB != null && beforeTextureView != null && sceneTextureView != null && trailTextureViewA != null && trailTextureViewB != null;
+        return trailPipeline != null && compositePipeline != null && restorePipeline != null && uniformBuffer != null && !uniformBuffer.isClosed() && dummyVertexBuffer != null && !dummyVertexBuffer.isClosed() && dataBuffer != null && beforeTexture != null && sceneTexture != null && trailTextureA != null && trailTextureB != null && beforeTextureView != null && sceneTextureView != null && trailTextureViewA != null && trailTextureViewB != null;
     }
 
     private final void initPipelines() {
         try {
-            trailPipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(TRAIL_PIPELINE_ID).withVertexShader(FULLSCREEN_VERTEX_SHADER).withFragmentShader(TRAIL_FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("HandsFlameData", UniformType.UNIFORM_BUFFER).withUniform("ThemeWaveParams", UniformType.UNIFORM_BUFFER).withSampler("BeforeSampler").withSampler("AfterSampler").withSampler("PrevTrailSampler").withSampler("DepthSampler").withSampler("NoHandDepthSampler").withSampler("BoundsTexL").withSampler("BoundsTexR").withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-            compositePipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(COMPOSITE_PIPELINE_ID).withVertexShader(FULLSCREEN_VERTEX_SHADER).withFragmentShader(COMPOSITE_FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("HandsFlameData", UniformType.UNIFORM_BUFFER).withSampler("SceneSampler").withSampler("BeforeSampler").withSampler("AfterSampler").withSampler("TrailSampler").withSampler("DepthSampler").withSampler("NoHandDepthSampler").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-            restorePipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(RESTORE_PIPELINE_ID).withVertexShader(FULLSCREEN_VERTEX_SHADER).withFragmentShader(RESTORE_FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withSampler("SceneSampler").withoutBlend().withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-            dataBuffer = MemoryUtil.memAlloc((int)144);
-            uniformBuffer = RenderSystem.getDevice().createBuffer(HandsFlameRenderer::initPipelines$lambda$0, 136, 144L);
-            ByteBuffer dummyData = MemoryUtil.memAlloc((int)4);
-            dummyData.putInt(0);
-            dummyData.flip();
-            dummyVertexBuffer = RenderSystem.getDevice().createBuffer(HandsFlameRenderer::initPipelines$lambda$1, 40, dummyData);
-            MemoryUtil.memFree((Buffer)dummyData);
+            if (trailPipeline == null) {
+                trailPipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(TRAIL_PIPELINE_ID).withVertexShader(FULLSCREEN_VERTEX_SHADER).withFragmentShader(TRAIL_FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("HandsFlameData", UniformType.UNIFORM_BUFFER).withUniform("ThemeWaveParams", UniformType.UNIFORM_BUFFER).withSampler("BeforeSampler").withSampler("AfterSampler").withSampler("PrevTrailSampler").withSampler("DepthSampler").withSampler("NoHandDepthSampler").withSampler("BoundsTexL").withSampler("BoundsTexR").withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
+            }
+            if (compositePipeline == null) {
+                compositePipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(COMPOSITE_PIPELINE_ID).withVertexShader(FULLSCREEN_VERTEX_SHADER).withFragmentShader(COMPOSITE_FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("HandsFlameData", UniformType.UNIFORM_BUFFER).withSampler("SceneSampler").withSampler("BeforeSampler").withSampler("AfterSampler").withSampler("TrailSampler").withSampler("DepthSampler").withSampler("NoHandDepthSampler").withBlend(BlendFunction.TRANSLUCENT).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
+            }
+            if (restorePipeline == null) {
+                restorePipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(RESTORE_PIPELINE_ID).withVertexShader(FULLSCREEN_VERTEX_SHADER).withFragmentShader(RESTORE_FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withSampler("SceneSampler").withoutBlend().withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
+            }
+            if (dataBuffer == null) {
+                dataBuffer = MemoryUtil.memAlloc((int)144);
+            }
+            if (uniformBuffer == null || uniformBuffer.isClosed()) {
+                if (uniformBuffer != null) {
+                    uniformBuffer.close();
+                }
+                uniformBuffer = RenderSystem.getDevice().createBuffer(HandsFlameRenderer::initPipelines$lambda$0, 136, 144L);
+            }
+            if (dummyVertexBuffer == null || dummyVertexBuffer.isClosed()) {
+                if (dummyVertexBuffer != null) {
+                    dummyVertexBuffer.close();
+                }
+                ByteBuffer dummyData = MemoryUtil.memAlloc((int)4);
+                try {
+                    dummyData.putInt(0);
+                    dummyData.flip();
+                    dummyVertexBuffer = RenderSystem.getDevice().createBuffer(HandsFlameRenderer::initPipelines$lambda$1, 40, dummyData);
+                } finally {
+                    MemoryUtil.memFree((Buffer)dummyData);
+                }
+            }
         }
         catch (Throwable throwable) {
             this.disableAfterError(throwable);
@@ -573,7 +592,7 @@ public final class HandsFlameRenderer {
     }
 
     private final void ensureTextures(int width, int height) {
-        if (beforeTexture != null && width == lastWidth && height == lastHeight) {
+        if (beforeTexture != null && !beforeTexture.isClosed() && sceneTexture != null && !sceneTexture.isClosed() && handTexture != null && !handTexture.isClosed() && trailTextureA != null && !trailTextureA.isClosed() && trailTextureB != null && !trailTextureB.isClosed() && width == lastWidth && height == lastHeight) {
             return;
         }
         this.closeTextures();
@@ -631,7 +650,7 @@ public final class HandsFlameRenderer {
         TextureFormat textureFormat = depthTexture.getFormat();
         Intrinsics.checkNotNullExpressionValue((Object)textureFormat, (String)"getFormat(...)");
         TextureFormat depthFormat = textureFormat;
-        if (irisDepthBeforeTextures[0] != null && target.textureWidth == lastIrisDepthWidth && target.textureHeight == lastIrisDepthHeight && depthFormat == lastIrisDepthFormat) {
+        if (irisDepthBeforeTextures[0] != null && !irisDepthBeforeTextures[0].isClosed() && target.textureWidth == lastIrisDepthWidth && target.textureHeight == lastIrisDepthHeight && depthFormat == lastIrisDepthFormat) {
             return;
         }
         this.closeIrisDepthTextures();

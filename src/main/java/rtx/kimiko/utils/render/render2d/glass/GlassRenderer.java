@@ -57,9 +57,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltGlass glass) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(glass);
-        this.flush();
+        try {
+            this.enqueue(glass);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltGlass glass) {
@@ -104,7 +113,7 @@ implements AutoCloseable {
         if (radiusTopLeft == glass.radiusTopLeft() && radiusTopRight == glass.radiusTopRight() && radiusBottomRight == glass.radiusBottomRight() && radiusBottomLeft == glass.radiusBottomLeft() && globalAlpha == glass.globalAlpha() && fresnelPower == glass.fresnelPower() && baseAlpha == glass.baseAlpha() && fresnelMix == glass.fresnelMix() && squirt == glass.squirt() && blurRadius == glass.blurRadius() && colorOffset == glass.colorOffset()) {
             return glass;
         }
-        return new BuiltGlass(glass.x(), glass.y(), glass.width(), glass.height(), radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, glass.color(), globalAlpha, fresnelPower, glass.fresnelColor(), baseAlpha, glass.fresnelInvert(), fresnelMix, glass.distortStrength(), squirt, glass.z(), blurRadius, glass.secondColor(), colorOffset).withSplitIndex(glass.splitIndex()).withPaletteSlot(glass.paletteSlot());
+        return new BuiltGlass(glass.x(), glass.y(), glass.width(), glass.height(), radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, glass.color(), globalAlpha, fresnelPower, glass.fresnelColor(), baseAlpha, glass.fresnelInvert(), fresnelMix, glass.distortStrength(), squirt, glass.z(), blurRadius, glass.secondColor(), colorOffset, glass.splitIndex(), glass.paletteSlot(), glass.scissorFade(), glass.scissorTop());
     }
 
     @Override
@@ -157,10 +166,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            GlassRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (GlassRenderer.class) {
+                GlassRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

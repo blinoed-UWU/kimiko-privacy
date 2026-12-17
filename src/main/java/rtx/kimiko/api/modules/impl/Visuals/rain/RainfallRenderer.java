@@ -272,7 +272,7 @@ public final class RainfallRenderer {
     }
 
     private final boolean onExposedSurface(ClientWorld level, Vec3d pos) {
-        int surface = level.getTopY(Heightmap.Type.MOTION_BLOCKING, (int)pos.x, (int)pos.z);
+        int surface = level.getTopY(Heightmap.Type.MOTION_BLOCKING, (int)Math.floor(pos.x), (int)Math.floor(pos.z));
         return pos.y >= (double)surface - 1.5 && pos.y <= (double)surface + 0.6;
     }
 
@@ -314,7 +314,7 @@ public final class RainfallRenderer {
         drop.setWidth(0.0035f + this.random.nextFloat() * 0.0045f);
         drop.setDriftX((this.random.nextFloat() - 0.5f) * 0.12f);
         drop.setDriftZ((this.random.nextFloat() - 0.5f) * 0.12f);
-        drop.setGroundY(level.getTopY(Heightmap.Type.MOTION_BLOCKING, (int)drop.getX(), (int)drop.getZ()));
+        drop.setGroundY(level.getTopY(Heightmap.Type.MOTION_BLOCKING, (int)Math.floor(drop.getX()), (int)Math.floor(drop.getZ())));
         double base = Math.max(camPos.y, drop.getGroundY());
         drop.setY(base + (double)(initial ? this.random.nextFloat() * 18.0f : 5.0f + this.random.nextFloat() * 13.0f));
         drop.setVx(0.0f);
@@ -328,7 +328,10 @@ public final class RainfallRenderer {
         Intrinsics.checkNotNullParameter((Object)stack, (String)"stack");
         Intrinsics.checkNotNullParameter((Object)provider, (String)"provider");
         Intrinsics.checkNotNullParameter((Object)camPos, (String)"camPos");
-        if (this.drops.isEmpty() && this.ripples.isEmpty()) {
+        if (this.drops.isEmpty() && this.ripples.isEmpty() && this.shards.isEmpty()) {
+            return;
+        }
+        if (dropAlpha <= 0.01f && rippleAlpha <= 0.01f && footAlpha <= 0.01f) {
             return;
         }
         RenderLayer renderType = ClientPipelines.WORLD_PARTICLES_COLOR;

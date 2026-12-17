@@ -14,6 +14,7 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 
 public final class ModConfig {
     private static ModConfig instance;
@@ -38,15 +39,17 @@ public final class ModConfig {
             this.save();
             return;
         }
-        try (FileReader reader = new FileReader(configFile);){
+        try (FileReader reader = new FileReader(configFile, StandardCharsets.UTF_8);){
             ModConfig loaded = (ModConfig)GSON.fromJson((Reader)reader, ModConfig.class);
             if (loaded != null) {
+                loaded.fadeTimeMessage = Math.max(1, loaded.fadeTimeMessage);
+                loaded.fadeTimeTextField = Math.max(1, loaded.fadeTimeTextField);
                 instance = loaded;
                 ModConfig.instance.configFile = configFile;
             }
         }
-        catch (IOException iOException) {
-            // empty catch block
+        catch (Exception ignored) {
+            // Fall back to defaults on corrupt or unreadable config
         }
     }
 
@@ -54,7 +57,11 @@ public final class ModConfig {
         if (this.configFile == null) {
             return;
         }
-        try (FileWriter writer = new FileWriter(this.configFile);){
+        File parent = this.configFile.getParentFile();
+        if (parent != null) {
+            parent.mkdirs();
+        }
+        try (FileWriter writer = new FileWriter(this.configFile, StandardCharsets.UTF_8);){
             GSON.toJson((Object)this, (Appendable)writer);
         }
         catch (IOException iOException) {

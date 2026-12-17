@@ -55,7 +55,7 @@ extends Module {
         if (!event.isPre()) {
             return;
         }
-        if (this.mc.player == null || this.mc.world == null || this.mc.currentScreen != null) {
+        if (this.mc.player == null || this.mc.world == null || this.mc.getWindow() == null || this.mc.currentScreen != null) {
             this.stop();
             return;
         }
@@ -69,6 +69,9 @@ extends Module {
     }
 
     private final void start() {
+        if (this.mc.options == null) {
+            return;
+        }
         this.previousCamera = this.mc.options.getPerspective();
         this.mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
         FreeLookState.active = true;
@@ -83,7 +86,9 @@ extends Module {
         FreeLookState.active = false;
         Perspective prev = this.previousCamera;
         if (prev != null) {
-            this.mc.options.setPerspective(prev);
+            if (this.mc.options != null) {
+                this.mc.options.setPerspective(prev);
+            }
             this.previousCamera = null;
         }
     }

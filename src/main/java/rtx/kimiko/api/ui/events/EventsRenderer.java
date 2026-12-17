@@ -381,19 +381,22 @@ public final class EventsRenderer {
         this.updateListState(areaX, areaY, areaW, areaH);
         Render2D.pushScissor(graphics, areaX, areaY, areaW, areaH);
         RoundedScissor.push(graphics, areaX, areaY, areaW, areaH, 0.0f, 12.0f, 12.0f, 0.0f);
-        float cursorY = areaY + 5.0f - this.scroll;
-        cursorY = this.renderSection(graphics, "", "current", areaX, cursorY, areaW, alpha, dt);
-        if (snapshot.current().isEmpty() && this.animEntries.isEmpty()) {
-            String message = snapshot.online() ? I18n.tr("Событий пока нет") : EventsRenderer.Companion.offlineMessage(snapshot.error());
-            float textW = Fonts.MEDIUM.width(message, 6.5f);
-            Fonts.MEDIUM.draw(message, areaX + (areaW - textW) * 0.5f, areaY + areaH * 0.5f, 6.5f, EventsRenderer.Companion.rgba(255, 255, 255, (float)115 * alpha));
+        try {
+            float cursorY = areaY + 5.0f - this.scroll;
+            cursorY = this.renderSection(graphics, "", "current", areaX, cursorY, areaW, alpha, dt);
+            if (snapshot.current().isEmpty() && this.animEntries.isEmpty()) {
+                String message = snapshot.online() ? I18n.tr("Событий пока нет") : EventsRenderer.Companion.offlineMessage(snapshot.error());
+                float textW = Fonts.MEDIUM.width(message, 6.5f);
+                Fonts.MEDIUM.draw(message, areaX + (areaW - textW) * 0.5f, areaY + areaH * 0.5f, 6.5f, EventsRenderer.Companion.rgba(255, 255, 255, (float)115 * alpha));
+            }
+            this.contentH = Math.max(0.0f, cursorY - (areaY + 5.0f - this.scroll));
+            float maxScroll = Math.max(0.0f, this.contentH - areaH + 18.0f);
+            this.scrollTarget = RangesKt.coerceIn((float)this.scrollTarget, (float)0.0f, (float)maxScroll);
+            this.scroll = RangesKt.coerceIn((float)this.scroll, (float)0.0f, (float)maxScroll);
+        } finally {
+            RoundedScissor.pop();
+            Render2D.popScissor(graphics);
         }
-        this.contentH = Math.max(0.0f, cursorY - (areaY + 5.0f - this.scroll));
-        float maxScroll = Math.max(0.0f, this.contentH - areaH + 18.0f);
-        this.scrollTarget = RangesKt.coerceIn((float)this.scrollTarget, (float)0.0f, (float)maxScroll);
-        this.scroll = RangesKt.coerceIn((float)this.scroll, (float)0.0f, (float)maxScroll);
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
         this.renderScrollBar(areaX, areaY, areaW, areaH, alpha);
     }
 
@@ -404,19 +407,22 @@ public final class EventsRenderer {
         this.updateListState(areaX, areaY, areaW, areaH);
         Render2D.pushScissor(graphics, areaX, areaY, areaW, areaH);
         RoundedScissor.push(graphics, areaX, areaY, areaW, areaH, 0.0f, 12.0f, 12.0f, 0.0f);
-        float startY = areaY + 5.0f - this.scroll;
-        float cursorY = this.renderMinesList(graphics, areaX, startY, areaW, alpha, dt);
-        if (snapshot.mines().isEmpty() && this.mineAnims.isEmpty()) {
-            String message = snapshot.online() ? I18n.tr("Редких шахт сейчас нет") : EventsRenderer.Companion.offlineMessage(snapshot.error());
-            float textW = Fonts.MEDIUM.width(message, 6.5f);
-            Fonts.MEDIUM.draw(message, areaX + (areaW - textW) * 0.5f, areaY + areaH * 0.5f, 6.5f, EventsRenderer.Companion.rgba(255, 255, 255, (float)115 * alpha));
+        try {
+            float startY = areaY + 5.0f - this.scroll;
+            float cursorY = this.renderMinesList(graphics, areaX, startY, areaW, alpha, dt);
+            if (snapshot.mines().isEmpty() && this.mineAnims.isEmpty()) {
+                String message = snapshot.online() ? I18n.tr("Редких шахт сейчас нет") : EventsRenderer.Companion.offlineMessage(snapshot.error());
+                float textW = Fonts.MEDIUM.width(message, 6.5f);
+                Fonts.MEDIUM.draw(message, areaX + (areaW - textW) * 0.5f, areaY + areaH * 0.5f, 6.5f, EventsRenderer.Companion.rgba(255, 255, 255, (float)115 * alpha));
+            }
+            this.contentH = Math.max(0.0f, cursorY - startY);
+            float maxScroll = Math.max(0.0f, this.contentH - areaH + 18.0f);
+            this.scrollTarget = RangesKt.coerceIn((float)this.scrollTarget, (float)0.0f, (float)maxScroll);
+            this.scroll = RangesKt.coerceIn((float)this.scroll, (float)0.0f, (float)maxScroll);
+        } finally {
+            RoundedScissor.pop();
+            Render2D.popScissor(graphics);
         }
-        this.contentH = Math.max(0.0f, cursorY - startY);
-        float maxScroll = Math.max(0.0f, this.contentH - areaH + 18.0f);
-        this.scrollTarget = RangesKt.coerceIn((float)this.scrollTarget, (float)0.0f, (float)maxScroll);
-        this.scroll = RangesKt.coerceIn((float)this.scroll, (float)0.0f, (float)maxScroll);
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
         this.renderScrollBar(areaX, areaY, areaW, areaH, alpha);
     }
 
@@ -481,23 +487,29 @@ public final class EventsRenderer {
             if (growing) {
                 Render2D.pushScissor(graphics, areaX, rowY, areaW, slotH);
             }
-            if (appearing) {
-                float scale = 0.85f + 0.15f * settle;
-                float ox = cardX + cardW * 0.5f;
-                float oy = rowY + 15.5f;
-                graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(ox, oy);
-                graphics.getMatrices().scale(scale, scale);
-                graphics.getMatrices().translate(-ox, -oy);
-            }
-            boolean hovered = this.mouseInList && !entry.getLeaving() && this.mouseX >= cardX && this.mouseX <= cardX + cardW && this.mouseY >= rowY && this.mouseY <= rowY + slotH;
-            float hoverT = this.hoverProgress(EventsRenderer.Companion.mineKey(entry.getMine()), hovered, dt);
-            this.renderMineRow(entry.getMine(), entry, cardX, rowY, cardW, rowAlpha, hoverT);
-            if (appearing) {
-                graphics.getMatrices().popMatrix();
-            }
-            if (growing) {
-                Render2D.popScissor(graphics);
+            try {
+                if (appearing) {
+                    float scale = 0.85f + 0.15f * settle;
+                    float ox = cardX + cardW * 0.5f;
+                    float oy = rowY + 15.5f;
+                    graphics.getMatrices().pushMatrix();
+                    graphics.getMatrices().translate(ox, oy);
+                    graphics.getMatrices().scale(scale, scale);
+                    graphics.getMatrices().translate(-ox, -oy);
+                }
+                try {
+                    boolean hovered = this.mouseInList && !entry.getLeaving() && this.mouseX >= cardX && this.mouseX <= cardX + cardW && this.mouseY >= rowY && this.mouseY <= rowY + slotH;
+                    float hoverT = this.hoverProgress(EventsRenderer.Companion.mineKey(entry.getMine()), hovered, dt);
+                    this.renderMineRow(entry.getMine(), entry, cardX, rowY, cardW, rowAlpha, hoverT);
+                } finally {
+                    if (appearing) {
+                        graphics.getMatrices().popMatrix();
+                    }
+                }
+            } finally {
+                if (growing) {
+                    Render2D.popScissor(graphics);
+                }
             }
             targetY += slotH + gap;
         }
@@ -662,6 +674,9 @@ public final class EventsRenderer {
             this.setTab(Tab.MINES);
             return true;
         }
+        if (mouseY < this.listTop || mouseY > this.listBottom) {
+            return false;
+        }
         if (this.tab == Tab.MINES) {
             for (MineRow row : this.mineRows) {
                 if (!row.contains(mouseX, mouseY)) continue;
@@ -763,29 +778,38 @@ public final class EventsRenderer {
             if (growing) {
                 Render2D.pushScissor(graphics, areaX, rowY, areaW, slotH);
             }
-            if (appearing) {
-                float scale = 0.85f + 0.15f * settle;
-                float ox = cardX + cardW * 0.5f;
-                float oy = rowY + 15.5f;
-                graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(ox, oy);
-                graphics.getMatrices().scale(scale, scale);
-                graphics.getMatrices().translate(-ox, -oy);
-            }
-            boolean hovered = this.mouseInList && !entry.getLeaving() && this.mouseX >= cardX && this.mouseX <= cardX + cardW && this.mouseY >= rowY && this.mouseY <= rowY + slotH;
-            float hoverT = this.hoverProgress(EventsRenderer.Companion.key(entry.getEvent()), hovered, dt);
-            this.renderEvent(entry.getEvent(), entry, cardX, rowY, cardW, rowAlpha, hoverT);
-            if (appearing) {
-                graphics.getMatrices().popMatrix();
-            }
-            if (growing) {
-                Render2D.popScissor(graphics);
+            try {
+                if (appearing) {
+                    float scale = 0.85f + 0.15f * settle;
+                    float ox = cardX + cardW * 0.5f;
+                    float oy = rowY + 15.5f;
+                    graphics.getMatrices().pushMatrix();
+                    graphics.getMatrices().translate(ox, oy);
+                    graphics.getMatrices().scale(scale, scale);
+                    graphics.getMatrices().translate(-ox, -oy);
+                }
+                try {
+                    boolean hovered = this.mouseInList && !entry.getLeaving() && this.mouseX >= cardX && this.mouseX <= cardX + cardW && this.mouseY >= rowY && this.mouseY <= rowY + slotH;
+                    float hoverT = this.hoverProgress(EventsRenderer.Companion.key(entry.getEvent()), hovered, dt);
+                    this.renderEvent(entry.getEvent(), entry, cardX, rowY, cardW, rowAlpha, hoverT);
+                } finally {
+                    if (appearing) {
+                        graphics.getMatrices().popMatrix();
+                    }
+                }
+            } finally {
+                if (growing) {
+                    Render2D.popScissor(graphics);
+                }
             }
             targetY += slotH + gap;
         }
         if (rows.isEmpty()) {
-            Fonts.MEDIUM.draw("No data", areaX + (float)8, cursorY + (float)3, 5.5f, EventsRenderer.Companion.rgba(255, 255, 255, (float)70 * alpha));
-            return cursorY + (float)14;
+            if (title != null && !StringsKt.isBlank((CharSequence)title)) {
+                Fonts.MEDIUM.draw(I18n.tr("Нет данных"), areaX + (float)8, cursorY + (float)3, 5.5f, EventsRenderer.Companion.rgba(255, 255, 255, (float)70 * alpha));
+                return cursorY + (float)14;
+            }
+            return cursorY;
         }
         return targetY;
     }
@@ -807,7 +831,8 @@ public final class EventsRenderer {
         String anTag = "/an" + event.anarchy();
         float anTagW = Fonts.SEMIBOLD.width(anTag, 5.0f);
         Fonts.SEMIBOLD.draw(anTag, x + w - anTagW - (float)6, y + (float)6, 5.0f, ClientAccent.accentBrightAt((float)200 * alpha, x + w - anTagW - (float)6, y + (float)6));
-        String timer = I18n.tr("Идёт");
+        int remSec = anim != null ? Companion.displayRemaining(anim) : FunTimeEventsClient.INSTANCE.remainingSeconds(event);
+        String timer = Companion.formatTime(remSec);
         float timerW = Fonts.MEDIUM.width(timer, 5.0f);
         Fonts.MEDIUM.draw(timer, x + w - timerW - (float)6, y + (float)17, 5.0f, EventsRenderer.Companion.rgba(255, 255, 255, (float)120 * alpha));
         String detail = Companion.eventRarityLabel(event.rarity());

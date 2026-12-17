@@ -12,6 +12,7 @@ package mods.acountswiher.ru.vidtu.ias.utils;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -118,7 +119,7 @@ public final class IUtils {
                     int port = server.getLocalPort();
                     client.setSoTimeout(2000);
                     client.setTcpNoDelay(true);
-                    NetworkPolicy.socketConnect(client, new InetSocketAddress(port), 2000);
+                    NetworkPolicy.socketConnect(client, new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 2000);
                     logger.info("IAS: Connected to TCP server, trying to exchange data bidirectionally.");
                     try (Socket accepted = server.accept();
                          InputStream clientIn = client.getInputStream();

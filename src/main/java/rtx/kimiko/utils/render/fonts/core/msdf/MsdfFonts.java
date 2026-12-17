@@ -40,7 +40,7 @@ public final class MsdfFonts {
 
     @JvmStatic
     @Nullable
-    public static final MsdfFont get(@Nullable Fonts font) {
+    public static final synchronized MsdfFont get(@Nullable Fonts font) {
         MsdfFont loaded;
         MsdfFont cached;
         Fonts key;
@@ -73,7 +73,7 @@ public final class MsdfFonts {
     }
 
     @JvmStatic
-    public static final void clear() {
+    public static final synchronized void clear() {
         CACHE.clear();
         FAILED.clear();
         MsdfAtlasPack.invalidate();

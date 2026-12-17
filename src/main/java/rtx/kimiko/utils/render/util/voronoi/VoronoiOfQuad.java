@@ -170,27 +170,32 @@ public class VoronoiOfQuad {
         public final VoronoiOfQuad spread(float x, float y, float x2, float y2, float seedX, float seedY, float seedX2, float seedY2, int countOfPoints, float aspect, float relaxStrength, float jitterStrength, float minDistanceFactor, @NotNull Random random) {
             List<Polygon> polygons;
             Intrinsics.checkNotNullParameter((Object)random, (String)"random");
-            float spacing = (float)Math.sqrt((seedX2 - seedX) * aspect * (seedY2 - seedY) / (float)Math.max(1, countOfPoints));
+            float safeAspect = Math.abs(aspect) > 1.0E-5f ? Math.abs(aspect) : 1.0f;
+            float minSeedX = Math.min(seedX, seedX2);
+            float maxSeedX = Math.max(seedX, seedX2);
+            float minSeedY = Math.min(seedY, seedY2);
+            float maxSeedY = Math.max(seedY, seedY2);
+            float spacing = (float)Math.sqrt(Math.max(0.0f, (maxSeedX - minSeedX) * safeAspect * (maxSeedY - minSeedY)) / (float)Math.max(1, countOfPoints));
             float minDistance = spacing * minDistanceFactor;
-            List<Vec2f> points = this.genSpreadPointsInBounds(seedX, seedY, seedX2, seedY2, countOfPoints, aspect, minDistance, random);
+            List<Vec2f> points = this.genSpreadPointsInBounds(minSeedX, minSeedY, maxSeedX, maxSeedY, countOfPoints, safeAspect, minDistance, random);
             if (relaxStrength > 0.001f && (polygons = new VoronoiOfQuad(x, y, x2, y2, points).getPolygons()).size() == points.size()) {
                 int n = ((Collection)points).size();
                 for (int i = 0; i < n; ++i) {
                     Vec2f point = points.get(i);
                     Vec2f centroid = polygons.get((int)i).center;
-                    point.x = this.clamp(point.x + (centroid.x - point.x) * relaxStrength, seedX, seedX2);
-                    point.y = this.clamp(point.y + (centroid.y - point.y) * relaxStrength, seedY, seedY2);
+                    point.x = this.clamp(point.x + (centroid.x - point.x) * relaxStrength, minSeedX, maxSeedX);
+                    point.y = this.clamp(point.y + (centroid.y - point.y) * relaxStrength, minSeedY, maxSeedY);
                 }
             }
             if (jitterStrength > 0.001f) {
-                float offsetX = spacing * jitterStrength / aspect;
+                float offsetX = spacing * jitterStrength / safeAspect;
                 float offsetY = spacing * jitterStrength;
                 int n = ((Collection)points).size();
                 for (int i = 0; i < n; ++i) {
                     float movedY;
                     Vec2f point = points.get(i);
-                    float movedX = this.clamp(point.x + (random.nextFloat() * 2.0f - 1.0f) * offsetX, seedX, seedX2);
-                    if (!(this.nearestDistance(points, i, movedX, movedY = this.clamp(point.y + (random.nextFloat() * 2.0f - 1.0f) * offsetY, seedY, seedY2), aspect) >= minDistance * minDistance)) continue;
+                    float movedX = this.clamp(point.x + (random.nextFloat() * 2.0f - 1.0f) * offsetX, minSeedX, maxSeedX);
+                    if (!(this.nearestDistance(points, i, movedX, movedY = this.clamp(point.y + (random.nextFloat() * 2.0f - 1.0f) * offsetY, minSeedY, maxSeedY), safeAspect) >= minDistance * minDistance)) continue;
                     point.x = movedX;
                     point.y = movedY;
                 }
@@ -216,9 +221,10 @@ public class VoronoiOfQuad {
         }
 
         private final List<Vec2f> genSpreadPointsInBounds(float x, float y, float x2, float y2, int countOfPoints, float aspect, float minDistance, Random random) {
-            ArrayList<Vec2f> points = new ArrayList<Vec2f>(countOfPoints);
+            int safeCount = Math.max(0, countOfPoints);
+            ArrayList<Vec2f> points = new ArrayList<Vec2f>(safeCount);
             float minDistanceSq = minDistance * minDistance;
-            for (int i = 0; i < countOfPoints; ++i) {
+            for (int i = 0; i < safeCount; ++i) {
                 Vec2f best = null;
                 float bestDistance = -1.0f;
                 for (int candidate = 0; candidate < 24; ++candidate) {
@@ -242,8 +248,9 @@ public class VoronoiOfQuad {
         }
 
         private final List<Vec2f> genPointsInBounds(float x, float y, float x2, float y2, int countOfPoints) {
-            ArrayList<Vec2f> points = new ArrayList<Vec2f>(countOfPoints);
-            for (int i = 0; i < countOfPoints; ++i) {
+            int safeCount = Math.max(0, countOfPoints);
+            ArrayList<Vec2f> points = new ArrayList<Vec2f>(safeCount);
+            for (int i = 0; i < safeCount; ++i) {
                 points.add(new Vec2f(x + RANDOM.nextFloat() * (x2 - x), y + RANDOM.nextFloat() * (y2 - y)));
             }
             return points;
@@ -350,6 +357,7 @@ public class VoronoiOfQuad {
             if (angleDegrees == 0.0f) {
                 return this;
             }
+            float safeAspect = Math.abs(aspect) > 1.0E-5f ? aspect : 1.0f;
             float angle = (float)Math.toRadians(angleDegrees);
             float s = (float)Math.sin(angle);
             float c = (float)Math.cos(angle);
@@ -358,9 +366,9 @@ public class VoronoiOfQuad {
             Iterator<Vec2f> iterator2 = iterator;
             while (iterator2.hasNext()) {
                 Vec2f vec = (Vec2f) (iterator2.next());
-                float dx = (vec.x - this.center.x) * aspect;
+                float dx = (vec.x - this.center.x) * safeAspect;
                 float dy = vec.y - this.center.y;
-                vec.x = this.center.x + (dx * c - dy * s) / aspect;
+                vec.x = this.center.x + (dx * c - dy * s) / safeAspect;
                 vec.y = this.center.y + (dx * s + dy * c);
             }
             return this;
@@ -373,9 +381,10 @@ public class VoronoiOfQuad {
             if (angleDegrees == 0.0f) {
                 return this;
             }
+            float safeAspect = Math.abs(aspect) > 1.0E-5f ? aspect : 1.0f;
             float maxDist = 0.0f;
             for (Vec2f vec : this.list) {
-                dx = (vec.x - this.center.x) * aspect;
+                dx = (vec.x - this.center.x) * safeAspect;
                 dy = vec.y - this.center.y;
                 maxDist = Math.max(maxDist, (float)Math.sqrt(dx * dx + dy * dy));
             }
@@ -383,7 +392,7 @@ public class VoronoiOfQuad {
                 return this;
             }
             for (Vec2f vec : this.list) {
-                dx = (vec.x - this.center.x) * aspect;
+                dx = (vec.x - this.center.x) * safeAspect;
                 dy = vec.y - this.center.y;
                 float dst = (float)Math.sqrt(dx * dx + dy * dy);
                 float angle = (float)Math.toRadians(angleDegrees * (dst / maxDist));
@@ -391,7 +400,7 @@ public class VoronoiOfQuad {
                 float c = (float)Math.cos(angle);
                 float rx = dx * c - dy * s;
                 float ry = dx * s + dy * c;
-                vec.x = this.center.x + rx / aspect;
+                vec.x = this.center.x + rx / safeAspect;
                 vec.y = this.center.y + ry;
             }
             return this;
@@ -444,11 +453,13 @@ public class VoronoiOfQuad {
         }
 
         public final float getUVTexX(float x, float x2) {
-            return (this.x - x) / (x2 - x);
+            float span = x2 - x;
+            return Math.abs(span) <= 1.0E-6f ? 0.0f : (this.x - x) / span;
         }
 
         public final float getUVTexY(float y, float y2) {
-            return 1.0f - (y2 - this.y) / (y2 - y);
+            float span = y2 - y;
+            return Math.abs(span) <= 1.0E-6f ? 0.0f : 1.0f - (y2 - this.y) / span;
         }
     }
 }

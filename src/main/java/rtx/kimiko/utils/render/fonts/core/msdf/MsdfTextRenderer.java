@@ -206,7 +206,7 @@ implements AutoCloseable {
                 return fArray;
             }
         }
-        return new float[]{0.0f, 0.0f};
+        return new float[]{0.0f, 0.0f, 0.0f, 0.0f};
     }
 
     private final void submit(DrawContext graphics, BuiltMsdfText text, boolean shimmer, float progress, float halfWidth, float intensity, float opacity, boolean wave, float wavePhase, boolean adaptiveBackground, BlurCapture backgroundCapture) {
@@ -227,15 +227,18 @@ implements AutoCloseable {
         }
         try {
             Matrix3x2f pose = Render2DCoordinateSpace.pose(graphics);
-            GpuTextureView gpuTextureView = MinecraftClient.getInstance().getTextureManager().getTexture(font.atlasTexture()).getGlTextureView();
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"getTextureView(...)");
-            GpuTextureView atlasView = gpuTextureView;
+            AbstractTexture atlasTex = MinecraftClient.getInstance().getTextureManager().getTexture(font.atlasTexture());
+            GpuTextureView atlasView = atlasTex != null ? atlasTex.getGlTextureView() : null;
+            if (atlasView == null) {
+                return;
+            }
             GuiRenderState guiState = ((GuiGraphicsExtractorAccessor)graphics).kimiko$getGuiRenderState();
             Intrinsics.checkNotNull((Object)guiState, (String)"null cannot be cast to non-null type rtx.kimiko.utils.render.modules.post.GuiRenderStateLayerAccessor");
             int layerSerial = ((GuiRenderStateLayerAccessor)guiState).kimiko$getLayerSerial();
             ScreenRect scissorArea = ScissorUtil.current();
             int shimmerParams = shimmer ? MsdfTextRenderer.Companion.packShimmerParams(progress, halfWidth, intensity, opacity) : 0;
             MsdfTextRenderState state = null;
+            boolean isNewState = false;
             MsdfTextRenderState cachedState = this.lastState;
             if (cachedState != null && this.lastGuiState == guiState && this.lastLayerSerial == layerSerial && this.lastAtlas == font.atlasTexture() && this.lastScissorArea == scissorArea && this.lastShimmer == shimmer && this.lastShimmerParams == shimmerParams && this.lastWave == wave && this.lastWavePhase == wavePhase && this.lastAdaptiveBackground == adaptiveBackground && this.lastBackgroundCapture == backgroundCapture && this.lastPose != null && Intrinsics.areEqual((Object)this.lastPose, (Object)pose)) {
                 state = cachedState;
@@ -244,9 +247,10 @@ implements AutoCloseable {
                 MsdfTextRenderState existing = this.frameBatches.get(key);
                 if (existing == null) {
                     Integer n = this.batchSizes.get(key);
-                    existing = new MsdfTextRenderState(pose, textureSetup, scissorArea, shimmer, wave, font.atlasWidth() <= 0 ? 0.0f : 4.0f / (float)font.atlasWidth(), n != null ? n : 4, adaptiveBackground, atlasView, backgroundCapture);
+                    float unitRange = font.atlasWidth() <= 0 || font.atlasHeight() <= 0 || font.atlasWidth() != font.atlasHeight() ? 0.0f : 4.0f / (float)font.atlasWidth();
+                    existing = new MsdfTextRenderState(pose, textureSetup, scissorArea, shimmer, wave, unitRange, n != null ? n : 4, adaptiveBackground, atlasView, backgroundCapture);
                     ((Map)this.frameBatches).put(key, existing);
-                    guiState.addPreparedTextElement((SimpleGuiElementRenderState)existing);
+                    isNewState = true;
                 }
                 state = existing;
                 this.lastGuiState = guiState;
@@ -263,6 +267,9 @@ implements AutoCloseable {
                 this.lastState = state;
             }
             this.layoutInto(state, font, text, shimmer, shimmerParams, wave, wavePhase, RoundedScissor.localClipFor(pose));
+            if (isNewState) {
+                guiState.addPreparedTextElement((SimpleGuiElementRenderState)state);
+            }
         }
         catch (RuntimeException runtimeException) {
             // empty catch block
@@ -289,6 +296,9 @@ implements AutoCloseable {
         while (i < s.length()) {
             int cp = s.codePointAt(i);
             i += Character.charCount(cp);
+            if (cp == 13) {
+                continue;
+            }
             if (cp == 10) {
                 penX = originX;
                 penBaseline += lineHeight;
@@ -403,6 +413,9 @@ implements AutoCloseable {
             int n2;
             int cp = text.codePointAt(i);
             i += Character.charCount(cp);
+            if (cp == 13) {
+                continue;
+            }
             if (cp == 10) {
                 widths2[line] = Math.max(widths2[line], 1.0f);
                 ++line;
@@ -452,26 +465,27 @@ implements AutoCloseable {
     }
 
     private final TextureSetup resolveTexture(Identifier id) {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        TextureManager textureManager2 = mc.getTextureManager();
-        Intrinsics.checkNotNullExpressionValue((Object)textureManager2, (String)"getTextureManager(...)");
-        TextureManager tm = textureManager2;
-        AbstractTexture abstractTexture3 = tm.getTexture(id);
-        Intrinsics.checkNotNullExpressionValue((Object)abstractTexture3, (String)"getTexture(...)");
-        AbstractTexture texture = abstractTexture3;
-        if (texture.getGlTextureView() == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getTextureManager() == null) {
+            return null;
+        }
+        TextureManager tm = mc.getTextureManager();
+        AbstractTexture texture = tm.getTexture(id);
+        if (texture == null) {
+            return null;
+        }
+        GpuTextureView view = texture.getGlTextureView();
+        if (view == null) {
             return null;
         }
         CachedTexture cached = this.textures.get(id);
-        if (cached != null && cached.getTexture() == texture) {
+        if (cached != null && cached.getTexture() == texture && cached.getView() == view) {
             return cached.getSetup();
         }
-        TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)texture.getGlTextureView(), (GpuSampler)RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+        TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)view, (GpuSampler)RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
         Intrinsics.checkNotNullExpressionValue((Object)textureSetup2, (String)"singleTexture(...)");
         TextureSetup setup = textureSetup2;
-        ((Map)this.textures).put(id, new CachedTexture(texture, setup));
+        ((Map)this.textures).put(id, new CachedTexture(texture, view, setup));
         return setup;
     }
 
@@ -483,8 +497,10 @@ implements AutoCloseable {
     private final void clearCaches() {
         this.activeGraphics = null;
         this.frameBatches.clear();
+        this.batchSizes.clear();
         this.kimikoResetBatchCache();
         this.textures.clear();
+        this.missingTextureWarned.clear();
         MsdfFonts.clear();
     }
 
@@ -540,19 +556,31 @@ implements AutoCloseable {
     private static final class CachedTexture {
         @NotNull
         private final AbstractTexture texture;
+        @Nullable
+        private final GpuTextureView view;
         @NotNull
         private final TextureSetup setup;
 
         public CachedTexture(@NotNull AbstractTexture texture, @NotNull TextureSetup setup) {
+            this(texture, texture.getGlTextureView(), setup);
+        }
+
+        public CachedTexture(@NotNull AbstractTexture texture, @Nullable GpuTextureView view, @NotNull TextureSetup setup) {
             Intrinsics.checkNotNullParameter((Object)texture, (String)"texture");
             Intrinsics.checkNotNullParameter((Object)setup, (String)"setup");
             this.texture = texture;
+            this.view = view;
             this.setup = setup;
         }
 
         @NotNull
         public final AbstractTexture getTexture() {
             return this.texture;
+        }
+
+        @Nullable
+        public final GpuTextureView getView() {
+            return this.view;
         }
 
         @NotNull
@@ -643,21 +671,27 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            MsdfTextRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            Class<MsdfTextRenderer> clazz = MsdfTextRenderer.class;
+            synchronized (clazz) {
+                MsdfTextRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 
         @JvmStatic
         public final void clearResourceCaches() {
-            MsdfTextRenderer local = instance;
-            if (local != null) {
-                local.clearCaches();
-                return;
+            Class<MsdfTextRenderer> clazz = MsdfTextRenderer.class;
+            synchronized (clazz) {
+                MsdfTextRenderer local = instance;
+                if (local != null) {
+                    local.clearCaches();
+                    return;
+                }
+                MsdfFonts.clear();
             }
-            MsdfFonts.clear();
         }
 
         private final int packShimmerParams(float progress, float halfWidth, float intensity, float opacity) {

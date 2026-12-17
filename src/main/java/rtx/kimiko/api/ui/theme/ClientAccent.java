@@ -207,10 +207,15 @@ public final class ClientAccent {
         int[] from = fromPaletteSamples;
         if (state == State.TRANSITION && from != null && (p = this.progress()) < 1.0f) {
             int n = Math.max(Math.max(1, fromPaletteCount), desired.length);
-            int[] out = transitionPalettes[n];
-            if (out == null) {
+            int[] out;
+            if (n < transitionPalettes.length) {
+                out = transitionPalettes[n];
+                if (out == null) {
+                    out = new int[n];
+                    ClientAccent.transitionPalettes[n] = out;
+                }
+            } else {
                 out = new int[n];
-                ClientAccent.transitionPalettes[n] = out;
             }
             for (int i = 0; i < n; ++i) {
                 float pos = n <= 1 ? 0.0f : (float)i / (float)(n - 1);

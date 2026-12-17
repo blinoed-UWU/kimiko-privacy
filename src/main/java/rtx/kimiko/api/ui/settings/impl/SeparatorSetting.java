@@ -58,7 +58,8 @@ implements Setting {
         float maxTitleW;
         float size;
         String title = this.backend.getDisplayName();
-        float titleW = Fonts.MEDIUM.width(title, size = 6.0f);
+        float rawTitleW = Fonts.MEDIUM.width(title, size = 6.0f);
+        float titleW = rawTitleW;
         if (titleW > (maxTitleW = Math.max(8.0f, w - 24.0f))) {
             titleW = maxTitleW;
         }
@@ -80,7 +81,11 @@ implements Setting {
         if (rightW > 1.0f) {
             Render2D.rect(rightX, lineY, rightW, 1.0f, 0.5f, lineColor);
         }
-        Fonts.MEDIUM.draw(title, textX, textY, size, textColor);
+        if (rawTitleW > maxTitleW) {
+            rtx.kimiko.api.ui.settings.RenderHelper.drawScrollingText(title, textX, textY, maxTitleW, size, textColor);
+        } else {
+            Fonts.MEDIUM.draw(title, textX, textY, size, textColor);
+        }
     }
 
     @Override

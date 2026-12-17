@@ -74,30 +74,37 @@ extends InterfaceComponentModule {
         float y = (float)graphics.getScaledWindowHeight() - 22.0f;
         float panelX = HotbarItemAnimator.panelLeft();
         float panelWidth = HotbarItemAnimator.panelWidth();
-        float nativeScale = (float)Render2DCoordinateSpace.guiScale() / Render2DCoordinateSpace.designGuiScale();
+        float designScale = Render2DCoordinateSpace.designGuiScale();
+        float nativeScale = designScale > 0.0f ? (float)Render2DCoordinateSpace.guiScale() / designScale : 1.0f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().scale(nativeScale);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(panelX, y, panelWidth, 22.0f, CustomHotbar.Companion.cornerRadius(panelWidth, 22.0f), 1.0f);
-        float cellSize = 20.0f;
-        float cellX = HotbarItemAnimator.selectorCenterX() - cellSize * 0.5f;
-        float cellY = y + 1.0f;
-        float cellRadius = CustomHotbar.Companion.cornerRadius(cellSize, cellSize);
-        RectUtil.drawClientRectNoGlow(cellX, cellY, cellSize, cellSize, cellRadius, 0.9f);
-        int[] selectorOutline = ClientPalette.cornerColors(0.4117647f);
-        Render2D.outline(cellX, cellY, cellSize, cellSize, cellRadius, 0.5f, selectorOutline[0], selectorOutline[1], selectorOutline[2], selectorOutline[3]);
-        if (!player.getOffHandStack().isEmpty()) {
-            boolean left = player.getMainArm().getOpposite() == Arm.LEFT;
-            float offhandSize = 24.0f;
-            float offhandX = HotbarItemAnimator.offhandBoxX(left);
-            float offhandY = y - 1.0f;
-            float offhandRadius = CustomHotbar.Companion.cornerRadius(offhandSize, offhandSize);
-            RectUtil.drawClientRect(offhandX, offhandY, offhandSize, offhandSize, offhandRadius, 1.0f);
-            int[] offhandOutline = ClientPalette.cornerColors(0.5647059f);
-            Render2D.outline(offhandX, offhandY, offhandSize, offhandSize, offhandRadius, 0.5f, offhandOutline[0], offhandOutline[1], offhandOutline[2], offhandOutline[3]);
+        try {
+            graphics.getMatrices().scale(nativeScale);
+            Render2D.beginFrame(graphics);
+            try {
+                RectUtil.drawClientRect(panelX, y, panelWidth, 22.0f, CustomHotbar.Companion.cornerRadius(panelWidth, 22.0f), 1.0f);
+                float cellSize = 20.0f;
+                float cellX = HotbarItemAnimator.selectorCenterX() - cellSize * 0.5f;
+                float cellY = y + 1.0f;
+                float cellRadius = CustomHotbar.Companion.cornerRadius(cellSize, cellSize);
+                RectUtil.drawClientRectNoGlow(cellX, cellY, cellSize, cellSize, cellRadius, 0.9f);
+                int[] selectorOutline = ClientPalette.cornerColors(0.4117647f);
+                Render2D.outline(cellX, cellY, cellSize, cellSize, cellRadius, 0.5f, selectorOutline[0], selectorOutline[1], selectorOutline[2], selectorOutline[3]);
+                if (!player.getOffHandStack().isEmpty()) {
+                    boolean left = player.getMainArm().getOpposite() == Arm.LEFT;
+                    float offhandSize = 24.0f;
+                    float offhandX = HotbarItemAnimator.offhandBoxX(left);
+                    float offhandY = y - 1.0f;
+                    float offhandRadius = CustomHotbar.Companion.cornerRadius(offhandSize, offhandSize);
+                    RectUtil.drawClientRect(offhandX, offhandY, offhandSize, offhandSize, offhandRadius, 1.0f);
+                    int[] offhandOutline = ClientPalette.cornerColors(0.5647059f);
+                    Render2D.outline(offhandX, offhandY, offhandSize, offhandSize, offhandRadius, 0.5f, offhandOutline[0], offhandOutline[1], offhandOutline[2], offhandOutline[3]);
+                }
+            } finally {
+                Render2D.flush();
+            }
+        } finally {
+            graphics.getMatrices().popMatrix();
         }
-        Render2D.flush();
-        graphics.getMatrices().popMatrix();
     }
 
     private static final Boolean itemTilt$lambda$0(CustomHotbar this$0) {

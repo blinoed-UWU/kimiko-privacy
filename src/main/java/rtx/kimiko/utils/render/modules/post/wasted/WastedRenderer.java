@@ -106,7 +106,7 @@ public final class WastedRenderer {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient minecraft = minecraftClient2;
-        if (minecraft.getFramebuffer() == null) {
+        if (minecraft.getFramebuffer() == null || minecraft.getFramebuffer().getColorAttachment() == null || minecraft.getFramebuffer().getColorAttachmentView() == null) {
             return;
         }
         int width = minecraft.getFramebuffer().textureWidth;
@@ -172,6 +172,18 @@ public final class WastedRenderer {
         catch (Throwable throwable) {
             disabledAfterError = true;
             INSTANCE.closeTextures();
+            INSTANCE.closeBuffers();
+        }
+    }
+
+    private final void closeBuffers() {
+        if (uniformBuffer != null) {
+            uniformBuffer.close();
+            uniformBuffer = null;
+        }
+        if (dataBuffer != null) {
+            MemoryUtil.memFree(dataBuffer);
+            dataBuffer = null;
         }
     }
 
@@ -190,12 +202,16 @@ public final class WastedRenderer {
                 dataBuffer = MemoryUtil.memAlloc((int)48);
             }
             if ((uniform = uniformBuffer) == null || uniform.isClosed()) {
+                if (uniform != null) {
+                    uniform.close();
+                }
                 uniformBuffer = RenderSystem.getDevice().createBuffer(WastedRenderer::ensureInitialized$lambda$0, 136, 48L);
             }
             bl = true;
         }
         catch (Throwable throwable) {
             disabledAfterError = true;
+            this.closeBuffers();
             bl = false;
         }
         return bl;
@@ -203,7 +219,7 @@ public final class WastedRenderer {
 
     private final void ensureTextures(int width, int height) {
         GpuTexture current = sceneCopy;
-        if (current != null && !current.isClosed() && width == lastWidth && height == lastHeight) {
+        if (current != null && !current.isClosed() && sceneCopyView != null && !sceneCopyView.isClosed() && width == lastWidth && height == lastHeight) {
             return;
         }
         this.closeTextures();

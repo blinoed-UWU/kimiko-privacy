@@ -37,12 +37,15 @@ import com.google.gson.JsonParser;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.Closeable;
+import java.io.IOException;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -104,11 +107,11 @@ public final class ConfigManager {
     @NotNull
     public static final Companion Companion = new Companion(null);
     private boolean initialized;
-    private boolean loading;
-    private boolean dirty;
+    private volatile boolean loading;
+    private volatile boolean dirty;
     private long lastAutosaveMs;
     @Nullable
-    private String lastSavedModuleConfig;
+    private volatile String lastSavedModuleConfig;
     @NotNull
     private JsonObject activeRoot = new JsonObject();
     @NotNull
@@ -526,15 +529,22 @@ public final class ConfigManager {
             ArrayList<String> names = new ArrayList<>();
             try (Stream<Path> stream = Files.list(dir)) {
                 stream.forEach(p -> {
+                    if (!Files.isRegularFile(p, new LinkOption[0])) {
+                        return;
+                    }
                     String file = p.getFileName().toString();
                     if (file.endsWith(ConfigManager.CONFIG_EXTENSION)) {
                         String string = file.substring(0, file.length() - ConfigManager.CONFIG_EXTENSION.length());
-                        names.add(string);
+                        if (!string.isEmpty()) {
+                            names.add(string);
+                        }
                     } else if (file.endsWith(ConfigManager.PREVIOUS_CONFIG_EXTENSION)) {
                         String string = file.substring(0, file.length() - ConfigManager.PREVIOUS_CONFIG_EXTENSION.length());
-                        Path replacement = p.resolveSibling(string + ConfigManager.CONFIG_EXTENSION);
-                        if (!Files.exists(replacement, new LinkOption[0])) {
-                            names.add(string);
+                        if (!string.isEmpty()) {
+                            Path replacement = p.resolveSibling(string + ConfigManager.CONFIG_EXTENSION);
+                            if (!Files.exists(replacement, new LinkOption[0])) {
+                                names.add(string);
+                            }
                         }
                     }
                 });
@@ -562,14 +572,18 @@ public final class ConfigManager {
         @Nullable
         public final JsonObject readProfileRoot(@NotNull String name) {
             Intrinsics.checkNotNullParameter((Object)name, (String)"name");
-            Path file = this.profilePath(name);
+            String safe = this.sanitizeProfileName(name);
+            if (safe.isEmpty()) {
+                return null;
+            }
+            Path file = this.profilePath(safe);
             if (!Files.exists(file, new LinkOption[0])) {
-                file = this.previousProfilePath(name);
+                file = this.previousProfilePath(safe);
             }
             if (!Files.exists(file, new LinkOption[0])) {
                 return null;
             }
-            try (BufferedReader reader = Files.newBufferedReader(file)) {
+            try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 JsonElement parsed = JsonParser.parseReader((Reader)reader);
                 return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
             } catch (Exception ex) {
@@ -581,9 +595,13 @@ public final class ConfigManager {
         public final long profileModified(@NotNull String name) {
             long l;
             Intrinsics.checkNotNullParameter((Object)name, (String)"name");
-            Path file = this.profilePath(name);
+            String safe = this.sanitizeProfileName(name);
+            if (safe.isEmpty()) {
+                return 0L;
+            }
+            Path file = this.profilePath(safe);
             if (!Files.exists(file, new LinkOption[0])) {
-                file = this.previousProfilePath(name);
+                file = this.previousProfilePath(safe);
             }
             try {
                 l = Files.exists(file, new LinkOption[0]) ? Files.getLastModifiedTime(file, new LinkOption[0]).toMillis() : 0L;
@@ -698,23 +716,32 @@ public final class ConfigManager {
         @JvmStatic
         public final void loadProfile(@NotNull String name) {
             Intrinsics.checkNotNullParameter((Object)name, (String)"name");
-            Path file = this.profilePath(name);
-            if (!Files.exists(file, new LinkOption[0])) {
-                file = this.previousProfilePath(name);
-            }
-            if (!Files.exists(file, new LinkOption[0])) {
+            String safe = this.sanitizeProfileName(name);
+            if (safe.isEmpty()) {
                 return;
             }
-            Path source = file;
-            IO_EXECUTOR.submit(() -> Companion.loadProfile$lambda$0(source, name));
+            IO_EXECUTOR.submit(() -> {
+                Path file = Companion.profilePath(safe);
+                if (!Files.exists(file, new LinkOption[0])) {
+                    file = Companion.previousProfilePath(safe);
+                }
+                if (!Files.exists(file, new LinkOption[0])) {
+                    return;
+                }
+                Companion.loadProfile$lambda$0(file, name);
+            });
         }
 
         @JvmStatic
         public final void deleteProfile(@NotNull String name) {
             Intrinsics.checkNotNullParameter((Object)name, (String)"name");
+            String safe = this.sanitizeProfileName(name);
+            if (safe.isEmpty()) {
+                return;
+            }
             try {
-                Files.deleteIfExists(this.profilePath(name));
-                Files.deleteIfExists(this.previousProfilePath(name));
+                Files.deleteIfExists(this.profilePath(safe));
+                Files.deleteIfExists(this.previousProfilePath(safe));
             }
             catch (Exception exception) {
                 // empty catch block
@@ -724,7 +751,11 @@ public final class ConfigManager {
         @JvmStatic
         public final boolean profileExists(@NotNull String name) {
             Intrinsics.checkNotNullParameter((Object)name, (String)"name");
-            return Files.exists(this.profilePath(name), new LinkOption[0]) || Files.exists(this.previousProfilePath(name), new LinkOption[0]);
+            String safe = this.sanitizeProfileName(name);
+            if (safe.isEmpty()) {
+                return false;
+            }
+            return Files.exists(this.profilePath(safe), new LinkOption[0]) || Files.exists(this.previousProfilePath(safe), new LinkOption[0]);
         }
 
         /*
@@ -735,6 +766,7 @@ public final class ConfigManager {
             ConfigLibrary.Companion.get().onLocalApplied(null);
             INSTANCE.loading = true;
             try {
+                INSTANCE.activeRoot = new JsonObject();
                 ThemeWave.cancel();
                 ThemeManager.set(Theme.KIMIKO);
                 for (Module module : ModuleManager.Companion.get().getAll()) {
@@ -755,12 +787,15 @@ public final class ConfigManager {
             finally {
                 INSTANCE.loading = false;
             }
-            try {
-                Files.deleteIfExists(this.moduleConfigPath());
-            }
-            catch (Exception exception) {
-                // empty catch block
-            }
+            IO_EXECUTOR.submit(() -> {
+                INSTANCE.lastSavedModuleConfig = null;
+                try {
+                    Files.deleteIfExists(Companion.moduleConfigPath());
+                }
+                catch (Exception exception) {
+                    // empty catch block
+                }
+            });
             this.saveModules(true);
         }
 
@@ -807,56 +842,41 @@ public final class ConfigManager {
          */
         @JvmStatic
         public final int profileEnabledCount(@NotNull String name) {
-            int n;
             Intrinsics.checkNotNullParameter((Object)name, (String)"name");
-            Path file = this.profilePath(name);
+            String safe = this.sanitizeProfileName(name);
+            if (safe.isEmpty()) {
+                return 0;
+            }
+            Path file = this.profilePath(safe);
             if (!Files.exists(file, new LinkOption[0])) {
-                file = this.previousProfilePath(name);
+                file = this.previousProfilePath(safe);
             }
             if (!Files.exists(file, new LinkOption[0])) {
                 return 0;
             }
-            try {
-                int n2;
-                Closeable closeable = Files.newBufferedReader(file);
-                Throwable throwable = null;
-                try {
-                    BufferedReader reader = (BufferedReader)closeable;
-                    boolean bl = false;
-                    JsonElement parsed = JsonParser.parseReader((Reader)reader);
-                    if (parsed == null || !parsed.isJsonObject()) {
-                        int n3 = 0;
-                        return n3;
-                    }
-                    JsonObject root = parsed.getAsJsonObject();
-                    if (!root.has("modules") || !root.get("modules").isJsonObject()) {
-                        int n4 = 0;
-                        return n4;
-                    }
-                    JsonObject modules = root.getAsJsonObject("modules");
-                    int count = 0;
-                    for (String key : modules.keySet()) {
-                        if (!modules.get(key).isJsonObject()) continue;
-                        JsonObject jsonObject = modules.getAsJsonObject(key);
-                        Intrinsics.checkNotNullExpressionValue((Object)jsonObject, (String)"getAsJsonObject(...)");
-                        if (!Companion.readBoolean(jsonObject, "enabled", false)) continue;
-                        ++count;
-                    }
-                    n2 = count;
+            try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                JsonElement parsed = JsonParser.parseReader((Reader)reader);
+                if (parsed == null || !parsed.isJsonObject()) {
+                    return 0;
                 }
-                catch (Throwable throwable2) {
-                    throwable = throwable2;
-                    throw throwable2;
+                JsonObject root = parsed.getAsJsonObject();
+                if (!root.has("modules") || !root.get("modules").isJsonObject()) {
+                    return 0;
                 }
-                finally {
-                    CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
+                JsonObject modules = root.getAsJsonObject("modules");
+                int count = 0;
+                for (String key : modules.keySet()) {
+                    if (!modules.get(key).isJsonObject()) continue;
+                    JsonObject jsonObject = modules.getAsJsonObject(key);
+                    Intrinsics.checkNotNullExpressionValue((Object)jsonObject, (String)"getAsJsonObject(...)");
+                    if (!Companion.readBoolean(jsonObject, "enabled", false)) continue;
+                    ++count;
                 }
-                n = n2;
+                return count;
             }
             catch (Exception ex) {
-                n = 0;
+                return 0;
             }
-            return n;
         }
 
         @JvmStatic
@@ -916,9 +936,12 @@ public final class ConfigManager {
                 return "";
             }
             CharSequence charSequence = ((Object)StringsKt.trim((CharSequence)name)).toString();
-            Regex regex = new Regex("[\\\\/:*?\"<>|]");
-            String string = "_";
-            return regex.replace(charSequence, string);
+            Regex regex = new Regex("[\\\\/:*?\"<>|\\x00-\\x1F]");
+            String sanitized = ((Object)StringsKt.trim((CharSequence)regex.replace(charSequence, "_"))).toString();
+            if (sanitized.isEmpty() || ".".equals(sanitized) || "..".equals(sanitized)) {
+                return "";
+            }
+            return sanitized;
         }
 
         private final JsonObject writeSettings(Module module) {
@@ -989,7 +1012,7 @@ public final class ConfigManager {
             HashMap<String, Integer> occurrences = new HashMap<String, Integer>();
             for (Setting setting : module.getSettings().all()) {
                 String key = this.occurrenceKey(occurrences, setting.getName());
-                JsonElement saved = savedSettings.has(key) ? savedSettings.get(key) : this.findSettingValue(savedSettings, setting.getName());
+                JsonElement saved = savedSettings.has(key) ? savedSettings.get(key) : this.findSettingValue(savedSettings, key);
                 if (saved == null || saved.isJsonNull()) continue;
                 this.applySetting(setting, saved);
             }
@@ -1002,26 +1025,51 @@ public final class ConfigManager {
                     return;
                 }
                 if (setting instanceof SliderSetting && saved.isJsonPrimitive()) {
-                    ((SliderSetting)setting).setValue(saved.getAsFloat());
+                    float val = saved.getAsFloat();
+                    if (Float.isFinite(val)) {
+                        ((SliderSetting)setting).setValue(val);
+                    }
                     return;
                 }
                 if (setting instanceof RangeSliderSetting && saved.isJsonObject()) {
                     JsonObject range = saved.getAsJsonObject();
-                    if (range.has("min") && range.has("max")) {
-                        ((RangeSliderSetting)setting).setValue(range.get("min").getAsFloat(), range.get("max").getAsFloat());
+                    if (range.has("min") && range.get("min").isJsonPrimitive() && range.has("max") && range.get("max").isJsonPrimitive()) {
+                        float minVal = range.get("min").getAsFloat();
+                        float maxVal = range.get("max").getAsFloat();
+                        if (Float.isFinite(minVal) && Float.isFinite(maxVal)) {
+                            ((RangeSliderSetting)setting).setValue(minVal, maxVal);
+                        }
                     }
                     return;
                 }
                 if (setting instanceof PositionSettings && saved.isJsonObject()) {
                     JsonObject position = saved.getAsJsonObject();
-                    if (position.has("x")) {
-                        ((PositionSettings)setting).setX(position.get("x").getAsFloat());
+                    if (position.has("x") && position.get("x").isJsonPrimitive()) {
+                        try {
+                            float x = position.get("x").getAsFloat();
+                            if (Float.isFinite(x)) {
+                                ((PositionSettings)setting).setX(x);
+                            }
+                        } catch (Exception ignored) {
+                        }
                     }
-                    if (position.has("y")) {
-                        ((PositionSettings)setting).setY(position.get("y").getAsFloat());
+                    if (position.has("y") && position.get("y").isJsonPrimitive()) {
+                        try {
+                            float y = position.get("y").getAsFloat();
+                            if (Float.isFinite(y)) {
+                                ((PositionSettings)setting).setY(y);
+                            }
+                        } catch (Exception ignored) {
+                        }
                     }
-                    if (position.has("z")) {
-                        ((PositionSettings)setting).setZ(position.get("z").getAsFloat());
+                    if (position.has("z") && position.get("z").isJsonPrimitive()) {
+                        try {
+                            float z = position.get("z").getAsFloat();
+                            if (Float.isFinite(z)) {
+                                ((PositionSettings)setting).setZ(z);
+                            }
+                        } catch (Exception ignored) {
+                        }
                     }
                     return;
                 }
@@ -1052,7 +1100,7 @@ public final class ConfigManager {
                     BindSetting bindSetting = (BindSetting)setting;
                     Intrinsics.checkNotNull((Object)bind);
                     bindSetting.setKey(this.readInt(bind, "key", ((BindSetting)setting).getKey()));
-                    if (bind.has("type")) {
+                    if (bind.has("type") && bind.get("type").isJsonPrimitive()) {
                         BindSetting bindSetting2 = (BindSetting)setting;
                         String string = bind.get("type").getAsString();
                         Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getAsString(...)");
@@ -1077,49 +1125,30 @@ public final class ConfigManager {
          * WARNING - Removed try catching itself - possible behaviour change.
          */
         private final JsonObject readModuleConfig() {
-            JsonObject jsonObject;
-            Object legacy;
-            Object path = this.moduleConfigPath();
-            if (!Files.exists((Path)path, new LinkOption[0])) {
+            Path path = this.moduleConfigPath();
+            if (!Files.exists(path, new LinkOption[0])) {
                 Path previousFormat = RepositoryStorage.root().resolve("autocfg.tria");
                 if (Files.exists(previousFormat, new LinkOption[0])) {
                     Intrinsics.checkNotNull((Object)previousFormat);
                     path = previousFormat;
                 } else {
-                    legacy = FabricLoader.getInstance().getGameDir().resolve("kimiko").resolve("autocfg.json");
-                    if (Files.exists((Path)legacy, new LinkOption[0])) {
+                    Path legacy = FabricLoader.getInstance().getGameDir().resolve("kimiko").resolve("autocfg.json");
+                    if (Files.exists(legacy, new LinkOption[0])) {
                         Intrinsics.checkNotNull((Object)legacy);
                         path = legacy;
                     }
                 }
             }
-            if (!Files.exists((Path)path, new LinkOption[0])) {
+            if (!Files.exists(path, new LinkOption[0])) {
                 return new JsonObject();
             }
-            try {
-                JsonObject jsonObject2;
-                legacy = Files.newBufferedReader((Path)path);
-                Throwable throwable = null;
-                try {
-                    BufferedReader reader = (BufferedReader)legacy;
-                    boolean bl = false;
-                    JsonElement parsed = JsonParser.parseReader((Reader)reader);
-                    jsonObject2 = parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
-                }
-                catch (Throwable throwable2) {
-                    throwable = throwable2;
-                    throw throwable2;
-                }
-                finally {
-                    CloseableKt.closeFinally((Closeable)legacy, (Throwable)throwable);
-                }
-                jsonObject = jsonObject2;
-                Intrinsics.checkNotNull((Object)jsonObject);
+            try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                JsonElement parsed = JsonParser.parseReader((Reader)reader);
+                return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
             }
             catch (Exception ex) {
-                jsonObject = new JsonObject();
+                return new JsonObject();
             }
-            return jsonObject;
         }
 
         private final JsonObject findModuleObject(JsonObject modules, String moduleName) {
@@ -1184,95 +1213,74 @@ public final class ConfigManager {
             return n;
         }
 
-        /*
-         * WARNING - Removed try catching itself - possible behaviour change.
-         */
-        private static final void submitWrite$lambda$0(JsonObject $root, boolean $force) {
-            block7: {
+        private final void writeAtomically(Path target, String content) throws IOException {
+            Path parent = target.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent, new FileAttribute[0]);
+            }
+            Path tmp = target.resolveSibling(target.getFileName().toString() + ".tmp");
+            try {
+                try (BufferedWriter writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8, new OpenOption[0])) {
+                    writer.write(content);
+                    writer.flush();
+                }
                 try {
-                    Files.createDirectories(RepositoryStorage.root(), new FileAttribute[0]);
-                    String serialized = GSON.toJson((JsonElement)$root);
-                    if (!$force && Intrinsics.areEqual((Object)serialized, (Object)INSTANCE.lastSavedModuleConfig)) break block7;
-                    Closeable closeable = Files.newBufferedWriter(Companion.moduleConfigPath(), new OpenOption[0]);
-                    Throwable throwable = null;
-                    try {
-                        BufferedWriter writer = (BufferedWriter)closeable;
-                        boolean bl = false;
-                        writer.write(serialized);
-                        Unit unit = Unit.INSTANCE;
-                    }
-                    catch (Throwable throwable2) {
-                        throwable = throwable2;
-                        throw throwable2;
-                    }
-                    finally {
-                        CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
-                    }
-                    INSTANCE.lastSavedModuleConfig = serialized;
+                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 }
-                catch (Exception exception) {
-                    // empty catch block
+                catch (IOException e) {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
                 }
+            }
+            catch (IOException | RuntimeException ex) {
+                try {
+                    Files.deleteIfExists(tmp);
+                }
+                catch (Exception ignored) {
+                }
+                throw ex;
             }
         }
 
-
-        /*
-         * WARNING - Removed try catching itself - possible behaviour change.
-         */
-        private static final void writeProfile$lambda$0(String $safe, Runnable $onDone, JsonObject $copy) {
+        private static final void submitWrite$lambda$0(JsonObject $root, boolean $force) {
             try {
-                Path dir = Companion.profilesDirectory();
-                Files.createDirectories(dir, new FileAttribute[0]);
-                Closeable closeable = Files.newBufferedWriter(dir.resolve($safe + ConfigManager.CONFIG_EXTENSION), new OpenOption[0]);
-                Throwable throwable = null;
-                try {
-                    BufferedWriter writer = (BufferedWriter)closeable;
-                    boolean bl = false;
-                    writer.write(GSON.toJson((JsonElement)$copy));
-                    Unit unit = Unit.INSTANCE;
+                String serialized = GSON.toJson((JsonElement)$root);
+                if (!$force && Intrinsics.areEqual((Object)serialized, (Object)INSTANCE.lastSavedModuleConfig)) {
+                    return;
                 }
-                catch (Throwable throwable2) {
-                    throwable = throwable2;
-                    throw throwable2;
-                }
-                finally {
-                    CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
-                }
+                Companion.writeAtomically(Companion.moduleConfigPath(), serialized);
+                INSTANCE.lastSavedModuleConfig = serialized;
             }
             catch (Exception exception) {
-                // empty catch block
-            }
-            if ($onDone != null) {
-                MinecraftClient.getInstance().execute($onDone);
+                INSTANCE.dirty = true;
+                throw new RuntimeException("Failed to write module config", exception);
             }
         }
 
-        /*
-         * WARNING - Removed try catching itself - possible behaviour change.
-         */
+        private static final void writeProfile$lambda$0(String $safe, Runnable $onDone, JsonObject $copy) {
+            boolean wrote = false;
+            try {
+                Path dir = Companion.profilesDirectory();
+                Companion.writeAtomically(dir.resolve($safe + ConfigManager.CONFIG_EXTENSION), GSON.toJson((JsonElement)$copy));
+                wrote = true;
+            }
+            catch (Exception exception) {
+                System.err.println("[Kimiko] Failed to write profile '" + $safe + "': " + exception);
+            }
+            if (wrote && $onDone != null) {
+                MinecraftClient mc = MinecraftClient.getInstance();
+                if (mc != null) {
+                    mc.execute($onDone);
+                }
+            }
+        }
+
         private static final void saveProfile$lambda$0(String $safe, JsonObject $root) {
             try {
                 Path dir = Companion.profilesDirectory();
-                Files.createDirectories(dir, new FileAttribute[0]);
-                Closeable closeable = Files.newBufferedWriter(dir.resolve($safe + ConfigManager.CONFIG_EXTENSION), new OpenOption[0]);
-                Throwable throwable = null;
-                try {
-                    BufferedWriter writer = (BufferedWriter)closeable;
-                    boolean bl = false;
-                    writer.write(GSON.toJson((JsonElement)$root));
-                    Unit unit = Unit.INSTANCE;
-                }
-                catch (Throwable throwable2) {
-                    throwable = throwable2;
-                    throw throwable2;
-                }
-                finally {
-                    CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
-                }
+                Companion.writeAtomically(dir.resolve($safe + ConfigManager.CONFIG_EXTENSION), GSON.toJson((JsonElement)$root));
             }
             catch (Exception exception) {
-                // empty catch block
+                System.err.println("[Kimiko] Failed to save profile '" + $safe + "': " + exception);
             }
         }
 
@@ -1293,29 +1301,12 @@ public final class ConfigManager {
             ConfigLibrary.Companion.get().onLocalApplied($name);
         }
 
-        /*
-         * WARNING - Removed try catching itself - possible behaviour change.
-         */
         private static final void loadProfile$lambda$0(Path $source, String $name) {
             JsonObject root = null;
-            try {
-                Closeable closeable = Files.newBufferedReader($source);
-                Throwable throwable = null;
-                try {
-                    BufferedReader reader = (BufferedReader)closeable;
-                    boolean bl = false;
-                    JsonElement parsed = JsonParser.parseReader((Reader)reader);
-                    if (parsed != null && parsed.isJsonObject()) {
-                        root = parsed.getAsJsonObject();
-                    }
-                    Unit unit = Unit.INSTANCE;
-                }
-                catch (Throwable throwable2) {
-                    throwable = throwable2;
-                    throw throwable2;
-                }
-                finally {
-                    CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
+            try (BufferedReader reader = Files.newBufferedReader($source, StandardCharsets.UTF_8)) {
+                JsonElement parsed = JsonParser.parseReader((Reader)reader);
+                if (parsed != null && parsed.isJsonObject()) {
+                    root = parsed.getAsJsonObject();
                 }
             }
             catch (Exception exception) {
@@ -1323,7 +1314,10 @@ public final class ConfigManager {
             }
             JsonObject parsedRoot = root;
             if (parsedRoot != null) {
-                MinecraftClient.getInstance().execute(() -> Companion.loadProfile$lambda$0$1(parsedRoot, $name));
+                MinecraftClient mc = MinecraftClient.getInstance();
+                if (mc != null) {
+                    mc.execute(() -> Companion.loadProfile$lambda$0$1(parsedRoot, $name));
+                }
             }
         }
 

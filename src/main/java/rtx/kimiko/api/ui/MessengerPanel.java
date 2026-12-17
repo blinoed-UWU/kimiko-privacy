@@ -455,28 +455,40 @@ public final class MessengerPanel {
         this.nickRects.clear();
         this.voiceRects.clear();
         Render2D.pushScissor(graphics, drawX, listTop, this.pw, listH + (float)5);
-        float cursorY = MessengerPanel.Companion.snapPx(listBottom - contentH + this.scrollVisual);
-        int n2 = ((Collection)msgs).size();
-        for (int i = 0; i < n2; ++i) {
-            float blockH = heights[i];
-            if (cursorY + blockH >= listTop - 20.0f && cursorY <= listBottom + 20.0f) {
-                float ap;
-                MessengerClient.Message msg = msgs.get(i);
-                this.hitRects.add(new HitRect(msg.id(), listX, cursorY, listW, blockH - 4.0f, msg.mine()));
-                long bornAt = ((Number)this.appearAt.getOrDefault(msg.id(), 0L)).longValue();
-                float f = ap = bornAt == 0L ? 1.0f : MessengerPanel.Companion.ease(Math.min((float)(nowMs - bornAt) / 240.0f, 1.0f));
-                if (ap > 0.01f) {
-                    this.renderMessage(msg, this.isGrouped(msgs, i), listX, cursorY + (1.0f - ap) * 6.0f, listW, a * ap);
+        try {
+            float cursorY = MessengerPanel.Companion.snapPx(listBottom - contentH + this.scrollVisual);
+            int n2 = ((Collection)msgs).size();
+            for (int i = 0; i < n2; ++i) {
+                float blockH = heights[i];
+                if (cursorY + blockH >= listTop - 20.0f && cursorY <= listBottom + 20.0f) {
+                    float ap;
+                    MessengerClient.Message msg = msgs.get(i);
+                    float hitTop = Math.max(listTop, cursorY);
+                    float hitBot = Math.min(listBottom, cursorY + blockH - 4.0f);
+                    if (hitBot > hitTop) {
+                        this.hitRects.add(new HitRect(msg.id(), listX, hitTop, listW, hitBot - hitTop, msg.mine()));
+                    }
+                    long bornAt = ((Number)this.appearAt.getOrDefault(msg.id(), 0L)).longValue();
+                    float f = ap = bornAt == 0L ? 1.0f : MessengerPanel.Companion.ease(Math.min((float)(nowMs - bornAt) / 240.0f, 1.0f));
+                    if (ap > 0.01f) {
+                        int nickStart = this.nickRects.size();
+                        int voiceStart = this.voiceRects.size();
+                        this.renderMessage(msg, this.isGrouped(msgs, i), listX, cursorY + (1.0f - ap) * 6.0f, listW, a * ap);
+                        this.clipSpotRects(this.nickRects, nickStart, listTop, listBottom);
+                        this.clipSpotRects(this.voiceRects, voiceStart, listTop, listBottom);
+                    }
                 }
+                cursorY += blockH;
             }
-            cursorY += blockH;
+            if (msgs.isEmpty()) {
+                String empty = MessengerClient.INSTANCE.isConnected() ? I18n.tr("Пока пусто...") : I18n.tr("Подключение...");
+                float ew = Fonts.MEDIUM.width(empty, 6.0f);
+                Fonts.MEDIUM.draw(empty, drawX + (this.pw - ew) * 0.5f, listTop + listH * 0.5f - 3.0f, 6.0f, ColorEngine.multAlpha(-1, 0.35f * a));
+            }
         }
-        if (msgs.isEmpty()) {
-            String empty = MessengerClient.INSTANCE.isConnected() ? I18n.tr("Пока пусто...") : I18n.tr("Подключение...");
-            float ew = Fonts.MEDIUM.width(empty, 6.0f);
-            Fonts.MEDIUM.draw(empty, drawX + (this.pw - ew) * 0.5f, listTop + listH * 0.5f - 3.0f, 6.0f, ColorEngine.multAlpha(-1, 0.35f * a));
+        finally {
+            Render2D.popScissor(graphics);
         }
-        Render2D.popScissor(graphics);
         if (this.dragArmId != -1L && !this.dragSelecting && Math.abs(mouseX - this.dragStartX) + Math.abs(mouseY - this.dragStartY) > 3.0f) {
             this.dragSelecting = true;
             this.dragAdd = true;
@@ -580,12 +592,35 @@ public final class MessengerPanel {
         return list;
     }
 
+    private final void clipSpotRects(List<SpotRect> list, int fromIndex, float minY, float maxY) {
+        for (int i = list.size() - 1; i >= fromIndex; --i) {
+            SpotRect r = list.get(i);
+            float top = Math.max(minY, r.getY());
+            float bot = Math.min(maxY, r.getY() + r.getH());
+            if (bot <= top) {
+                list.remove(i);
+            } else if (top != r.getY() || bot - top != r.getH()) {
+                list.set(i, new SpotRect(r.getId(), r.getX(), top, r.getW(), bot - top));
+            }
+        }
+    }
+
+    private final float selfMenuWidth(List<SelfRow> rows) {
+        float w = 76.0f;
+        for (SelfRow row : rows) {
+            ChatPrefixes.Entry entry = row.getAction() == 0 ? ChatPrefixes.byId(row.getPrefixId()) : null;
+            float contentW = entry != null ? ChatPrefixBadge.width(entry) + 12.0f : Fonts.MEDIUM.width(row.getLabel(), 5.6f) + 10.0f;
+            w = Math.max(w, contentW + 22.0f);
+        }
+        return Math.min(Math.max(76.0f, this.pw - 6.0f), w);
+    }
+
     private final void renderSelfMenu(float alpha, float mouseX, float mouseY, float rate) {
         List<SelfRow> rows = this.selfRows();
-        float w = 76.0f;
+        float w = this.selfMenuWidth(rows);
         float h = 12.0f + (float)rows.size() * 16.0f - 4.0f;
-        this.selfMenuX = Math.min(this.selfMenuX, this.px + this.pw - w - 3.0f);
-        this.selfMenuY = Math.min(this.selfMenuY, this.py + this.ph - h - 3.0f);
+        this.selfMenuX = Math.max(this.px + 3.0f, Math.min(this.selfMenuX, this.px + this.pw - w - 3.0f));
+        this.selfMenuY = Math.max(this.py + 3.0f, Math.min(this.selfMenuY, this.py + this.ph - h - 3.0f));
         RenderHelper.drawDropBackground(this.selfMenuX, this.selfMenuY, w, h, alpha);
         MessengerClient.SelfState state = MessengerClient.INSTANCE.state();
         int n = ((Collection)rows).size();
@@ -607,11 +642,16 @@ public final class MessengerPanel {
             if (entry != null) {
                 ChatPrefixBadge.draw(entry, rx + 5.0f, ry + 2.5f, alpha);
             } else {
-                Fonts.MEDIUM.draw(row.getLabel(), rx + 5.0f, ry + 2.5f, 6.0f, ColorEngine.lerpColor(ColorEngine.multAlpha(-1, 0.65f * alpha), ColorEngine.multAlpha(-15856114, alpha), this.selfHover[i]));
+                String lbl = row.getLabel();
+                float fontSize = 5.8f;
+                float maxLblW = Math.max(12.0f, rw - 10.0f);
+                while (fontSize > 4.2f && Fonts.MEDIUM.width(lbl, fontSize) > maxLblW) {
+                    fontSize -= 0.3f;
+                }
+                Fonts.MEDIUM.draw(lbl, rx + 5.0f, ry + (12.0f - fontSize * 1.15f) * 0.5f, fontSize, ColorEngine.lerpColor(ColorEngine.multAlpha(-1, 0.65f * alpha), ColorEngine.multAlpha(-15856114, alpha), this.selfHover[i]));
             }
             if (row.getAction() != 0 || !Intrinsics.areEqual((Object)row.getPrefixId(), (Object)state.prefix())) continue;
-            float markW = Fonts.MEDIUM.width(MARK, 5.0f);
-            Fonts.MEDIUM.draw(MARK, rx + rw - markW - 5.0f, ry + 3.0f, 5.0f, ColorEngine.multAlpha(-11019894, 0.95f * alpha));
+            Render2D.circle(rx + rw - 6.5f, ry + 6.0f, 2.0f, ColorEngine.multAlpha(-11019894, 0.95f * alpha));
         }
     }
 
@@ -832,8 +872,8 @@ public final class MessengerPanel {
             return false;
         }
         List<SelfRow> rows = this.selfRows();
-        float w = 76.0f;
-        int n = ((Collection)rows).size();
+        float w = this.selfMenuWidth(rows);
+        int n = Math.min(((Collection)rows).size(), this.selfHover.length);
         for (int i = 0; i < n; ++i) {
             float rx = this.selfMenuX + 6.0f;
             float ry = this.selfMenuY + 6.0f + (float)i * 16.0f;
@@ -901,12 +941,14 @@ public final class MessengerPanel {
         if (msg.voice()) {
             return 20.0f + MessengerPanel.Companion.quoteExtra(msg);
         }
-        List<String> lines = this.wrapCache.getOrDefault(msg.id(), List.of(msg.text()));
+        String rawText = msg.text();
+        List<String> lines = this.wrapCache.getOrDefault(msg.id(), rawText != null ? List.of(rawText) : EMPTY_LINES);
         return (float)lines.size() * 7.8f - 2.2f + 2.24f + 7.0f + MessengerPanel.Companion.quoteExtra(msg);
     }
 
     private final void renderMessage(MessengerClient.Message msg, boolean grouped, float x, float y, float w, float a) {
-        List<String> lines = this.wrapCache.getOrDefault(msg.id(), List.of(msg.text()));
+        String rawText = msg.text();
+        List<String> lines = this.wrapCache.getOrDefault(msg.id(), rawText != null ? List.of(rawText) : EMPTY_LINES);
         float textW = 0.0f;
         if (msg.voice()) {
             textW = VoiceBubble.contentWidth(msg);
@@ -1022,7 +1064,7 @@ public final class MessengerPanel {
         } else if (msg.uid() > 0) {
             texture = RemoteAvatarCache.texture("https://kimiko.tech/api/account/avatar/" + msg.uid());
         }
-        if (texture != null) {
+        if (texture != null && Render2D.imageReady(texture)) {
             int white = ColorEngine.multAlpha(-1, a);
             Render2D.image(texture, x, y, 11.0f, 11.0f, 5.5f, white);
             return;
@@ -1210,13 +1252,17 @@ public final class MessengerPanel {
             hit = this.hitAt(mx, my);
             if (hit != null && hit.getMine()) {
                 float menuH = 40.0f;
-                this.openMenu(hit.getId(), Math.min(mx, this.px + this.pw - 66.0f - 3.0f), Math.min(my, this.py + this.ph - menuH - 3.0f));
+                float clampedX = Math.max(this.px + 3.0f, Math.min(mx, this.px + this.pw - 66.0f - 3.0f));
+                float clampedY = Math.max(this.py + 3.0f, Math.min(my, this.py + this.ph - menuH - 3.0f));
+                this.openMenu(hit.getId(), clampedX, clampedY);
                 return true;
             }
             return this.contains(mx, my);
         }
         if (!((Collection)this.selected).isEmpty() && this.deleteBtnW > 0.0f && mx >= this.deleteBtnX && mx <= this.deleteBtnX + this.deleteBtnW && my >= this.deleteBtnY && my <= this.deleteBtnY + this.deleteBtnH) {
-            this.openConfirm(Math.min(this.deleteBtnX, this.px + this.pw - 88.0f - 3.0f), this.deleteBtnY + this.deleteBtnH + 3.0f);
+            float clampedX = Math.max(this.px + 3.0f, Math.min(this.deleteBtnX, this.px + this.pw - 88.0f - 3.0f));
+            float clampedY = Math.max(this.py + 3.0f, Math.min(this.deleteBtnY + this.deleteBtnH + 3.0f, this.py + this.ph - 53.0f - 3.0f));
+            this.openConfirm(clampedX, clampedY);
             return true;
         }
         if (!((Collection)this.selected).isEmpty() && (hit = this.hitAt(mx, my)) != null && hit.getMine()) {
@@ -1272,10 +1318,10 @@ public final class MessengerPanel {
 
     private final void startEditing(long id) {
         for (MessengerClient.Message msg : MessengerClient.INSTANCE.snapshot()) {
-            if (msg.id() != id || !msg.mine()) continue;
+            if (msg.id() != id || !msg.mine() || msg.voice()) continue;
             this.cancelReply();
             this.editingId = id;
-            this.input.setText(msg.text());
+            this.input.setText(msg.text() != null ? msg.text() : "");
             this.input.focus();
             return;
         }

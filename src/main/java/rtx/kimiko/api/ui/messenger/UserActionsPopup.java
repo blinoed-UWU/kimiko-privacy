@@ -127,7 +127,7 @@ public final class UserActionsPopup {
     private final float rowsHeight() {
         if (this.page == Page.PREFIX) {
             int lines = (ChatPrefixes.grantable().size() + 1) / 2;
-            return (float)lines * 14.0f + 11.5f + 3.0f;
+            return lines == 0 ? 18.5f : (float)lines * 14.0f + 15.5f;
         }
         return (float)this.rows.size() * 14.5f;
     }
@@ -167,6 +167,9 @@ public final class UserActionsPopup {
     }
 
     private final int rank(String role) {
+        if (role == null) {
+            return 0;
+        }
         return switch (role) {
             case "owner" -> 4;
             case "admin" -> 3;
@@ -264,7 +267,7 @@ public final class UserActionsPopup {
             String label = (String)pair.component1();
             String role = (String)pair.component2();
             boolean current = Intrinsics.areEqual((Object)this.targetRole, (Object)role);
-            list.add(new Row((String)(current ? label + " \u2713" : label), false, (Function0<Unit>)((Function0)() -> UserActionsPopup.roleRows$lambda$0(this, role, label))));
+            list.add(new Row((String)(current ? label + " \u2022" : label), false, (Function0<Unit>)((Function0)() -> UserActionsPopup.roleRows$lambda$0(this, role, label))));
         }
         return list;
     }
@@ -278,7 +281,7 @@ public final class UserActionsPopup {
     }
 
     private final void report(boolean ok, String message) {
-        Notifications.push(ok ? I18n.tr("Модерация") : I18n.tr("Ошибка"), StringsKt.isBlank((CharSequence)message) ? I18n.tr("Готово") : message, 2600L);
+        Notifications.push(ok ? I18n.tr("Модерация") : I18n.tr("Ошибка"), message == null || StringsKt.isBlank((CharSequence)message) ? I18n.tr("Готово") : message, 2600L);
     }
 
     public final void render(float alpha, float mouseX, float mouseY, float rate) {
@@ -292,10 +295,11 @@ public final class UserActionsPopup {
         float h = this.height();
         float drawY = this.y + (1.0f - t) * 4.0f;
         RenderHelper.drawDropBackground(this.x, drawY, w, h, a);
-        String title = UserActionsPopup.Companion.clip(this.targetName, 6.2f, w - 12.0f - 2.0f);
-        Fonts.SEMIBOLD.draw(title, this.x + 6.0f, drawY + 6.0f, 6.2f, ColorEngine.multAlpha(-1, 0.9f * a));
         String roleLabel = ChatPrefixes.roleLabel(this.targetRole);
         float rw = Fonts.MEDIUM.width(roleLabel, 4.6f);
+        float maxTitleW = Math.max(12.0f, w - 12.0f - (rw > 0.0f ? rw + 4.0f : 2.0f));
+        String title = UserActionsPopup.Companion.clip(this.targetName, 6.2f, maxTitleW);
+        Fonts.SEMIBOLD.draw(title, this.x + 6.0f, drawY + 6.0f, 6.2f, ColorEngine.multAlpha(-1, 0.9f * a));
         Fonts.MEDIUM.draw(roleLabel, this.x + w - 6.0f - rw, drawY + 6.0f + 0.6f, 4.6f, ColorEngine.multAlpha(-1, 0.45f * a));
         Render2D.rect(this.x + 6.0f, drawY + 6.0f + 6.2f + 3.0f, w - 12.0f, 0.6f, 0.0f, ColorEngine.multAlpha(0x22FFFFFF, a));
         float top = drawY + 6.0f + 13.2f;
@@ -355,7 +359,12 @@ public final class UserActionsPopup {
         }
         int base = danger ? ColorEngine.multAlpha(-2070424, 0.85f * a) : ColorEngine.multAlpha(-1, 0.68f * a);
         int active = danger ? ColorEngine.multAlpha(-1, a) : ColorEngine.multAlpha(-15856114, a);
-        Fonts.MEDIUM.draw(label, rx + 6.0f, ry + 2.25f, 5.8f, ColorEngine.lerpColor(base, active, h));
+        float size = 5.8f;
+        float maxW = Math.max(12.0f, rw - 10.0f);
+        while (size > 4.2f && Fonts.MEDIUM.width(label, size) > maxW) {
+            size -= 0.3f;
+        }
+        Fonts.MEDIUM.draw(label, rx + 5.0f, ry + (11.5f - size * 1.15f) * 0.5f, size, ColorEngine.lerpColor(base, active, h));
     }
 
     public final boolean mouseClicked(float mx, float my, int button) {

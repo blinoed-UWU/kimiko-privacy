@@ -97,6 +97,7 @@ public final class TargetCircleBloomRenderer {
         }
         init();
         if (thresholdPipeline == null || kawaseDownPipeline == null || kawaseUpPipeline == null || compositePipeline == null
+                || thresholdBuffer == null || kawaseBuffer == null || bloomBuffer == null
                 || !ensureTargets(fb.textureWidth, fb.textureHeight)) {
             return;
         }
@@ -115,7 +116,8 @@ public final class TargetCircleBloomRenderer {
                 // clear only
             }
 
-            if (!throughWalls && fb.getDepthAttachment() != null && captureFb.getDepthAttachment() != null) {
+            if (!throughWalls && fb.getDepthAttachment() != null && captureFb.getDepthAttachment() != null
+                    && fb.getDepthAttachment().getFormat() == captureFb.getDepthAttachment().getFormat()) {
                 encoder.copyTextureToTexture(fb.getDepthAttachment(), captureFb.getDepthAttachment(), 0, 0, 0, 0, 0, fb.textureWidth, fb.textureHeight);
             }
 
@@ -149,12 +151,11 @@ public final class TargetCircleBloomRenderer {
             int h = fb.textureHeight;
             float rx = 1.0f / (float)w;
             float ry = 1.0f / (float)h;
-            int margin = 8;
-            kawasePass(encoder, kawaseDownPipeline, blurB.getColorAttachmentView(), blurA, rx, ry, 2.2f, linear, quad(w, 1, margin), quad(h, 1, margin));
-            kawasePass(encoder, kawaseDownPipeline, blurA.getColorAttachmentView(), blurB, rx, ry, 2.4f, linear, quad(w, 2, margin), quad(h, 2, margin));
-            kawasePass(encoder, kawaseDownPipeline, blurB.getColorAttachmentView(), blurA, rx, ry, 2.6f, linear, quad(w, 3, margin), quad(h, 3, margin));
-            kawasePass(encoder, kawaseUpPipeline, blurA.getColorAttachmentView(), blurB, rx, ry, 2.6f, linear, quad(w, 2, margin), quad(h, 2, margin));
-            kawasePass(encoder, kawaseUpPipeline, blurB.getColorAttachmentView(), blurA, rx, ry, 2.4f, linear, quad(w, 1, margin), quad(h, 1, margin));
+            kawasePass(encoder, kawaseDownPipeline, blurB.getColorAttachmentView(), blurA, rx, ry, 2.2f, linear, quad(w, 1, 40), quad(h, 1, 40));
+            kawasePass(encoder, kawaseDownPipeline, blurA.getColorAttachmentView(), blurB, rx, ry, 2.4f, linear, quad(w, 2, 18), quad(h, 2, 18));
+            kawasePass(encoder, kawaseDownPipeline, blurB.getColorAttachmentView(), blurA, rx, ry, 2.6f, linear, quad(w, 3, 8), quad(h, 3, 8));
+            kawasePass(encoder, kawaseUpPipeline, blurA.getColorAttachmentView(), blurB, rx, ry, 2.6f, linear, quad(w, 2, 6), quad(h, 2, 6));
+            kawasePass(encoder, kawaseUpPipeline, blurB.getColorAttachmentView(), blurA, rx, ry, 2.4f, linear, quad(w, 1, 4), quad(h, 1, 4));
             kawasePass(encoder, kawaseUpPipeline, blurA.getColorAttachmentView(), blurB, rx, ry, 2.2f, linear, w, h);
 
             // 3. Additive composite onto main framebuffer
@@ -168,6 +169,7 @@ public final class TargetCircleBloomRenderer {
         } catch (Throwable throwable) {
             disabledAfterError = true;
             closeTargets();
+            closeBuffers();
         }
     }
 
@@ -197,7 +199,7 @@ public final class TargetCircleBloomRenderer {
             int scissorH
     ) {
         writeVec4(encoder, kawaseBuffer, rx, ry, offset, 0.0f);
-        try (RenderPass pass = encoder.createRenderPass(() -> "kimiko:tc_kawase", target.getColorAttachmentView(), OptionalInt.empty())) {
+        try (RenderPass pass = encoder.createRenderPass(() -> "kimiko:tc_kawase", target.getColorAttachmentView(), OptionalInt.of(0))) {
             pass.setPipeline(pipeline);
             if (scissorW < target.textureWidth || scissorH < target.textureHeight) {
                 pass.enableScissor(0, 0, scissorW, scissorH);
@@ -311,7 +313,12 @@ public final class TargetCircleBloomRenderer {
     }
 
     private static boolean ensureTargets(int width, int height) {
-        if (captureFb != null && blurA != null && blurB != null && targetWidth == width && targetHeight == height) {
+        if (captureFb != null && blurA != null && blurB != null
+                && captureFb.getColorAttachmentView() != null && !captureFb.getColorAttachmentView().isClosed()
+                && captureFb.getDepthAttachmentView() != null && !captureFb.getDepthAttachmentView().isClosed()
+                && blurA.getColorAttachmentView() != null && !blurA.getColorAttachmentView().isClosed()
+                && blurB.getColorAttachmentView() != null && !blurB.getColorAttachmentView().isClosed()
+                && targetWidth == width && targetHeight == height) {
             return true;
         }
         closeTargets();
@@ -319,6 +326,11 @@ public final class TargetCircleBloomRenderer {
             captureFb = new SimpleFramebuffer("kimiko_tc_capture", width, height, true);
             blurA = new SimpleFramebuffer("kimiko_tc_blur_a", width, height, false);
             blurB = new SimpleFramebuffer("kimiko_tc_blur_b", width, height, false);
+            if (captureFb.getColorAttachmentView() == null || captureFb.getDepthAttachmentView() == null
+                    || blurA.getColorAttachmentView() == null || blurB.getColorAttachmentView() == null) {
+                closeTargets();
+                return false;
+            }
             targetWidth = width;
             targetHeight = height;
             return true;

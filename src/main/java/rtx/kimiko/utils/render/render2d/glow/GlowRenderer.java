@@ -56,6 +56,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
@@ -143,6 +144,8 @@ implements AutoCloseable {
     private GpuBuffer kawaseParamsBuffer;
     @Nullable
     private GpuBuffer fullscreenQuadBuffer;
+    @NotNull
+    private final ByteBuffer uniformStaging = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private boolean paramsDirty = true;
     private boolean globalCompositeSubmitted;
     @NotNull
@@ -192,9 +195,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltGlow glow) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(glow);
-        this.flush();
+        try {
+            this.enqueue(glow);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltGlow glow) {
@@ -281,103 +293,106 @@ implements AutoCloseable {
         if (this.pendingGlows.isEmpty()) {
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        if (mc.getWindow() == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getWindow() == null) {
             this.pendingGlows.clear();
             return;
         }
-        int packedHeight = this.packTiles(2048);
-        int bw = 2048;
-        int bh = Math.max(256, Math.min(2048, (packedHeight + 256 - 1) / 256 * 256));
-        SimpleFramebuffer source = this.ensureShapeTarget(0, bw, bh);
-        SimpleFramebuffer blurTarget = this.ensureBlurTarget(0, bw, bh);
-        SimpleFramebuffer result = this.ensureResultTarget(0, bw, bh);
-        if (source == null || blurTarget == null || result == null) {
-            this.pendingGlows.clear();
-            return;
-        }
-        GpuSampler gpuSampler2 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-        Intrinsics.checkNotNullExpressionValue((Object)gpuSampler2, (String)"getClampToEdge(...)");
-        GpuSampler sampler = gpuSampler2;
-        long sig = this.atlasSig(bw, bh);
-        if (!RefreshRateThrottle.updateFrame() && this.atlasValid && sig == this.lastAtlasSig) {
-            this.assignCaptures(result, bw, bh, sampler);
-            this.pendingGlows.clear();
-            return;
-        }
-        this.lastAtlasSig = sig;
-        this.atlasValid = true;
-        RenderProfiler.Scope tilesScope = RenderProfiler.begin("ui.glow.tiles");
-        this.clearTarget(source);
-        float maxBlurRadius = 0.0f;
-        int n = ((Collection)this.pendingGlows).size();
-        for (int i = 0; i < n; ++i) {
-            PendingGlow pg = (PendingGlow) (this.pendingGlows.get(i));
-            if (this.tileW[i] > 0 && this.tileH[i] > 0) {
-                this.renderSourceShape(i, pg.getGlow(), pg.getCapture(), source, this.tileX[i], this.tileY[i], this.tileW[i], this.tileH[i], bw, bh);
-            } else {
-                pg.getCapture().regionU0 = 0.0f;
-                pg.getCapture().regionV0 = 0.0f;
-                pg.getCapture().regionUW = 0.0f;
-                pg.getCapture().regionVH = 0.0f;
+        try {
+            int packedHeight = this.packTiles(2048);
+            int bw = 2048;
+            int bh = Math.max(256, Math.min(2048, (packedHeight + 256 - 1) / 256 * 256));
+            SimpleFramebuffer source = this.ensureShapeTarget(0, bw, bh);
+            SimpleFramebuffer blurTarget = this.ensureBlurTarget(0, bw, bh);
+            SimpleFramebuffer result = this.ensureResultTarget(0, bw, bh);
+            if (source == null || blurTarget == null || result == null || source.getColorAttachmentView() == null || blurTarget.getColorAttachmentView() == null || result.getColorAttachmentView() == null) {
+                return;
             }
-            maxBlurRadius = Math.max(maxBlurRadius, pg.getGlow().blurRadius());
+            GpuSampler gpuSampler2 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+            Intrinsics.checkNotNullExpressionValue((Object)gpuSampler2, (String)"getClampToEdge(...)");
+            GpuSampler sampler = gpuSampler2;
+            long sig = this.atlasSig(bw, bh);
+            if (!RefreshRateThrottle.updateFrame() && this.atlasValid && sig == this.lastAtlasSig) {
+                this.assignCaptures(result, bw, bh, sampler);
+                return;
+            }
+            this.lastAtlasSig = sig;
+            this.atlasValid = true;
+            float maxBlurRadius = 0.0f;
+            RenderProfiler.Scope tilesScope = RenderProfiler.begin("ui.glow.tiles");
+            try {
+                this.clearTarget(source);
+                int n = ((Collection)this.pendingGlows).size();
+                for (int i = 0; i < n; ++i) {
+                    PendingGlow pg = (PendingGlow) (this.pendingGlows.get(i));
+                    if (this.tileW[i] > 0 && this.tileH[i] > 0) {
+                        this.renderSourceShape(i, pg.getGlow(), pg.getCapture(), source, this.tileX[i], this.tileY[i], this.tileW[i], this.tileH[i], bw, bh);
+                    } else {
+                        pg.getCapture().regionU0 = 0.0f;
+                        pg.getCapture().regionV0 = 0.0f;
+                        pg.getCapture().regionUW = 0.0f;
+                        pg.getCapture().regionVH = 0.0f;
+                    }
+                    maxBlurRadius = Math.max(maxBlurRadius, pg.getGlow().blurRadius());
+                }
+            }
+            finally {
+                RenderProfiler.end(tilesScope);
+            }
+            RenderProfiler.Scope blurScope = RenderProfiler.begin("ui.glow.blur");
+            try {
+                int iterations = 3;
+                float offsetScale = GlowRenderer.Companion.clamp(maxBlurRadius / 20.0f, 0.5f, 4.0f) * 1.0f;
+                this.ensureScratchTargets(0, bw, bh, iterations);
+                SimpleFramebuffer[] downTargets = this.downPool.get(0);
+                SimpleFramebuffer[] upTargets = this.upPool.get(0);
+                GpuTextureView src = source.getColorAttachmentView();
+                if (downTargets == null || upTargets == null || src == null) {
+                    return;
+                }
+                int srcW = source.textureWidth;
+                int srcH = source.textureHeight;
+                for (int d = 0; d < iterations; ++d) {
+                    SimpleFramebuffer downTarget = downTargets[d];
+                    if (downTarget == null || downTarget.getColorAttachmentView() == null) {
+                        break;
+                    }
+                    this.renderKawasePass(GLOW_BLUR_DOWN_PIPELINE, src, srcW, srcH, downTarget, offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
+                    src = downTarget.getColorAttachmentView();
+                    srcW = downTarget.textureWidth;
+                    srcH = downTarget.textureHeight;
+                }
+                for (int u = iterations - 2; -1 < u; --u) {
+                    SimpleFramebuffer upTarget = upTargets[u];
+                    if (upTarget == null || upTarget.getColorAttachmentView() == null) {
+                        break;
+                    }
+                    this.renderKawasePass(GLOW_BLUR_UP_PIPELINE, src, srcW, srcH, upTarget, offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
+                    src = upTarget.getColorAttachmentView();
+                    srcW = upTarget.textureWidth;
+                    srcH = upTarget.textureHeight;
+                }
+                this.renderKawasePass(GLOW_BLUR_UP_PIPELINE, src, srcW, srcH, blurTarget, offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
+                this.renderCutoutPass(blurTarget, source, result, sampler);
+            }
+            finally {
+                RenderProfiler.end(blurScope);
+            }
+            GpuTextureView gpuTextureView2 = result.getColorAttachmentView();
+            if (gpuTextureView2 == null) {
+                return;
+            }
+            TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)gpuTextureView2, (GpuSampler)sampler);
+            Intrinsics.checkNotNullExpressionValue((Object)textureSetup2, (String)"singleTexture(...)");
+            TextureSetup setup = textureSetup2;
+            int n2 = ((Collection)this.pendingGlows).size();
+            for (int i = 0; i < n2; ++i) {
+                this.pendingGlows.get((int)i).getCapture().setup = setup;
+            }
         }
-        RenderProfiler.end(tilesScope);
-        RenderProfiler.Scope blurScope = RenderProfiler.begin("ui.glow.blur");
-        int iterations = 3;
-        float offsetScale = GlowRenderer.Companion.clamp(maxBlurRadius / 20.0f, 0.5f, 4.0f) * 1.0f;
-        this.ensureScratchTargets(0, bw, bh, iterations);
-        SimpleFramebuffer[] class_6367Array = this.downPool.get(0);
-        Intrinsics.checkNotNullExpressionValue((Object)class_6367Array, (String)"get(...)");
-        SimpleFramebuffer[] downTargets = class_6367Array;
-        SimpleFramebuffer[] class_6367Array2 = this.upPool.get(0);
-        Intrinsics.checkNotNullExpressionValue((Object)class_6367Array2, (String)"get(...)");
-        SimpleFramebuffer[] upTargets = class_6367Array2;
-        GpuTextureView gpuTextureView = source.getColorAttachmentView();
-        Intrinsics.checkNotNull((Object)gpuTextureView);
-        GpuTextureView src = gpuTextureView;
-        int srcW = source.textureWidth;
-        int srcH = source.textureHeight;
-        for (int d = 0; d < iterations; ++d) {
-            this.renderKawasePass(GLOW_BLUR_DOWN_PIPELINE, src, srcW, srcH, downTargets[d], offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
-            SimpleFramebuffer simpleFramebuffer2 = downTargets[d];
-            Intrinsics.checkNotNull((Object)simpleFramebuffer2);
-            Intrinsics.checkNotNull((Object)simpleFramebuffer2.getColorAttachmentView());
-            SimpleFramebuffer simpleFramebuffer3 = downTargets[d];
-            Intrinsics.checkNotNull((Object)simpleFramebuffer3);
-            srcW = simpleFramebuffer3.textureWidth;
-            SimpleFramebuffer simpleFramebuffer4 = downTargets[d];
-            Intrinsics.checkNotNull((Object)simpleFramebuffer4);
-            srcH = simpleFramebuffer4.textureHeight;
+        finally {
+            this.pendingGlows.clear();
         }
-        for (int u = iterations - 2; -1 < u; --u) {
-            this.renderKawasePass(GLOW_BLUR_UP_PIPELINE, src, srcW, srcH, upTargets[u], offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
-            SimpleFramebuffer simpleFramebuffer5 = upTargets[u];
-            Intrinsics.checkNotNull((Object)simpleFramebuffer5);
-            Intrinsics.checkNotNull((Object)simpleFramebuffer5.getColorAttachmentView());
-            SimpleFramebuffer simpleFramebuffer6 = upTargets[u];
-            Intrinsics.checkNotNull((Object)simpleFramebuffer6);
-            srcW = simpleFramebuffer6.textureWidth;
-            SimpleFramebuffer simpleFramebuffer7 = upTargets[u];
-            Intrinsics.checkNotNull((Object)simpleFramebuffer7);
-            srcH = simpleFramebuffer7.textureHeight;
-        }
-        this.renderKawasePass(GLOW_BLUR_UP_PIPELINE, src, srcW, srcH, blurTarget, offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
-        this.renderCutoutPass(blurTarget, source, result, sampler);
-        RenderProfiler.end(blurScope);
-        GpuTextureView gpuTextureView2 = result.getColorAttachmentView();
-        Intrinsics.checkNotNull((Object)gpuTextureView2);
-        TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)gpuTextureView2, (GpuSampler)sampler);
-        Intrinsics.checkNotNullExpressionValue((Object)textureSetup2, (String)"singleTexture(...)");
-        TextureSetup setup = textureSetup2;
-        int n2 = ((Collection)this.pendingGlows).size();
-        for (int i = 0; i < n2; ++i) {
-            this.pendingGlows.get((int)i).getCapture().setup = setup;
-        }
-        this.pendingGlows.clear();
     }
 
     private final long atlasSig(int atlasW, int atlasH) {
@@ -410,8 +425,13 @@ implements AutoCloseable {
     }
 
     private final void assignCaptures(SimpleFramebuffer result, int atlasW, int atlasH, GpuSampler sampler) {
+        if (result == null) {
+            return;
+        }
         GpuTextureView gpuTextureView = result.getColorAttachmentView();
-        Intrinsics.checkNotNull((Object)gpuTextureView);
+        if (gpuTextureView == null) {
+            return;
+        }
         TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)gpuTextureView, (GpuSampler)sampler);
         Intrinsics.checkNotNullExpressionValue((Object)textureSetup2, (String)"singleTexture(...)");
         TextureSetup setup = textureSetup2;
@@ -482,7 +502,7 @@ implements AutoCloseable {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void clearTarget(SimpleFramebuffer target) {
-        if (target == null) {
+        if (target == null || target.getColorAttachmentView() == null) {
             return;
         }
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
@@ -511,7 +531,7 @@ implements AutoCloseable {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void renderSourceShape(int index, BuiltGlow glow, GlowCapture cap, SimpleFramebuffer target, int tx, int ty, int tw, int th, int atlasW, int atlasH) {
-        if (target == null) {
+        if (target == null || target.getColorAttachmentView() == null) {
             return;
         }
         float pad = glow.effectivePad();
@@ -599,7 +619,7 @@ implements AutoCloseable {
      */
     private final void renderShape(int index, BuiltGlow glow, SimpleFramebuffer target) {
         GpuBuffer quad = this.ensureFullscreenQuadBuffer();
-        if (quad == null || target == null) {
+        if (quad == null || target == null || target.getColorAttachmentView() == null) {
             return;
         }
         GpuBuffer shapeParams = null;
@@ -682,7 +702,7 @@ implements AutoCloseable {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void renderKawasePass(RenderPipeline pipeline, GpuTextureView source, int sourceWidth, int sourceHeight, SimpleFramebuffer target, float offsetScale, float sourceX, float sourceY, float sourceW, float sourceH, GpuSampler sampler) {
-        if (source == null || target == null) {
+        if (source == null || target == null || target.getColorAttachmentView() == null) {
             return;
         }
         GpuBuffer gpuBuffer = this.ensureFullscreenQuadBuffer();
@@ -760,7 +780,7 @@ implements AutoCloseable {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void renderCutoutPass(SimpleFramebuffer blurred, SimpleFramebuffer sharpMask, SimpleFramebuffer target, GpuSampler sampler) {
-        if (blurred == null || sharpMask == null || target == null) {
+        if (blurred == null || sharpMask == null || target == null || blurred.getColorAttachmentView() == null || sharpMask.getColorAttachmentView() == null || target.getColorAttachmentView() == null) {
             return;
         }
         GpuBuffer quad = this.ensureFullscreenQuadBuffer();
@@ -829,10 +849,9 @@ implements AutoCloseable {
     }
 
     private final ByteBuffer buildUniformData(MemoryStack stack) {
-        int count = Math.max(1, this.preparedGlows.size());
-        int bytes = count * 5 * 4 * 4;
-        ByteBuffer data = stack.calloc(bytes);
-        int n = ((Collection)this.preparedGlows).size();
+        ByteBuffer data = this.uniformStaging;
+        data.clear();
+        int n = Math.min(((Collection)this.preparedGlows).size(), MAX_GLOWS);
         for (int i = 0; i < n; ++i) {
             BuiltGlow g = this.preparedGlows.get(i);
             GlowCapture cap = i < this.preparedCaptures.size() ? this.preparedCaptures.get(i) : null;
@@ -842,8 +861,11 @@ implements AutoCloseable {
             float vh = cap != null ? cap.regionVH : 1.0f;
             GlowRenderer.Companion.writeGlowParams(data, i, g, u0, v0, uw, vh);
         }
+        for (int pos = n * 80; pos < UNIFORM_BYTES; pos += 8) {
+            data.putLong(pos, 0L);
+        }
         data.position(0);
-        Intrinsics.checkNotNull((Object)data);
+        data.limit(UNIFORM_BYTES);
         return data;
     }
 
@@ -851,38 +873,42 @@ implements AutoCloseable {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final GpuBuffer ensureParamsBuffer() {
-        if (!this.paramsDirty && this.paramsBuffer != null) {
+        if (!this.paramsDirty && this.paramsBuffer != null && !this.paramsBuffer.isClosed() && this.paramsBuffer.size() >= (long)UNIFORM_BYTES) {
             return this.paramsBuffer;
         }
         this.prepareBuffers();
-        if (!this.paramsDirty && this.paramsBuffer != null) {
+        if (!this.paramsDirty && this.paramsBuffer != null && !this.paramsBuffer.isClosed() && this.paramsBuffer.size() >= (long)UNIFORM_BYTES) {
             return this.paramsBuffer;
         }
         this.closeParamsBuffer();
-        AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
-        Throwable throwable = null;
         try {
-            MemoryStack stack = (MemoryStack)autoCloseable;
-            boolean bl = false;
-            Intrinsics.checkNotNull((Object)stack);
-            ByteBuffer data = this.buildUniformData(stack);
-            this.paramsBuffer = RenderSystem.getDevice().createBuffer(GlowRenderer::ensureParamsBuffer$lambda$0$0, 128, data);
-            this.paramsDirty = false;
-            GpuBuffer gpuBuffer = this.paramsBuffer;
-            return gpuBuffer;
+            AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
+            Throwable throwable = null;
+            try {
+                MemoryStack stack = (MemoryStack)autoCloseable;
+                boolean bl = false;
+                Intrinsics.checkNotNull((Object)stack);
+                ByteBuffer data = this.buildUniformData(stack);
+                this.paramsBuffer = RenderSystem.getDevice().createBuffer(GlowRenderer::ensureParamsBuffer$lambda$0$0, 136, data);
+                this.paramsDirty = false;
+                return this.paramsBuffer;
+            }
+            catch (Throwable throwable2) {
+                throwable = throwable2;
+                throw throwable2;
+            }
+            finally {
+                AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+            }
         }
-        catch (Throwable throwable2) {
-            throwable = throwable2;
-            throw throwable2;
-        }
-        finally {
-            AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+        catch (RuntimeException ignored) {
+            return null;
         }
     }
 
     private final GpuBuffer ensureWritableParamsBuffer() {
         GpuBuffer current = this.paramsBuffer;
-        if (current != null && !current.isClosed() && current.size() >= (long)UNIFORM_BYTES) {
+        if (current != null && !current.isClosed() && (current.usage() & 8) != 0 && current.size() >= (long)UNIFORM_BYTES) {
             return current;
         }
         this.closeParamsBuffer();
@@ -898,7 +924,7 @@ implements AutoCloseable {
 
     private final GpuBuffer ensureKawaseParamsBuffer() {
         GpuBuffer current = this.kawaseParamsBuffer;
-        if (current != null && !current.isClosed() && current.size() >= (long)KAWASE_UNIFORM_BYTES) {
+        if (current != null && !current.isClosed() && (current.usage() & 8) != 0 && current.size() >= (long)KAWASE_UNIFORM_BYTES) {
             return current;
         }
         this.closeKawaseParamsBuffer();
@@ -917,8 +943,12 @@ implements AutoCloseable {
      */
     private final GpuBuffer ensureFullscreenQuadBuffer() {
         GpuBuffer current = this.fullscreenQuadBuffer;
-        if (current != null) {
+        if (current != null && !current.isClosed()) {
             return current;
+        }
+        if (current != null) {
+            current.close();
+            this.fullscreenQuadBuffer = null;
         }
         AutoCloseable autoCloseable = (AutoCloseable)new BufferAllocator(4 * VertexFormats.POSITION.getVertexSize());
         Throwable throwable = null;
@@ -1061,7 +1091,11 @@ implements AutoCloseable {
     @Override
     public void close() {
         SimpleFramebuffer t;
+        this.pendingGlows.clear();
         this.preparedGlows.clear();
+        this.preparedCaptures.clear();
+        waveZoom.clear();
+        this.globalCapture.setup = null;
         this.activeGraphics = null;
         this.atlasValid = false;
         this.lastAtlasSig = 0L;
@@ -1218,10 +1252,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            GlowRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (GlowRenderer.class) {
+                GlowRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 
@@ -1326,15 +1362,18 @@ implements AutoCloseable {
             if (spans == null || count <= 0) {
                 return;
             }
+            int actualCount = Math.min(count, Math.min(64, spans.length / 4));
+            if (actualCount <= 0) {
+                return;
+            }
             float pad = g.effectivePad();
             float innerRadius = Math.min(Math.min(g.radiusTopLeft(), g.radiusTopRight()), Math.min(g.radiusBottomRight(), g.radiusBottomLeft()));
             int base = 80;
-            data.putFloat(base, Math.min(count, 64));
+            data.putFloat(base, actualCount);
             data.putFloat(base + 4, innerRadius);
             data.putFloat(base + 8, g.leftAligned());
             data.putFloat(base + 12, g.bottomAnchored() > 0.5f ? 0.0f : 1.0f);
             int spanBase = base + 16;
-            int actualCount = Math.min(count, 64);
             float targetHeight = g.height() + pad * 2.0f;
             for (int i = 0; i < actualCount; ++i) {
                 int src = i * 4;

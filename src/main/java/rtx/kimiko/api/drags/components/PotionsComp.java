@@ -76,10 +76,8 @@ extends ListHudComp {
     @NotNull
     protected List<ListHudComp.Row> collectRows() {
         ArrayList<ListHudComp.Row> rows = new ArrayList<ListHudComp.Row>();
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        ClientPlayerEntity player = mc.player;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientPlayerEntity player = mc != null ? mc.player : null;
         if (player == null) {
             if (DragSystem.Companion.get().isDragModeActive()) {
                 rows.add(this.previewRow());
@@ -92,12 +90,12 @@ extends ListHudComp {
             int amplifier = instance.getAmplifier();
             EffectLabel cached = this.labelCache.get(effect);
             if (cached == null || cached.getAmplifier() != amplifier) {
-                String built = Formatting.strip(effect.value().getName().getString());
+                String stripped = Formatting.strip(effect.value().getName().getString());
+                String built = stripped != null ? stripped : "";
                 if (amplifier > 0) {
                     built = built + " " + (amplifier + 1);
                 }
-                String string = built != null ? built : "";
-                cached = new EffectLabel(amplifier, string, (arg_0, arg_1, arg_2, arg_3, arg_4) -> PotionsComp.collectRows$lambda$0(effect, arg_0, arg_1, arg_2, arg_3, arg_4), PotionsComp.Companion.isNegative(effect) ? NEGATIVE_COLOR : 0);
+                cached = new EffectLabel(amplifier, built, (arg_0, arg_1, arg_2, arg_3, arg_4) -> PotionsComp.collectRows$lambda$0(effect, arg_0, arg_1, arg_2, arg_3, arg_4), PotionsComp.Companion.isNegative(effect) ? NEGATIVE_COLOR : 0);
                 this.labelCache.put(effect, cached);
             }
             rows.add(new ListHudComp.Row(effect, cached.getText(), PotionsComp.Companion.formatDuration(instance), cached.getIcon(), PotionsComp.Companion.expiryPulse(instance), cached.getTextColor()));
@@ -139,9 +137,13 @@ extends ListHudComp {
     static {
         RegistryEntry[] class_6880Array = new RegistryEntry[4];
         Intrinsics.checkNotNullExpressionValue((Object)StatusEffects.SPEED, (String)"SPEED");
+        class_6880Array[0] = StatusEffects.SPEED;
         Intrinsics.checkNotNullExpressionValue((Object)StatusEffects.JUMP_BOOST, (String)"JUMP_BOOST");
+        class_6880Array[1] = StatusEffects.JUMP_BOOST;
         Intrinsics.checkNotNullExpressionValue((Object)StatusEffects.REGENERATION, (String)"REGENERATION");
+        class_6880Array[2] = StatusEffects.REGENERATION;
         Intrinsics.checkNotNullExpressionValue((Object)StatusEffects.FIRE_RESISTANCE, (String)"FIRE_RESISTANCE");
+        class_6880Array[3] = StatusEffects.FIRE_RESISTANCE;
         PREVIEW_EFFECTS = class_6880Array;
         NEGATIVE_COLOR = ColorEngine.lerpColor(-3355444, -53714, 0.32f);
     }

@@ -75,6 +75,9 @@ public final class WastedState {
 
     @JvmStatic
     public static final float progress() {
+        if (durationMs <= 0L) {
+            return 0.0f;
+        }
         return Math.clamp((float)WastedState.elapsedMs() / (float)durationMs, 0.0f, 1.0f);
     }
 

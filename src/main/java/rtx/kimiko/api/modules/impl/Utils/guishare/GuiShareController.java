@@ -28,6 +28,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -58,6 +59,7 @@ import org.jetbrains.annotations.Nullable;
 import rtx.kimiko.api.modules.impl.Utils.Globals;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiHoldPose;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareClient;
+import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareCloseState;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareLocalSnapshot;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareRemoteState;
 import rtx.kimiko.api.modules.impl.Utils.guishare.RemoteGuiPanel;
@@ -84,9 +86,11 @@ public final class GuiShareController {
     private static final HashMap<String, RemoteGuiPanel> panels;
     private static long nextConnectAttemptAt;
     private static long nextPushAt;
+    private static int connectFailures;
     @Nullable
     private static GuiShareLocalSnapshot lastSnapshot;
     private static boolean lastOpen;
+    private static boolean lastCloseActive;
     @NotNull
     private static Vec3d anchor;
     private static float anchorYaw;
@@ -104,76 +108,121 @@ public final class GuiShareController {
         // remoteGuisEnabled, captureAnchor, tickPanels, GuiShareClient.setLocalState/pushState
         // and the CONNECT_RETRY_MS / OPEN_PUSH_MS / CLOSED_HEARTBEAT_MS constants).
         if (globals == null || !globals.isEnabled()) {
+            INSTANCE.disconnectAndClear("disabled");
             return;
         }
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient mc = minecraftClient2;
         if (mc.player == null || mc.world == null) {
-            if (client.isConnected()) {
-                client.disconnect("left-world");
-            }
+            INSTANCE.disconnectAndClear("left-world");
             return;
         }
-        long now = System.currentTimeMillis();
-        if (!client.isConnected() && !client.isConnecting() && now >= nextConnectAttemptAt) {
-            client.connect(SYNC_HOST, SYNC_PORT);
-            nextConnectAttemptAt = now + CONNECT_RETRY_MS;
+        boolean shareEnabled = Globals.shareGuiEnabled();
+        boolean remoteEnabled = Globals.remoteGuisEnabled();
+        if (!shareEnabled && !remoteEnabled) {
+            INSTANCE.disconnectAndClear("disabled");
+            return;
         }
-        if (Globals.remoteGuisEnabled()) {
-            String minecraftUsername = INSTANCE.resolveMinecraftUsername(mc);
-            String profileUsername = INSTANCE.resolveProfileUsername(minecraftUsername);
-            INSTANCE.tickPanels(mc, INSTANCE.buildIdentityKey(profileUsername, minecraftUsername));
+        ClientPlayerEntity player = mc.player;
+        Intrinsics.checkNotNull((Object)player);
+        String minecraftUsername = INSTANCE.resolveMinecraftUsername(mc);
+        String profileUsername = INSTANCE.resolveProfileUsername(minecraftUsername);
+        String worldId = INSTANCE.currentWorldId(mc);
+        boolean open = shareEnabled && UI.isOpen();
+        GuiShareCloseState closeState = shareEnabled ? UI.shareCloseState() : GuiShareCloseState.IDLE;
+        if (closeState == null) {
+            closeState = GuiShareCloseState.IDLE;
         }
-        boolean open = Globals.shareGuiEnabled() && UI.isOpen();
+        boolean closing = closeState.active;
+        boolean active = open || closing;
         GuiShareLocalSnapshot snapshot = open ? UI.shareSnapshot() : null;
-        boolean changed = open != lastOpen || (snapshot != null ? !Intrinsics.areEqual((Object)snapshot, (Object)lastSnapshot) : lastSnapshot != null);
+        boolean changed = open != lastOpen || closing != lastCloseActive || (snapshot != null ? !Intrinsics.areEqual((Object)snapshot, (Object)lastSnapshot) : lastSnapshot != null);
+        long now = System.currentTimeMillis();
+        if (client.isConnected()) {
+            connectFailures = 0;
+        } else if (!client.isConnecting() && now >= nextConnectAttemptAt) {
+            if (open) {
+                INSTANCE.captureAnchor(mc);
+            }
+            INSTANCE.applyLocalState(profileUsername, minecraftUsername, worldId, player, open, active, snapshot, closeState);
+            client.connect(SYNC_HOST, SYNC_PORT);
+            connectFailures = Math.min(connectFailures + 1, 6);
+            long retryDelay = Math.min(30000L, CONNECT_RETRY_MS * (1L << Math.min(3, connectFailures - 1)));
+            nextConnectAttemptAt = now + retryDelay;
+        }
+        if (remoteEnabled) {
+            INSTANCE.tickPanels(mc, INSTANCE.buildIdentityKey(profileUsername, minecraftUsername));
+        } else if (!panels.isEmpty()) {
+            panels.clear();
+            RemoteGuiPanelRenderer.pruneIdentities(Collections.emptySet());
+        }
         if (client.isConnected() && (now >= nextPushAt || changed)) {
             if (open) {
                 INSTANCE.captureAnchor(mc);
             }
-            ClientPlayerEntity player = mc.player;
-            Intrinsics.checkNotNull((Object)player);
-            GuiShareLocalSnapshot snap = snapshot;
-            client.setLocalState(
-                INSTANCE.resolveProfileUsername(INSTANCE.resolveMinecraftUsername(mc)),
-                INSTANCE.resolveMinecraftUsername(mc),
-                INSTANCE.currentWorldId(mc),
-                player.getX(), player.getY(), player.getZ(),
-                open,
-                open ? anchor : null,
-                anchorYaw, anchorPitch,
-                snap != null ? snap.category : "",
-                snap != null ? snap.eventsSub : 0,
-                snap != null ? snap.eventsScroll : 0.0f,
-                snap != null ? snap.listScroll : 0.0f,
-                snap != null ? snap.mouseX : 0.0f,
-                snap != null ? snap.mouseY : 0.0f,
-                snap != null ? snap.popupModule : "",
-                snap != null ? snap.popupScroll : 0.0f,
-                snap != null ? snap.popupX : 0.0f,
-                snap != null ? snap.popupY : 0.0f,
-                snap != null ? snap.popupRows : null,
-                snap != null ? snap.bindPopup : null,
-                snap != null ? snap.search : "",
-                snap != null ? snap.searchFocused : false,
-                snap != null ? snap.enabledModules : null,
-                snap != null ? snap.moduleBadges : null,
-                snap != null ? snap.role : "",
-                snap != null ? snap.avatarUrl : "",
-                UI.shareCloseState(),
-                snap != null ? snap.theme : null,
-                snap != null ? snap.selectedTheme : "",
-                snap != null ? snap.themesScroll : 0.0f,
-                snap != null ? snap.chat : null,
-                snap != null ? snap.configs : null,
-                snap != null ? snap.configsScroll : 0.0f,
-                snap != null ? snap.screenHeight : 0.0f);
+            INSTANCE.applyLocalState(profileUsername, minecraftUsername, worldId, player, open, active, snapshot, closeState);
             client.pushState();
-            nextPushAt = now + (open ? OPEN_PUSH_MS : CLOSED_HEARTBEAT_MS);
+            nextPushAt = now + (active ? OPEN_PUSH_MS : CLOSED_HEARTBEAT_MS);
             lastSnapshot = snapshot;
             lastOpen = open;
+            lastCloseActive = closing;
         }
+    }
+
+    private final void disconnectAndClear(String reason) {
+        if (client.isConnected() || client.isConnecting()) {
+            client.disconnect(reason);
+        }
+        if (!panels.isEmpty()) {
+            panels.clear();
+            RemoteGuiPanelRenderer.pruneIdentities(Collections.emptySet());
+        }
+        lastSnapshot = null;
+        lastOpen = false;
+        lastCloseActive = false;
+        nextPushAt = 0L;
+    }
+
+    private final void applyLocalState(String profileUsername, String minecraftUsername, String worldId, ClientPlayerEntity player, boolean open, boolean active, @Nullable GuiShareLocalSnapshot snap, GuiShareCloseState closeState) {
+        float mouseX = snap != null ? snap.mouseX * RemoteGuiPanelRenderer.PANEL_W : 0.0f;
+        float mouseY = snap != null ? RemoteGuiPanelRenderer.NAME_H + snap.mouseY * RemoteGuiPanelRenderer.PANEL_H : 0.0f;
+        float popupX = snap != null ? snap.popupX * RemoteGuiPanelRenderer.PANEL_W : 0.0f;
+        float popupY = snap != null ? RemoteGuiPanelRenderer.NAME_H + snap.popupY * RemoteGuiPanelRenderer.PANEL_H : 0.0f;
+        client.setLocalState(
+            profileUsername,
+            minecraftUsername,
+            worldId,
+            player.getX(), player.getY(), player.getZ(),
+            open,
+            active ? anchor : null,
+            anchorYaw, anchorPitch,
+            snap != null ? snap.category : "",
+            snap != null ? snap.eventsSub : 0,
+            snap != null ? snap.eventsScroll : 0.0f,
+            snap != null ? snap.listScroll : 0.0f,
+            mouseX,
+            mouseY,
+            snap != null ? snap.popupModule : "",
+            snap != null ? snap.popupScroll : 0.0f,
+            popupX,
+            popupY,
+            snap != null ? snap.popupRows : null,
+            snap != null ? snap.bindPopup : null,
+            snap != null ? snap.search : "",
+            snap != null ? snap.searchFocused : false,
+            snap != null ? snap.enabledModules : null,
+            snap != null ? snap.moduleBadges : null,
+            snap != null ? snap.role : "",
+            snap != null ? snap.avatarUrl : "",
+            closeState,
+            snap != null ? snap.theme : null,
+            snap != null ? snap.selectedTheme : "",
+            snap != null ? snap.themesScroll : 0.0f,
+            snap != null ? snap.chat : null,
+            snap != null ? snap.configs : null,
+            snap != null ? snap.configsScroll : 0.0f,
+            snap != null ? snap.screenHeight : 0.0f);
     }
 
     @JvmStatic
@@ -182,7 +231,7 @@ public final class GuiShareController {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient mc = minecraftClient2;
-        if (mc.player == null || mc.world == null || panels.isEmpty()) {
+        if (max <= 0 || mc.player == null || mc.world == null || panels.isEmpty()) {
             return CollectionsKt.emptyList();
         }
         ClientPlayerEntity clientPlayerEntity2 = mc.player;
@@ -216,24 +265,28 @@ public final class GuiShareController {
     public static final void reset() {
         client.disconnect("reset");
         panels.clear();
+        RemoteGuiPanelRenderer.pruneIdentities(Collections.emptySet());
         lastSnapshot = null;
         lastOpen = false;
+        lastCloseActive = false;
         nextPushAt = 0L;
+        nextConnectAttemptAt = 0L;
+        connectFailures = 0;
     }
 
     @JvmStatic
     @Nullable
     public static final GuiHoldPose.HoldTarget holdTargetFor(@Nullable PlayerLikeEntity entity) {
+        if (!Globals.remoteGuisEnabled() || entity == null || panels.isEmpty()) {
+            return null;
+        }
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient mc = minecraftClient2;
-        if (entity == null) {
-            return null;
-        }
         if (Intrinsics.areEqual((Object)entity, (Object)mc.player)) {
             return null;
         }
-        if (panels.isEmpty()) {
+        if (entity.getName() == null) {
             return null;
         }
         String string = entity.getName().getString();
@@ -242,13 +295,14 @@ public final class GuiShareController {
         if (StringsKt.isBlank((CharSequence)name)) {
             return null;
         }
+        String world = INSTANCE.currentWorldId(mc);
         Iterator<RemoteGuiPanel> iterator = panels.values().iterator();
         while (iterator.hasNext()) {
             RemoteGuiPanel panel = (RemoteGuiPanel) (iterator.next());
             if (!panel.isRenderable()) continue;
             GuiShareRemoteState state = panel.state();
             PlayerEntity owner = INSTANCE.findLivePlayer(mc, state.minecraftUsername);
-            if (!Intrinsics.areEqual((Object)owner, (Object)entity) || !Intrinsics.areEqual((Object)INSTANCE.currentWorldId(mc), (Object)state.world) || !StringsKt.equals((String)state.minecraftUsername, (String)name, (boolean)true)) continue;
+            if (!Intrinsics.areEqual((Object)owner, (Object)entity) || !Intrinsics.areEqual((Object)world, (Object)state.world) || !StringsKt.equals((String)state.minecraftUsername, (String)name, (boolean)true)) continue;
             return new GuiHoldPose.HoldTarget(panel.resolvedAnchor(), panel.resolvedYaw(), panel.resolvedPitch(), Math.min(1.0f, panel.scale()), panel.contentAlpha());
         }
         return null;
@@ -273,9 +327,9 @@ public final class GuiShareController {
         }
         PlayerEntity player = INSTANCE.findLivePlayer(mc, state.minecraftUsername);
         if (player != null) {
-            return INSTANCE.heldAnchor(mc, player, yaw, pitch, state.anchor);
+            return INSTANCE.heldAnchor(mc, player, yaw, pitch, state.anchor != null ? state.anchor : Vec3d.ZERO);
         }
-        return state.anchor;
+        return state.anchor != null ? state.anchor : Vec3d.ZERO;
     }
 
     private final Vec3d heldAnchor(MinecraftClient mc, PlayerEntity player, float yaw, float pitch, Vec3d fallback) {
@@ -426,17 +480,8 @@ public final class GuiShareController {
     }
 
     private final String serverScope(MinecraftClient mc) {
-        String string;
-        if (mc.getCurrentServerEntry() == null) {
-            string = "";
-        } else {
-            ServerInfo serverInfo2 = mc.getCurrentServerEntry();
-            Intrinsics.checkNotNull((Object)serverInfo2);
-            String string2 = serverInfo2.address;
-            string = string2;
-            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"ip");
-        }
-        String raw = string;
+        ServerInfo serverInfo = mc.getCurrentServerEntry();
+        String raw = serverInfo != null && serverInfo.address != null ? serverInfo.address : "";
         String string3 = ((Object)StringsKt.trim((CharSequence)raw)).toString();
         Locale locale = Locale.ROOT;
         Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");

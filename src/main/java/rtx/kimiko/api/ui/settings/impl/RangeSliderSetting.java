@@ -81,7 +81,7 @@ implements Setting {
         float dt = Math.min(0.1f, (float)(now - this.lastNs) / 1.0E9f);
         this.lastNs = now;
         float barX = x + 6.0f;
-        float barW = w - 12.0f;
+        float barW = Math.max(1.0f, w - 12.0f);
         float barY = y + 16.0f;
         if (this.draggingHandle != 0) {
             this.drag(RangeSliderSetting.Companion.clamp01((Position.Companion.mouseX() - barX) / barW));
@@ -141,7 +141,7 @@ implements Setting {
     @Override
     public boolean click(float x, float y, float w, float mx, float my) {
         float barX = x + 6.0f;
-        float barW = w - 12.0f;
+        float barW = Math.max(1.0f, w - 12.0f);
         float barY = y + 16.0f;
         if (!RangeSliderSetting.Companion.inside(mx, my, barX, barW, barY)) {
             return false;
@@ -156,7 +156,7 @@ implements Setting {
     @Override
     public boolean middleClick(float x, float y, float w, float mx, float my) {
         float barX = x + 6.0f;
-        float barW = w - 12.0f;
+        float barW = Math.max(1.0f, w - 12.0f);
         float barY = y + 16.0f;
         if (!RangeSliderSetting.Companion.inside(mx, my, barX, barW, barY)) {
             return false;

@@ -214,9 +214,7 @@ public final class EnergyTrail {
         Intrinsics.checkNotNullExpressionValue((Object)immediate2, (String)"bufferSource(...)");
         VertexConsumerProvider.Immediate provider = immediate2;
         RenderLayer type = ClientPipelines.trailEnergy(options.getGlow(), options.getThroughWalls());
-        VertexConsumer vertexConsumer2 = provider.getBuffer(type);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
         Matrix4f matrix4f = event.getStack().peek().getPositionMatrix();
         Intrinsics.checkNotNullExpressionValue((Object)matrix4f, (String)"pose(...)");
         Matrix4f matrix = matrix4f;
@@ -269,6 +267,9 @@ public final class EnergyTrail {
                 int n5 = hi = hotHi + 1 < n4 ? hotHi + 1 : n4 - 1;
                 if (hi <= lo) continue;
                 INSTANCE.sides(n4, lo, hi);
+                if (consumer == null) {
+                    consumer = provider.getBuffer(type);
+                }
                 int added = INSTANCE.ribbon(consumer, lo, hi, hr, hg, hb, tr, tg, tb);
                 written += added;
                 if (added <= 0) continue;
@@ -276,7 +277,7 @@ public final class EnergyTrail {
             }
             if (written >= 250000) break;
         }
-        if (drew) {
+        if (consumer != null) {
             provider.draw(type);
         }
     }
@@ -309,8 +310,9 @@ public final class EnergyTrail {
             if (EnergyTrail.NORMAL.x * faceX + EnergyTrail.NORMAL.y * faceY + EnergyTrail.NORMAL.z * faceZ < 0.0f) {
                 NORMAL.mul(-1.0f);
             }
-            int stepsU = MathHelper.clamp((int)Math.round(lengthU * 16.0f / options.getSpacing()), (int)1, (int)24);
-            int stepsV = MathHelper.clamp((int)Math.round(lengthV * 16.0f / options.getSpacing()), (int)1, (int)24);
+            float spacing = Math.max(0.1f, options.getSpacing());
+            int stepsU = MathHelper.clamp((int)Math.round(lengthU * 16.0f / spacing), (int)1, (int)24);
+            int stepsV = MathHelper.clamp((int)Math.round(lengthV * 16.0f / spacing), (int)1, (int)24);
             int key = this.faceKey(texture, uvs, quad, boxIndex);
             int face = trail.openFace(key, stepsU, stepsV, now);
             if (face < 0) continue;

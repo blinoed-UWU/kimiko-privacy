@@ -38,17 +38,24 @@ implements SimpleGuiElementRenderState {
     private final BuiltVeil veil;
     @NotNull
     private final Matrix3x2f pose;
-    @NotNull
+    @Nullable
+    private final ScreenRect scissorArea;
+    @Nullable
     private final ScreenRect bounds;
 
     public VeilRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltVeil veil) {
+        this(pose, veil, null);
+    }
+
+    public VeilRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltVeil veil, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
         Intrinsics.checkNotNullParameter((Object)veil, (String)"veil");
         this.veil = veil;
         this.pose = PoseCache.snapshot(pose);
+        this.scissorArea = scissorArea;
         ScreenRect screenRect2 = new ScreenRect(Math.round(this.veil.boundsX), Math.round(this.veil.boundsY), Math.round(this.veil.boundsW), Math.round(this.veil.boundsH)).transformEachVertex((Matrix3x2fc)this.pose);
         Intrinsics.checkNotNullExpressionValue((Object)screenRect2, (String)"transformMaxBounds(...)");
-        this.bounds = screenRect2;
+        this.bounds = scissorArea != null ? scissorArea.intersection(screenRect2) : screenRect2;
     }
 
     public void setupVertices(@NotNull VertexConsumer consumer) {
@@ -85,7 +92,7 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect scissorArea() {
-        return null;
+        return this.scissorArea;
     }
 
     @Nullable

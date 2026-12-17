@@ -44,7 +44,7 @@ extends Module {
     public static final Companion Companion = new Companion(null);
     @NotNull
     private final BooleanSetting friendsOnly = (BooleanSetting)this.register((Setting)new BooleanSetting("Только друзья", "Принимать запросы на телепорт только от друзей.", false));
-    private boolean canAccept;
+    private volatile boolean canAccept;
     @NotNull
     private static final String[] TELEPORT_MESSAGES;
 
@@ -79,6 +79,9 @@ extends Module {
         if (this.isOverlay(packet)) {
             return;
         }
+        if (packet.content() == null) {
+            return;
+        }
         String string = packet.content().getString();
         Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getString(...)");
         String string2 = message = string;
@@ -95,6 +98,9 @@ extends Module {
 
     @EventHandler
     private final void onTick(TickEvent event) {
+        if (!event.isPre()) {
+            return;
+        }
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
         if (clientPlayerEntity2 == null) {
             return;
@@ -128,7 +134,7 @@ extends Module {
 
     private final boolean containsFriendName(String message) {
         for (String friend : FriendUtils.friends()) {
-            if (friend == null) continue;
+            if (friend == null || friend.isBlank()) continue;
             CharSequence charSequence = message;
             String string = friend;
             Locale locale = Locale.ROOT;

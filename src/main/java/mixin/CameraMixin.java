@@ -61,7 +61,9 @@ public abstract class CameraMixin {
             return;
         }
         Vec3d position = module.orbitPosition();
-        this.setPos(position.x, position.y, position.z);
+        if (position != null) {
+            this.setPos(position.x, position.y, position.z);
+        }
     }
 
     @Inject(method={"update"}, at={@At(value="TAIL")})

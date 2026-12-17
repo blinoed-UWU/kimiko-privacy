@@ -48,32 +48,41 @@ public final class MacroRepository {
     @NotNull
     private static final String KEY = "macros";
     @Nullable
-    private static MacroRepository instance;
+    private static volatile MacroRepository instance;
 
     private MacroRepository() {
         this.load();
     }
 
-    private final void load() {
+    private final synchronized void load() {
         this.macros.clear();
-        JsonObject obj = RepositoryStorage.readObject(KEY);
-        if (obj.has(KEY)) {
-            Iterator iterator = obj.getAsJsonArray(KEY).iterator();
-            Intrinsics.checkNotNullExpressionValue((Object)iterator, (String)"iterator(...)");
-            Iterator iterator2 = iterator;
-            while (iterator2.hasNext()) {
-                JsonElement el = (JsonElement)iterator2.next();
-                JsonObject m = el.getAsJsonObject();
-                String string = m.get("name").getAsString();
-                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getAsString(...)");
-                String string2 = m.get("message").getAsString();
-                Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"getAsString(...)");
-                this.macros.add(new Macro(string, string2, m.get("key").getAsInt()));
+        try {
+            JsonObject obj = RepositoryStorage.readObject(KEY);
+            if (obj != null && obj.has(KEY) && obj.get(KEY).isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray(KEY)) {
+                    if (el == null || !el.isJsonObject()) continue;
+                    try {
+                        JsonObject m = el.getAsJsonObject();
+                        JsonElement nameEl = m.get("name");
+                        JsonElement msgEl = m.get("message");
+                        JsonElement keyEl = m.get("key");
+                        if (nameEl == null || !nameEl.isJsonPrimitive()
+                                || msgEl == null || !msgEl.isJsonPrimitive()
+                                || keyEl == null || !keyEl.isJsonPrimitive()) {
+                            continue;
+                        }
+                        this.macros.add(new Macro(nameEl.getAsString(), msgEl.getAsString(), keyEl.getAsInt()));
+                    }
+                    catch (Throwable ignored) {
+                    }
+                }
             }
+        }
+        catch (Throwable ignored) {
         }
     }
 
-    private final void save() {
+    private final synchronized void save() {
         JsonObject obj = new JsonObject();
         JsonArray arr = new JsonArray();
         Iterator<Macro> iterator = this.macros.iterator();
@@ -91,7 +100,7 @@ public final class MacroRepository {
         RepositoryStorage.write(KEY, obj);
     }
 
-    public final void addMacroAndSave(@NotNull String name, @NotNull String message, int key) {
+    public final synchronized void addMacroAndSave(@NotNull String name, @NotNull String message, int key) {
         Intrinsics.checkNotNullParameter((Object)name, (String)"name");
         Intrinsics.checkNotNullParameter((Object)message, (String)"message");
         this.macros.removeIf(it -> it.name().equalsIgnoreCase(name));
@@ -99,20 +108,20 @@ public final class MacroRepository {
         this.save();
     }
 
-    public final void deleteMacroAndSave(@Nullable String name) {
+    public final synchronized void deleteMacroAndSave(@Nullable String name) {
         if (name != null) {
             this.macros.removeIf(it -> it.name().equalsIgnoreCase(name));
             this.save();
         }
     }
 
-    public final void clearListAndSave() {
+    public final synchronized void clearListAndSave() {
         this.macros.clear();
         this.save();
     }
 
     @NotNull
-    public final List<Macro> getMacroList() {
+    public final synchronized List<Macro> getMacroList() {
         return new ArrayList(this.macros);
     }
 
@@ -120,7 +129,7 @@ public final class MacroRepository {
      * WARNING - void declaration
      */
     @NotNull
-    public final List<String> getMacroNames() {
+    public final synchronized List<String> getMacroNames() {
         ArrayList<String> names = new ArrayList<>(this.macros.size());
         for (Macro m : this.macros) {
             names.add(m.name());
@@ -128,7 +137,7 @@ public final class MacroRepository {
         return names;
     }
 
-    public final int size() {
+    public final synchronized int size() {
         return this.macros.size();
     }
 
@@ -152,8 +161,13 @@ public final class MacroRepository {
         public final MacroRepository getInstance() {
             MacroRepository repo = instance;
             if (repo == null) {
-                repo = new MacroRepository(null);
-                instance = repo;
+                synchronized (MacroRepository.class) {
+                    repo = instance;
+                    if (repo == null) {
+                        repo = new MacroRepository(null);
+                        instance = repo;
+                    }
+                }
             }
             return repo;
         }

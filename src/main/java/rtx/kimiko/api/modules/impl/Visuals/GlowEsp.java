@@ -174,17 +174,25 @@ extends Module {
         if (player == null || level == null) {
             return;
         }
+        Matrix4f posMat = event.getPositionMatrix();
+        Matrix4f projMat = event.getProjectionMatrix();
+        if (posMat == null || projMat == null) {
+            return;
+        }
+        if (event.getCamera() == null && this.mc.gameRenderer == null) {
+            return;
+        }
         Vec3d vec3d2 = event.getCamera() != null ? event.getCamera().getCameraPos() : this.mc.gameRenderer.getCamera().getCameraPos();
         Intrinsics.checkNotNull((Object)vec3d2);
         Vec3d cameraPos = vec3d2;
-        Frustum frustum = new Frustum(event.getPositionMatrix(), event.getProjectionMatrix());
+        Frustum frustum = new Frustum(posMat, projMat);
         frustum.setPosition(cameraPos.x, cameraPos.y, cameraPos.z);
         List<LivingEntity> entities = this.collectTargets(frustum, cameraPos);
         if (entities.isEmpty()) {
             return;
         }
         float fade = this.visualAlpha();
-        Matrix4f vp = new Matrix4f((Matrix4fc)event.getProjectionMatrix()).mul((Matrix4fc)event.getPositionMatrix());
+        Matrix4f vp = new Matrix4f((Matrix4fc)projMat).mul((Matrix4fc)posMat);
         float[] rects = new float[entities.size() * 4];
         float[] depths = new float[entities.size()];
         Intrinsics.checkNotNull((Object)vp);
@@ -320,7 +328,7 @@ extends Module {
             return false;
         }
         if (Intrinsics.areEqual((Object)player, (Object)this.mc.player)) {
-            return this.targets.is(TARGET_SELF) && this.mc.options.getPerspective() != Perspective.FIRST_PERSON;
+            return this.targets.is(TARGET_SELF) && this.mc.options != null && this.mc.options.getPerspective() != Perspective.FIRST_PERSON;
         }
         if (!this.targets.is(TARGET_PLAYERS)) {
             return false;

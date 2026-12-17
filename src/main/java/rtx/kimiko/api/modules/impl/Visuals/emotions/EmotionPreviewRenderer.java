@@ -165,13 +165,17 @@ extends SpecialGuiElementRenderer<EmotionPreviewState> {
             CameraRenderState camera = new CameraRenderState();
             camera.orientation = new Quaternionf().rotateY((float)Math.PI);
             poseStack.push();
-            poseStack.translate(dx, dy, 0.0f);
-            poseStack.scale(state.modelScale, state.modelScale, state.modelScale);
-            poseStack.translate(0.0f, height * 0.5f + state.modelDrop, 0.0f);
-            poseStack.multiply((Quaternionfc)flip);
-            dispatcher.render(renderState, camera, 0.0, 0.0, 0.0, poseStack, (OrderedRenderCommandQueue)features.getQueue());
-            features.render();
-            poseStack.pop();
+            try {
+                poseStack.translate(dx, dy, 0.0f);
+                poseStack.scale(state.modelScale, state.modelScale, state.modelScale);
+                poseStack.translate(0.0f, height * 0.5f + state.modelDrop, 0.0f);
+                poseStack.multiply((Quaternionfc)flip);
+                dispatcher.render(renderState, camera, 0.0, 0.0, 0.0, poseStack, (OrderedRenderCommandQueue)features.getQueue());
+                features.render();
+            }
+            finally {
+                poseStack.pop();
+            }
         }
     }
 

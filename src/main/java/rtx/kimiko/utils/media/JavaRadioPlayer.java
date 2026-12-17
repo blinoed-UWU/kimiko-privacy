@@ -18,6 +18,7 @@ import java.net.URLConnection;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Recode by ShadowTLS: pure-Java cross-platform radio engine.
@@ -36,6 +37,7 @@ public final class JavaRadioPlayer {
     public static final int STATE_ERROR = 4;
 
     private static final Object LOCK = new Object();
+    private static final AtomicLong GENERATION = new AtomicLong();
 
     private static volatile Thread worker;
     private static volatile boolean stopFlag;
@@ -47,6 +49,7 @@ public final class JavaRadioPlayer {
     private static volatile HttpURLConnection connection;
     private static volatile SourceDataLine line;
     private static volatile AudioFormat lineFormat;
+    private static volatile long lineGeneration;
 
     private JavaRadioPlayer() {
     }
@@ -71,10 +74,11 @@ public final class JavaRadioPlayer {
         }
         synchronized (LOCK) {
             stopLocked();
+            final long gen = GENERATION.incrementAndGet();
             volume = clamp(vol);
             stopFlag = false;
             state = STATE_CONNECTING;
-            Thread t = new Thread(() -> run(target, uri), "Kimiko-Radio-Player");
+            Thread t = new Thread(() -> run(target, uri, gen), "Kimiko-Radio-Player");
             t.setDaemon(true);
             worker = t;
             t.start();
@@ -117,10 +121,18 @@ public final class JavaRadioPlayer {
     // =====================================================================
 
     private static float clamp(float v) {
+        if (!Float.isFinite(v)) {
+            return 0.5f;
+        }
         return Math.max(0.0f, Math.min(1.0f, v));
     }
 
+    private static boolean isActive(long gen) {
+        return !stopFlag && GENERATION.get() == gen;
+    }
+
     private static void stopLocked() {
+        GENERATION.incrementAndGet();
         stopFlag = true;
         Thread t = worker;
         worker = null;
@@ -142,37 +154,47 @@ public final class JavaRadioPlayer {
         lastError = "";
     }
 
-    private static void run(String url, URI uri) {
+    private static void run(String url, URI uri, long gen) {
         HttpURLConnection conn = null;
+        InputStream stream = null;
         try {
-            URLConnection raw = uri.toURL().openConnection();
+            if (!isActive(gen)) {
+                return;
+            }
+            URLConnection raw = NetworkPolicy.openConnection(uri.toURL());
             if (!(raw instanceof HttpURLConnection)) {
                 throw new IOException("unsupported protocol");
             }
             conn = (HttpURLConnection) raw;
-            connection = conn;
+            synchronized (LOCK) {
+                if (!isActive(gen)) {
+                    return;
+                }
+                connection = conn;
+            }
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(20000);
-            conn.setInstanceFollowRedirects(true);
+            NetworkPolicy.redirects(conn, true);
             conn.setRequestProperty("User-Agent", "Kimiko/1.5 (radio)");
             conn.setRequestProperty("Accept", "*/*");
             conn.setRequestProperty("Icy-MetaData", "1");
-            int code = conn.getResponseCode();
+            int code = NetworkPolicy.responseCode(conn);
             if (code < 200 || code >= 300) {
                 throw new IOException("HTTP " + code);
             }
             String type = str(conn.getContentType()).toLowerCase(Locale.ROOT);
             String icyName = conn.getHeaderField("icy-name");
-            if (icyName != null && !icyName.isBlank()) {
+            if (isActive(gen) && icyName != null && !icyName.isBlank()) {
                 stationName = icyName.trim();
             }
             int metaInt = parseIntSafe(conn.getHeaderField("icy-metaint"));
-            InputStream in = conn.getInputStream();
+            InputStream in = NetworkPolicy.input(conn);
             if (metaInt > 0) {
-                in = new IcyInputStream(in, metaInt);
+                in = new IcyInputStream(in, metaInt, gen);
             }
             in = new BufferedInputStream(in, 1 << 16);
-            if (stopFlag) {
+            stream = in;
+            if (!isActive(gen)) {
                 return;
             }
             state = STATE_BUFFERING;
@@ -183,7 +205,7 @@ public final class JavaRadioPlayer {
             } else if (type.contains("mpeg") || type.contains("mp3")) {
                 aac = false;
             } else {
-                // unknown content type: sniff ADTS sync word
+                // unknown content type: sniff ADTS sync word (12-bit 0xFFF + layer bits 00)
                 PushbackInputStream pb = new PushbackInputStream(in, 4);
                 int b0 = pb.read();
                 int b1 = pb.read();
@@ -194,24 +216,33 @@ public final class JavaRadioPlayer {
                     pb.unread(b0);
                 }
                 in = new BufferedInputStream(pb, 1 << 16);
-                aac = b0 == 0xFF && (b1 & 0xF0) == 0xF0;
+                stream = in;
+                aac = b0 == 0xFF && b1 >= 0 && (b1 & 0xF6) == 0xF0;
             }
             if (aac) {
-                playAac(in);
+                playAac(in, gen);
             } else {
-                playMp3(in);
+                playMp3(in, gen);
             }
             // clean return from a live stream means the station died
-            if (!stopFlag) {
-                fail("stream ended");
+            if (isActive(gen)) {
+                fail(gen, "stream ended");
             }
         } catch (Throwable t) {
-            if (!stopFlag) {
-                fail(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+            if (isActive(gen)) {
+                fail(gen, t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
             }
         } finally {
-            if (connection == conn) {
-                connection = null;
+            synchronized (LOCK) {
+                if (connection == conn) {
+                    connection = null;
+                }
+            }
+            if (stream != null) {
+                try {
+                    stream.close();
+                } catch (Throwable ignored) {
+                }
             }
             if (conn != null) {
                 try {
@@ -219,44 +250,51 @@ public final class JavaRadioPlayer {
                 } catch (Throwable ignored) {
                 }
             }
-            closeLine();
+            closeLineIfOwned(gen);
         }
     }
 
-    private static void playMp3(InputStream in) throws Exception {
+    private static void playMp3(InputStream in, long gen) throws Exception {
         javazoom.jl.decoder.Decoder decoder = new javazoom.jl.decoder.Decoder();
         javazoom.jl.decoder.Bitstream bitstream = new javazoom.jl.decoder.Bitstream(in);
-        while (!stopFlag) {
-            javazoom.jl.decoder.Header header = bitstream.readFrame();
-            if (header == null) {
-                throw new EOFException("stream ended");
-            }
-            try {
-                javazoom.jl.decoder.Obuffer out = decoder.decodeFrame(header, bitstream);
-                if (out instanceof javazoom.jl.decoder.SampleBuffer) {
-                    javazoom.jl.decoder.SampleBuffer sb = (javazoom.jl.decoder.SampleBuffer) out;
-                    int len = sb.getBufferLength();
-                    if (len > 0) {
-                        writeShorts(sb.getBuffer(), len,
-                                decoder.getOutputFrequency(), decoder.getOutputChannels());
-                    }
+        try {
+            while (isActive(gen)) {
+                javazoom.jl.decoder.Header header = bitstream.readFrame();
+                if (header == null) {
+                    throw new EOFException("stream ended");
                 }
-            } catch (javazoom.jl.decoder.JavaLayerException ignored) {
-                // bad frame: skip it, keep streaming
-            } finally {
-                bitstream.closeFrame();
+                try {
+                    javazoom.jl.decoder.Obuffer out = decoder.decodeFrame(header, bitstream);
+                    if (out instanceof javazoom.jl.decoder.SampleBuffer) {
+                        javazoom.jl.decoder.SampleBuffer sb = (javazoom.jl.decoder.SampleBuffer) out;
+                        int len = sb.getBufferLength();
+                        if (len > 0) {
+                            writeShorts(sb.getBuffer(), len,
+                                    decoder.getOutputFrequency(), decoder.getOutputChannels(), gen);
+                        }
+                    }
+                } catch (javazoom.jl.decoder.JavaLayerException ignored) {
+                    // bad frame: skip it, keep streaming
+                } finally {
+                    bitstream.closeFrame();
+                }
+            }
+        } finally {
+            try {
+                bitstream.close();
+            } catch (Throwable ignored) {
             }
         }
     }
 
-    private static void playAac(InputStream in) throws Exception {
+    private static void playAac(InputStream in, long gen) throws Exception {
         net.sourceforge.jaad.adts.ADTSDemultiplexer demux =
                 new net.sourceforge.jaad.adts.ADTSDemultiplexer(in);
         net.sourceforge.jaad.SampleBuffer buffer = new net.sourceforge.jaad.SampleBuffer();
         net.sourceforge.jaad.aac.Decoder decoder = null;
         byte[] frame = null;
         int headerTries = 0;
-        while (!stopFlag) {
+        while (isActive(gen)) {
             if (frame == null) {
                 frame = demux.readNextFrame();
                 if (frame == null) {
@@ -284,8 +322,8 @@ public final class JavaRadioPlayer {
             byte[] pcm = buffer.getData();
             if (pcm != null && pcm.length > 0) {
                 writePcm(pcm, buffer.getSampleRate(), buffer.getChannels(),
-                        buffer.getBitsPerSample(), buffer.isBigEndian());
-                if (state != STATE_PLAYING) {
+                        buffer.getBitsPerSample(), buffer.isBigEndian(), gen);
+                if (isActive(gen) && state != STATE_PLAYING) {
                     state = STATE_PLAYING;
                 }
             }
@@ -296,18 +334,22 @@ public final class JavaRadioPlayer {
     // audio output
     // =====================================================================
 
-    private static void writeShorts(short[] samples, int len, int frequency, int channels) {
-        if (len <= 0 || frequency <= 0 || channels <= 0) {
+    private static void writeShorts(short[] samples, int len, int frequency, int channels, long gen) {
+        if (!isActive(gen) || samples == null || len <= 0 || frequency <= 0 || channels <= 0) {
             return;
         }
+        int count = Math.min(len, samples.length);
         try {
-            ensureLine(frequency, 16, channels, false);
+            ensureLine(frequency, 16, channels, false, gen);
         } catch (Throwable t) {
             throw new IllegalStateException("audio line unavailable", t);
         }
+        if (!isActive(gen)) {
+            return;
+        }
         float g = volume;
-        byte[] bytes = new byte[len * 2];
-        for (int i = 0; i < len; i++) {
+        byte[] bytes = new byte[count * 2];
+        for (int i = 0; i < count; i++) {
             int s = Math.round(samples[i] * g);
             if (s > Short.MAX_VALUE) {
                 s = Short.MAX_VALUE;
@@ -318,22 +360,25 @@ public final class JavaRadioPlayer {
             bytes[(i << 1) + 1] = (byte) (s >> 8);
         }
         SourceDataLine l = line;
-        if (l != null) {
+        if (l != null && lineGeneration == gen && isActive(gen)) {
             l.write(bytes, 0, bytes.length);
-            if (state != STATE_PLAYING) {
+            if (isActive(gen) && state != STATE_PLAYING) {
                 state = STATE_PLAYING;
             }
         }
     }
 
-    private static void writePcm(byte[] pcm, int frequency, int channels, int bits, boolean bigEndian) {
-        if (pcm == null || pcm.length == 0 || frequency <= 0 || channels <= 0 || bits <= 0) {
+    private static void writePcm(byte[] pcm, int frequency, int channels, int bits, boolean bigEndian, long gen) {
+        if (!isActive(gen) || pcm == null || pcm.length == 0 || frequency <= 0 || channels <= 0 || bits <= 0) {
             return;
         }
         try {
-            ensureLine(frequency, bits, channels, bigEndian);
+            ensureLine(frequency, bits, channels, bigEndian, gen);
         } catch (Throwable t) {
             throw new IllegalStateException("audio line unavailable", t);
+        }
+        if (!isActive(gen)) {
+            return;
         }
         float g = volume;
         if (bits == 16 && g < 0.999f) {
@@ -357,36 +402,48 @@ public final class JavaRadioPlayer {
             }
         }
         SourceDataLine l = line;
-        if (l != null) {
+        if (l != null && lineGeneration == gen && isActive(gen)) {
             l.write(pcm, 0, pcm.length);
         }
     }
 
-    private static void ensureLine(float frequency, int bits, int channels, boolean bigEndian) {
+    private static void ensureLine(float frequency, int bits, int channels, boolean bigEndian, long gen) {
         if (frequency <= 0 || bits <= 0 || channels <= 0) {
             throw new IllegalArgumentException("bad audio format");
         }
         AudioFormat format = new AudioFormat(frequency, bits, channels, true, bigEndian);
         SourceDataLine current = line;
-        if (current != null && lineFormat != null && lineFormat.matches(format)) {
+        if (current != null && lineGeneration == gen && lineFormat != null && lineFormat.matches(format)) {
             return;
         }
         synchronized (JavaRadioPlayer.class) {
+            if (!isActive(gen)) {
+                return;
+            }
             current = line;
-            if (current != null && lineFormat != null && lineFormat.matches(format)) {
+            if (current != null && lineGeneration == gen && lineFormat != null && lineFormat.matches(format)) {
                 return;
             }
             closeLine();
             try {
                 SourceDataLine l = AudioSystem.getSourceDataLine(format);
                 int bufferBytes = (int) Math.min(1L << 18,
-                        Math.max(8192L, (long) frequency * channels * (bits / 8) * 2L));
+                        Math.max(8192L, (long) frequency * channels * Math.max(1, bits / 8) * 2L));
                 l.open(format, bufferBytes);
                 l.start();
                 line = l;
                 lineFormat = format;
+                lineGeneration = gen;
             } catch (LineUnavailableException e) {
                 throw new IllegalStateException("no audio output", e);
+            }
+        }
+    }
+
+    private static void closeLineIfOwned(long gen) {
+        synchronized (JavaRadioPlayer.class) {
+            if (lineGeneration == gen) {
+                closeLine();
             }
         }
     }
@@ -396,6 +453,7 @@ public final class JavaRadioPlayer {
             SourceDataLine l = line;
             line = null;
             lineFormat = null;
+            lineGeneration = 0L;
             if (l != null) {
                 try {
                     l.stop();
@@ -410,7 +468,10 @@ public final class JavaRadioPlayer {
         }
     }
 
-    private static void fail(String message) {
+    private static void fail(long gen, String message) {
+        if (!isActive(gen)) {
+            return;
+        }
         lastError = message == null ? "unknown error" : message;
         state = STATE_ERROR;
         MediaLog.note("radio", "error: " + lastError);
@@ -441,12 +502,14 @@ public final class JavaRadioPlayer {
      */
     private static final class IcyInputStream extends FilterInputStream {
         private final int metaInt;
+        private final long generation;
         private long untilMeta;
         private byte[] metaBuf = new byte[4096];
 
-        IcyInputStream(InputStream in, int metaInt) {
+        IcyInputStream(InputStream in, int metaInt, long generation) {
             super(in);
             this.metaInt = metaInt;
+            this.generation = generation;
             this.untilMeta = metaInt;
         }
 
@@ -520,7 +583,7 @@ public final class JavaRadioPlayer {
                         k++;
                     }
                     String t = decodeIcyCharset(title.toString()).trim();
-                    if (!t.isEmpty()) {
+                    if (!t.isEmpty() && isActive(this.generation)) {
                         streamTitle = t;
                     }
                 }
@@ -548,21 +611,10 @@ public final class JavaRadioPlayer {
                 return s; // pure ASCII
             }
             byte[] raw = s.getBytes(StandardCharsets.ISO_8859_1);
-            // strict UTF-8 re-decode
+            // strict UTF-8 re-decode (handles Cyrillic, European accents, CJK, etc.)
             try {
                 java.nio.charset.CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
-                String utf8 = decoder.decode(java.nio.ByteBuffer.wrap(raw)).toString();
-                boolean nonLatin = false;
-                for (int i = 0; i < utf8.length(); i++) {
-                    char c = utf8.charAt(i);
-                    if (c >= 0x400 && c <= 0x4FF) { // Cyrillic
-                        nonLatin = true;
-                        break;
-                    }
-                }
-                if (nonLatin) {
-                    return utf8;
-                }
+                return decoder.decode(java.nio.ByteBuffer.wrap(raw)).toString();
             } catch (java.nio.charset.CharacterCodingException ignored) {
             }
             // windows-1251 fallback (Cyrillic block 0xC0..0xFF in single bytes)

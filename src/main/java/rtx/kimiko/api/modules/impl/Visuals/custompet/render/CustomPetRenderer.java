@@ -206,6 +206,9 @@ extends GeoEntityRenderer<CustomPetEntity, R> {
         }
         String variantName = (String)renderPassInfo.getOrDefaultGeckolibData(CustomPetModel.VARIANT, "NITWIT");
         CustomPetVariant variant = CustomPetVariant.Companion.fromSerializedName(variantName);
+        if (variant.isRobot()) {
+            return;
+        }
         boolean inRain = Intrinsics.areEqual((Object)renderPassInfo.getOrDefaultGeckolibData(CustomPetModel.UMBRELLA, false), true);
         for (String bone : CONDITIONAL_BONES) {
             boolean hidden = !CustomPetRenderer.Companion.isBoneVisible(bone, variant, inRain, airborne);

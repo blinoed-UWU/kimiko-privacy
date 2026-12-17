@@ -77,19 +77,22 @@ implements Setting {
         float fieldY = y + (16.0f - fieldH) * 0.5f;
         boolean focus = this.isFocused();
         RenderHelper.drawName(this.backend.getDisplayName(), x, y, fieldX - (x + 6.0f) - 4.0f, alpha);
-        Render2D.rect(fieldX, fieldY, 92.0f, fieldH, 3.0f, new Color(0, 0, 0, (int)(60.0f * alpha)).getRGB());
+        int bgAlpha = Math.max(0, Math.min(255, Math.round(60.0f * alpha)));
+        Render2D.rect(fieldX, fieldY, 92.0f, fieldH, 3.0f, new Color(0, 0, 0, bgAlpha).getRGB());
         if (focus) {
             Render2D.outline(fieldX, fieldY, 92.0f, fieldH, 3.0f, 0.6f, ClientAccent.accentBrightAt(190.0f * alpha, fieldX + 46.0f, fieldY + fieldH * 0.5f));
         }
         String value = this.backend.getValue();
         boolean empty = value == null || value.isEmpty();
-        String shown = empty ? (this.backend.getPlaceholder().isEmpty() ? "..." : this.backend.getDisplayPlaceholder()) : value;
+        String placeholder = this.backend.getPlaceholder();
+        String shown = empty ? (placeholder == null || placeholder.isEmpty() ? "..." : this.backend.getDisplayPlaceholder()) : value;
         float maxTextW = 82.0f;
         String draw = shown;
         while (draw.length() > 1 && Fonts.MEDIUM.width(draw, 6.0f) > maxTextW) {
             draw = draw.substring(1);
         }
-        int textColor = empty ? new Color(255, 255, 255, (int)((float)110 * alpha)).getRGB() : ClientAccent.accentSoftAt((float)220 * alpha, fieldX + (float)5, fieldY + 2.5f);
+        int phAlpha = Math.max(0, Math.min(255, Math.round(110.0f * alpha)));
+        int textColor = empty ? new Color(255, 255, 255, phAlpha).getRGB() : ClientAccent.accentSoftAt((float)220 * alpha, fieldX + (float)5, fieldY + 2.5f);
         Fonts.MEDIUM.draw(draw, fieldX + (float)5, fieldY + 2.5f, 6.0f, textColor);
         if (focus && System.currentTimeMillis() / 500L % 2L == 0L) {
             float caretX = fieldX + (float)5 + (empty ? 0.0f : Fonts.MEDIUM.width(draw, 6.0f)) + 0.5f;
@@ -113,10 +116,13 @@ implements Setting {
     }
 
     public final void typeChar(int codepoint) {
-        if (Character.isISOControl(codepoint)) {
+        if (!Character.isValidCodePoint(codepoint) || Character.isISOControl(codepoint)) {
             return;
         }
         String value = this.backend.getValue();
+        if (value == null) {
+            value = "";
+        }
         if (value.length() >= this.backend.getMaxLength()) {
             return;
         }
@@ -134,7 +140,7 @@ implements Setting {
         return switch (key) {
             case 259 -> {
                 String value = this.backend.getValue();
-                if (((CharSequence)value).length() > 0) {
+                if (value != null && ((CharSequence)value).length() > 0) {
                     String v0 = value.substring(0, value.length() - 1);
                     Intrinsics.checkNotNullExpressionValue((Object)v0, (String)"substring(...)");
                     this.backend.setText(v0);
@@ -151,13 +157,12 @@ implements Setting {
 
     private final void paste() {
         try {
-            String string = MinecraftClient.getInstance().keyboard.getClipboard();
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getClipboard(...)");
-            String clipboard = string;
-            if (((CharSequence)clipboard).length() == 0) {
+            String clipboard = MinecraftClient.getInstance().keyboard != null ? MinecraftClient.getInstance().keyboard.getClipboard() : null;
+            if (clipboard == null || ((CharSequence)clipboard).length() == 0) {
                 return;
             }
-            StringBuilder builder = new StringBuilder(this.backend.getValue());
+            String cur = this.backend.getValue();
+            StringBuilder builder = new StringBuilder(cur != null ? cur : "");
             for (int i = 0; i < clipboard.length() && builder.length() < this.backend.getMaxLength(); ++i) {
                 char c = clipboard.charAt(i);
                 if (Character.isISOControl(c)) continue;
@@ -186,7 +191,11 @@ implements Setting {
         }
 
         private final boolean ctrlHeld() {
-            long window = MinecraftClient.getInstance().getWindow().getHandle();
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null || mc.getWindow() == null) {
+                return false;
+            }
+            long window = mc.getWindow().getHandle();
             return GLFW.glfwGetKey((long)window, (int)341) == 1 || GLFW.glfwGetKey((long)window, (int)345) == 1 || GLFW.glfwGetKey((long)window, (int)343) == 1 || GLFW.glfwGetKey((long)window, (int)347) == 1;
         }
 

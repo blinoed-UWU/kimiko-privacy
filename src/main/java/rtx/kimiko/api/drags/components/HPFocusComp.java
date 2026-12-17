@@ -78,9 +78,10 @@ extends Draggable {
         boolean hideGui;
         Intrinsics.checkNotNullParameter((Object)graphics, (String)"graphics");
         HPFocus module = HPFocusComp.Companion.module();
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null) {
+            return;
+        }
         boolean enabled = module != null && module.isEnabled();
         boolean dragMode = DragSystem.Companion.get().isDragModeActive();
         boolean bl2 = hideGui = mc.options != null && mc.options.hudHidden;
@@ -110,28 +111,28 @@ extends Draggable {
         float x = this.getX();
         float y = this.getY();
         Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, w, h, 5.0f, alpha);
-        float innerW = w - 4.0f;
-        float innerH = h - 4.0f;
-        if (innerW > 1.0f && innerH > 1.0f && HPFocusRenderer.hasCapture()) {
-            Framebuffer framebuffer2 = mc.getFramebuffer();
-            Intrinsics.checkNotNullExpressionValue((Object)framebuffer2, (String)"getMainRenderTarget(...)");
-            Framebuffer main = framebuffer2;
-            if (main.textureWidth > 0 && main.textureHeight > 0) {
-                float fbW = main.textureWidth;
-                float fbH = main.textureHeight;
-                int guiScale = Render2DCoordinateSpace.guiScale();
-                HPFocus hPFocus = module;
-                Intrinsics.checkNotNull((Object)hPFocus);
-                float halfSrcW = hPFocus.captureWidthGui() * (float)guiScale * 0.5f;
-                float u0 = HPFocusComp.Companion.clamp01((fbW * 0.5f - halfSrcW) / fbW);
-                float u1 = HPFocusComp.Companion.clamp01((fbW * 0.5f + halfSrcW) / fbW);
-                float v0 = HPFocusComp.Companion.clamp01(module.captureHeightGui() * (float)guiScale / fbH);
-                float v1 = 0.0f;
-                Render2D.imageUv("kimiko:hpfocus_scene", x + 2.0f, y + 2.0f, innerW, innerH, Math.max(0.0f, 3.0f), 1.0f, u0, v0, u1, v1, ColorEngine.multAlpha(-1, alpha));
+        try {
+            RectUtil.drawClientRect(x, y, w, h, 5.0f, alpha);
+            float innerW = w - 4.0f;
+            float innerH = h - 4.0f;
+            if (innerW > 1.0f && innerH > 1.0f && module != null && HPFocusRenderer.hasCapture()) {
+                Framebuffer main = mc.getFramebuffer();
+                if (main != null && main.textureWidth > 0 && main.textureHeight > 0) {
+                    float fbW = main.textureWidth;
+                    float fbH = main.textureHeight;
+                    int guiScale = Render2DCoordinateSpace.guiScale();
+                    float halfSrcW = module.captureWidthGui() * (float)guiScale * 0.5f;
+                    float u0 = HPFocusComp.Companion.clamp01((fbW * 0.5f - halfSrcW) / fbW);
+                    float u1 = HPFocusComp.Companion.clamp01((fbW * 0.5f + halfSrcW) / fbW);
+                    float v0 = HPFocusComp.Companion.clamp01(module.captureHeightGui() * (float)guiScale / fbH);
+                    float v1 = 0.0f;
+                    Render2D.imageUv("kimiko:hpfocus_scene", x + 2.0f, y + 2.0f, innerW, innerH, Math.max(0.0f, 3.0f), 1.0f, u0, v0, u1, v1, ColorEngine.multAlpha(-1, alpha));
+                }
             }
         }
-        Render2D.flush();
+        finally {
+            Render2D.flush();
+        }
     }
 
     @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u0000$\n\u0002\u0018\u0002\n\u0002\u0010\u0000\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0010\u0014\n\u0002\b\u0002\n\u0002\u0010\u0007\n\u0002\b\t\b\u0086\u0003\u0018\u00002\u00020\u0001B\t\b\u0002\u00a2\u0006\u0004\b\u0002\u0010\u0003J\u0011\u0010\u0005\u001a\u0004\u0018\u00010\u0004H\u0002\u00a2\u0006\u0004\b\u0005\u0010\u0006J\u0019\u0010\b\u001a\u00020\u00072\b\u0010\u0005\u001a\u0004\u0018\u00010\u0004H\u0002\u00a2\u0006\u0004\b\b\u0010\tJ\u0017\u0010\f\u001a\u00020\n2\u0006\u0010\u000b\u001a\u00020\nH\u0002\u00a2\u0006\u0004\b\f\u0010\rR\u0014\u0010\u000e\u001a\u00020\n8\u0002X\u0082T\u00a2\u0006\u0006\n\u0004\b\u000e\u0010\u000fR\u0014\u0010\u0010\u001a\u00020\n8\u0002X\u0082T\u00a2\u0006\u0006\n\u0004\b\u0010\u0010\u000fR\u0014\u0010\u0011\u001a\u00020\n8\u0002X\u0082T\u00a2\u0006\u0006\n\u0004\b\u0011\u0010\u000fR\u0014\u0010\u0012\u001a\u00020\n8\u0002X\u0082T\u00a2\u0006\u0006\n\u0004\b\u0012\u0010\u000f\u00a8\u0006\u0013"}, d2={"Lrtx/kimiko/api/drags/components/HPFocusComp.Companion;", "", "<init>", "()V", "Lrtx/kimiko/api/modules/impl/Interface/HPFocus;", "module", "()Lrtx/kimiko/api/modules/impl/Interface/HPFocus;", "", "sizeFor", "(Lrtx/kimiko/api/modules/impl/Interface/HPFocus;)[F", "", "value", "clamp01", "(F)F", "BASE_HEIGHT", "F", "RADIUS", "BORDER", "DEFAULT_ASPECT", "rtx.kimiko:kimiko"})

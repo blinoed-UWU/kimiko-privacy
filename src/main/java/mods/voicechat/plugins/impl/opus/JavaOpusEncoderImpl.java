@@ -13,7 +13,7 @@ import org.concentus.OpusApplication;
 
 public class JavaOpusEncoderImpl
 implements OpusEncoder {
-    protected org.concentus.OpusEncoder opusEncoder;
+    protected volatile org.concentus.OpusEncoder opusEncoder;
     protected byte[] buffer;
     protected int sampleRate;
     protected int frameSize;
@@ -32,9 +32,10 @@ implements OpusEncoder {
             return;
         }
         try {
-            this.opusEncoder = new org.concentus.OpusEncoder(this.sampleRate, 1, JavaOpusEncoderImpl.getApplication(this.application));
-            this.opusEncoder.setUseInbandFEC(true);
-            this.opusEncoder.setPacketLossPercent(5);
+            org.concentus.OpusEncoder encoder = new org.concentus.OpusEncoder(this.sampleRate, 1, JavaOpusEncoderImpl.getApplication(this.application));
+            encoder.setUseInbandFEC(true);
+            encoder.setPacketLossPercent(5);
+            this.opusEncoder = encoder;
         }
         catch (Exception e) {
             throw new IllegalStateException("Failed to create Opus encoder", e);
@@ -44,11 +45,12 @@ implements OpusEncoder {
     @Override
     public byte[] encode(short[] rawAudio) {
         int result;
-        if (this.isClosed()) {
+        org.concentus.OpusEncoder encoder = this.opusEncoder;
+        if (encoder == null) {
             throw new IllegalStateException("Encoder is closed");
         }
         try {
-            result = this.opusEncoder.encode(rawAudio, 0, this.frameSize, this.buffer, 0, this.buffer.length);
+            result = encoder.encode(rawAudio, 0, this.frameSize, this.buffer, 0, this.buffer.length);
         }
         catch (Exception e) {
             throw new RuntimeException("Failed to encode audio", e);
@@ -63,10 +65,11 @@ implements OpusEncoder {
 
     @Override
     public void resetState() {
-        if (this.isClosed()) {
+        org.concentus.OpusEncoder encoder = this.opusEncoder;
+        if (encoder == null) {
             throw new IllegalStateException("Encoder is closed");
         }
-        this.opusEncoder.resetState();
+        encoder.resetState();
     }
 
     @Override
@@ -76,13 +79,13 @@ implements OpusEncoder {
 
     @Override
     public void close() {
-        if (this.isClosed()) {
-            return;
-        }
         this.opusEncoder = null;
     }
 
     public static OpusApplication getApplication(de.maxhenkel.opus4j.OpusEncoder.Application application) {
+        if (application == null) {
+            return OpusApplication.OPUS_APPLICATION_VOIP;
+        }
         switch (application) {
             default: {
                 return OpusApplication.OPUS_APPLICATION_VOIP;

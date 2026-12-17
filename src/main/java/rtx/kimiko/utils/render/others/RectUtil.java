@@ -134,9 +134,18 @@ public final class RectUtil {
 
     @JvmStatic
     public static final void drawClientRect(@Nullable DrawContext graphics, float x, float y, float width, float height, float radius, float alpha) {
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, width, height, radius, alpha);
-        Render2D.flush();
+        boolean opened = !Render2D.isFrameActive();
+        if (opened) {
+            Render2D.beginFrame(graphics);
+        }
+        try {
+            RectUtil.drawClientRect(x, y, width, height, radius, alpha);
+        }
+        finally {
+            if (opened) {
+                Render2D.flush();
+            }
+        }
     }
 
     @JvmStatic
@@ -508,7 +517,7 @@ public final class RectUtil {
         boolean secondColorEnabled;
         Intrinsics.checkNotNullParameter((Object)rowWidths, (String)"rowWidths");
         Intrinsics.checkNotNullParameter((Object)rowHeights, (String)"rowHeights");
-        int rowCount = rowCountIn;
+        int rowCount = Math.min(rowCountIn, Math.min(rowWidths.length, rowHeights.length));
         if (rowCount <= 0 || alpha <= 0.0f) {
             return;
         }

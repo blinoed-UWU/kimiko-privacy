@@ -215,11 +215,11 @@ public final class CardsLocalGame {
         if (!this.handOf(id).contains(card)) {
             return false;
         }
-        if (this.taking) {
-            return this.rankOnTable(Card.rankOf(card));
-        }
         if (this.undefended() + 1 > this.handOf(this.defenderId()).size()) {
             return false;
+        }
+        if (this.taking) {
+            return this.rankOnTable(Card.rankOf(card));
         }
         return this.table.isEmpty() || this.rankOnTable(Card.rankOf(card));
     }
@@ -252,7 +252,7 @@ public final class CardsLocalGame {
     }
 
     private final boolean attackerCanAdd() {
-        if (this.table.size() >= 6) {
+        if (this.table.size() >= 6 || this.undefended() >= this.handOf(this.defenderId()).size()) {
             return false;
         }
         Iterator<Integer> iterator = this.handOf(this.attacker).iterator();
@@ -292,6 +292,9 @@ public final class CardsLocalGame {
             return;
         }
         if (this.defenderCanRespond()) {
+            if (this.pendingKind == 3) {
+                this.clearPending();
+            }
             return;
         }
         this.pendingKind = 3;
@@ -346,6 +349,9 @@ public final class CardsLocalGame {
         if (!this.canDefend(id, slot, card)) {
             return false;
         }
+        if (this.pendingKind == 3) {
+            this.clearPending();
+        }
         this.handOf(id).remove(Integer.valueOf(card));
         this.table.get(slot)[1] = card;
         if (this.undefended() == 0) {
@@ -354,6 +360,8 @@ public final class CardsLocalGame {
                 this.pendingKind = 1;
                 this.resolveAt = System.currentTimeMillis() + 1100L;
             }
+        } else {
+            this.maybeScheduleAutoTake();
         }
         this.mutated();
         return true;
@@ -479,7 +487,14 @@ public final class CardsLocalGame {
     public final void tick(long now) {
         if (this.botEmoteAt > 0L && now >= this.botEmoteAt) {
             this.botEmoteAt = 0L;
-            this.botEmote = this.random.nextInt(CardsScreen.EMOTES.length);
+            int emoteCount = 0;
+            try {
+                emoteCount = CardsScreen.EMOTES.length;
+            }
+            catch (Throwable ignored) {}
+            if (emoteCount > 0) {
+                this.botEmote = this.random.nextInt(emoteCount);
+            }
         }
         if (this.over) {
             return;

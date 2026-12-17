@@ -30,12 +30,18 @@ import com.mojang.blaze3d.textures.TextureFormat;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URLConnection;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.imageio.ImageIO;
 import kotlin.Metadata;
@@ -62,6 +68,13 @@ public final class RemoteAvatarCache {
     private static final int MAX_ENTRIES = 32;
     private static final int MAX_PIXELS = 32;
     private static final long FAILED_RETRY_MS = 30000L;
+    private static final int MAX_AVATAR_BYTES = 4 * 1024 * 1024;
+    @NotNull
+    private static final ExecutorService DOWNLOAD_EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
+        Thread thread = new Thread(runnable, "kimiko-remote-avatar");
+        thread.setDaemon(true);
+        return thread;
+    });
     @NotNull
     private static final AtomicInteger ID = new AtomicInteger();
     @NotNull
@@ -103,7 +116,31 @@ public final class RemoteAvatarCache {
     }
 
     private final boolean allowedUrl(String url) {
-        return String.valueOf(url).startsWith("https://kimiko.tech/") || String.valueOf(url).startsWith("https://cdn.discordapp.com/") || String.valueOf(url).startsWith("https://media.discordapp.net/");
+        if (url == null) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getRawUserInfo() != null) {
+                return false;
+            }
+            int port = uri.getPort();
+            if (port != -1 && port != 443) {
+                return false;
+            }
+            String host = uri.getHost();
+            if (host == null) {
+                return false;
+            }
+            String lowerHost = host.toLowerCase(Locale.ROOT);
+            if (!"kimiko.tech".equals(lowerHost) && !"cdn.discordapp.com".equals(lowerHost) && !"media.discordapp.net".equals(lowerHost)) {
+                return false;
+            }
+            return NetworkPolicy.allowed(uri);
+        }
+        catch (Exception ex) {
+            return false;
+        }
     }
 
     private final void evictIfNeeded() {
@@ -122,6 +159,9 @@ public final class RemoteAvatarCache {
             return;
         }
         Entry removed = entries.remove(oldestKey);
+        if (removed != null) {
+            removed.setDecoded(null);
+        }
         String tex = removed != null ? removed.getTextureId() : null;
         if (tex != null) {
             try {
@@ -140,15 +180,19 @@ public final class RemoteAvatarCache {
     }
 
     private final void startDownload(String url, Entry entry) {
-        Thread thread = new Thread(() -> RemoteAvatarCache.startDownload$lambda$0(url, entry), "kimiko-remote-avatar");
-        thread.setDaemon(true);
-        thread.start();
+        try {
+            DOWNLOAD_EXECUTOR.execute(() -> RemoteAvatarCache.startDownload$lambda$0(url, entry));
+        }
+        catch (Exception ex) {
+            entry.setFailedAt(System.currentTimeMillis());
+            entry.setState(State.FAILED);
+        }
     }
 
     private final BufferedImage downscale(BufferedImage source, int max) {
         int w = source.getWidth();
         int h = source.getHeight();
-        if (w <= max && h <= max) {
+        if (w <= 0 || h <= 0 || (w <= max && h <= max)) {
             return source;
         }
         float scale = Math.min((float)max / (float)w, (float)max / (float)h);
@@ -158,41 +202,72 @@ public final class RemoteAvatarCache {
         Graphics2D graphics2D = scaled.createGraphics();
         Intrinsics.checkNotNullExpressionValue((Object)graphics2D, (String)"createGraphics(...)");
         Graphics2D g = graphics2D;
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.drawImage(source.getScaledInstance(tw, th, 16), 0, 0, null);
-        g.dispose();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.drawImage(source, 0, 0, tw, th, null);
+        }
+        finally {
+            g.dispose();
+        }
         return scaled;
     }
 
     private final void upload(Entry entry, BufferedImage img) {
+        GpuTexture gpuTex = null;
+        GpuTextureView view = null;
+        boolean registered = false;
         try {
             int w = img.getWidth();
             int h = img.getHeight();
-            NativeImage ni = new NativeImage(w, h, false);
-            for (int py = 0; py < h; ++py) {
-                for (int px = 0; px < w; ++px) {
-                    ni.setColorArgb(px, py, img.getRGB(px, py));
-                }
+            if (w <= 0 || h <= 0) {
+                entry.setFailedAt(System.currentTimeMillis());
+                entry.setState(State.FAILED);
+                return;
             }
             int uid = ID.getAndIncrement();
-            GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> RemoteAvatarCache.upload$lambda$0(uid), 5, TextureFormat.RGBA8, w, h, 1, 1);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
-            GpuTexture gpuTex = gpuTexture;
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(gpuTex, ni);
-            GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(gpuTex);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
-            GpuTextureView view = gpuTextureView;
-            ni.close();
+            try (NativeImage ni = new NativeImage(w, h, false)) {
+                for (int py = 0; py < h; ++py) {
+                    for (int px = 0; px < w; ++px) {
+                        ni.setColorArgb(px, py, img.getRGB(px, py));
+                    }
+                }
+                GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> RemoteAvatarCache.upload$lambda$0(uid), 5, TextureFormat.RGBA8, w, h, 1, 1);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
+                gpuTex = gpuTexture;
+                RenderSystem.getDevice().createCommandEncoder().writeToTexture(gpuTex, ni);
+                GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(gpuTex);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
+                view = gpuTextureView;
+            }
             Identifier identifier2 = Identifier.of((String)"kimiko", (String)("discord/remote_avatar_" + uid));
             Intrinsics.checkNotNullExpressionValue((Object)identifier2, (String)"fromNamespaceAndPath(...)");
             Identifier id = identifier2;
             MinecraftClient.getInstance().getTextureManager().registerTexture(id, (AbstractTexture)new DiscordAvatar.AvatarTexture(gpuTex, view));
+            registered = true;
             entry.setTextureId(id.toString());
             entry.setState(State.READY);
         }
-        catch (Exception ex) {
+        catch (Throwable ex) {
+            if (!registered) {
+                if (view != null) {
+                    try {
+                        view.close();
+                    }
+                    catch (Throwable ignored) {
+                        // empty catch block
+                    }
+                }
+                if (gpuTex != null) {
+                    try {
+                        gpuTex.close();
+                    }
+                    catch (Throwable ignored) {
+                        // empty catch block
+                    }
+                }
+            }
             entry.setFailedAt(System.currentTimeMillis());
             entry.setState(State.FAILED);
         }
@@ -202,18 +277,47 @@ public final class RemoteAvatarCache {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private static final void startDownload$lambda$0(String $url, Entry $entry) {
+        HttpURLConnection http = null;
         try {
             URLConnection connection = NetworkPolicy.openConnection(URI.create($url).toURL());
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Kimiko)");
             connection.setConnectTimeout(6000);
             connection.setReadTimeout(6000);
-            BufferedImage img = null;
+            if (connection instanceof HttpURLConnection) {
+                http = (HttpURLConnection)connection;
+                int status = NetworkPolicy.responseCode(http);
+                if (status < 200 || status >= 300) {
+                    $entry.setFailedAt(System.currentTimeMillis());
+                    $entry.setState(State.FAILED);
+                    return;
+                }
+            }
+            long contentLength = connection.getContentLengthLong();
+            if (contentLength > (long)MAX_AVATAR_BYTES) {
+                $entry.setFailedAt(System.currentTimeMillis());
+                $entry.setState(State.FAILED);
+                return;
+            }
+            byte[] payload = null;
             Closeable closeable = NetworkPolicy.input(connection);
             Throwable throwable = null;
             try {
                 InputStream in = (InputStream)closeable;
-                boolean bl = false;
-                img = ImageIO.read(in);
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int total = 0;
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    total += read;
+                    if (total > MAX_AVATAR_BYTES) {
+                        payload = null;
+                        break;
+                    }
+                    baos.write(buffer, 0, read);
+                }
+                if (total <= MAX_AVATAR_BYTES && total > 0) {
+                    payload = baos.toByteArray();
+                }
                 Unit unit = Unit.INSTANCE;
             }
             catch (Throwable throwable2) {
@@ -223,7 +327,8 @@ public final class RemoteAvatarCache {
             finally {
                 CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
             }
-            if (img != null) {
+            BufferedImage img = payload != null ? ImageIO.read(new ByteArrayInputStream(payload)) : null;
+            if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
                 img = INSTANCE.downscale(img, 32);
                 $entry.setDecoded(img);
                 $entry.setState(State.DECODED);
@@ -235,6 +340,16 @@ public final class RemoteAvatarCache {
         catch (Exception ex) {
             $entry.setFailedAt(System.currentTimeMillis());
             $entry.setState(State.FAILED);
+        }
+        finally {
+            if (http != null) {
+                try {
+                    http.disconnect();
+                }
+                catch (Exception ignored) {
+                    // empty catch block
+                }
+            }
         }
     }
 

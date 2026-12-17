@@ -40,18 +40,24 @@ public abstract class ChatScreenMixin {
     @Unique
     private float kimiko$chatAnimCalculateDisplacement() {
         ModConfig config = ModConfig.getConfig();
-        if (!BetterMinecraft.chatAnimationsEnabled() || !config.enableTextFieldAnimation) {
+        if (config == null || !BetterMinecraft.chatAnimationsEnabled() || !config.enableTextFieldAnimation) {
+            return 0.0f;
+        }
+        float fadeTime = config.fadeTimeTextField;
+        if (fadeTime <= 0.0f) {
             return 0.0f;
         }
         MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getWindow() == null) {
+            return 0.0f;
+        }
         if (client.player != null && !this.kimiko$chatAnimWasOpenedLastFrame && !client.player.isSleeping()) {
             this.kimiko$chatAnimWasOpenedLastFrame = true;
             this.kimiko$chatAnimLastOpenTime = System.currentTimeMillis();
         }
-        float fadeTime = config.fadeTimeTextField;
         float fadeOffset = 8.0f;
         float screenFactor = (float)client.getWindow().getFramebufferHeight() / 1080.0f;
-        float timeSinceOpen = Math.min((float)(System.currentTimeMillis() - this.kimiko$chatAnimLastOpenTime), fadeTime);
+        float timeSinceOpen = Math.min(Math.max(0.0f, (float)(System.currentTimeMillis() - this.kimiko$chatAnimLastOpenTime)), fadeTime);
         float alpha = 1.0f - timeSinceOpen / fadeTime;
         float c1 = 1.70158f;
         float c3 = c1 + 1.0f;
@@ -62,11 +68,15 @@ public abstract class ChatScreenMixin {
     @WrapOperation(method={"render"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/DrawContext;fill(IIIII)V")})
     private void kimiko$chatAnimWrapBackgroundFill(DrawContext graphics, int x0, int y0, int x1, int y1, int color, Operation<Void> original) {
         this.kimiko$chatAnimDisplacement = this.kimiko$chatAnimCalculateDisplacement();
-        if (this.kimiko$chatAnimDisplacement != 0.0f) {
+        if (this.kimiko$chatAnimDisplacement != 0.0f && graphics != null) {
             graphics.getMatrices().pushMatrix();
-            graphics.getMatrices().translate(0.0f, this.kimiko$chatAnimDisplacement);
-            original.call(new Object[]{graphics, x0, y0, x1, y1, color});
-            graphics.getMatrices().popMatrix();
+            try {
+                graphics.getMatrices().translate(0.0f, this.kimiko$chatAnimDisplacement);
+                original.call(new Object[]{graphics, x0, y0, x1, y1, color});
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         } else {
             original.call(new Object[]{graphics, x0, y0, x1, y1, color});
         }
@@ -74,11 +84,15 @@ public abstract class ChatScreenMixin {
 
     @WrapOperation(method={"render"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/screen/Screen;render(Lnet/minecraft/client/gui/DrawContext;IIF)V")})
     private void kimiko$chatAnimWrapSuperAndSuggestions(ChatScreen instance, DrawContext graphics, int mouseX, int mouseY, float delta, Operation<Void> original) {
-        if (this.kimiko$chatAnimDisplacement != 0.0f) {
+        if (this.kimiko$chatAnimDisplacement != 0.0f && graphics != null) {
             graphics.getMatrices().pushMatrix();
-            graphics.getMatrices().translate(0.0f, this.kimiko$chatAnimDisplacement);
-            original.call(new Object[]{instance, graphics, mouseX, mouseY, Float.valueOf(delta)});
-            graphics.getMatrices().popMatrix();
+            try {
+                graphics.getMatrices().translate(0.0f, this.kimiko$chatAnimDisplacement);
+                original.call(new Object[]{instance, graphics, mouseX, mouseY, Float.valueOf(delta)});
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         } else {
             original.call(new Object[]{instance, graphics, mouseX, mouseY, Float.valueOf(delta)});
         }

@@ -44,6 +44,8 @@ implements MicCapture.Listener {
     public static final Companion Companion = new Companion(null);
     @NotNull
     private final Object audioLock = new Object();
+    @NotNull
+    private final Object speakerLock = new Object();
     private volatile boolean running;
     private volatile boolean active;
     private volatile float gainLeft = 0.5f;
@@ -105,11 +107,13 @@ implements MicCapture.Listener {
                 this.closeAudio();
                 Unit unit = Unit.INSTANCE;
             }
-            PortalSpeaker current = this.speaker;
-            this.speaker = null;
-            PortalSpeaker portalSpeaker = current;
-            if (portalSpeaker == null) break block4;
-            portalSpeaker.close();
+            PortalSpeaker current;
+            synchronized (this.speakerLock) {
+                current = this.speaker;
+                this.speaker = null;
+            }
+            if (current == null) break block4;
+            current.close();
         }
     }
 
@@ -137,9 +141,15 @@ implements MicCapture.Listener {
         if (!this.running || !this.active || opus == null || opus.length == 0) {
             return;
         }
-        PortalSpeaker current = this.speaker;
-        if (current == null || current.isClosed()) {
-            this.speaker = current = new PortalSpeaker(this);
+        PortalSpeaker current;
+        synchronized (this.speakerLock) {
+            if (!this.running || !this.active) {
+                return;
+            }
+            current = this.speaker;
+            if (current == null || current.isClosed()) {
+                this.speaker = current = new PortalSpeaker(this);
+            }
         }
         current.enqueue(opus);
     }

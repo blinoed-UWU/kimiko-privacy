@@ -31,6 +31,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.world.ClientWorld;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -94,6 +95,8 @@ extends Module {
     private final ColorSetting customSecondColor;
     @NotNull
     private final List<Ripple> ripples;
+    @Nullable
+    private ClientWorld lastWorld;
     @NotNull
     private static final String COLOR_RAINBOW = "Радуга";
     @NotNull
@@ -126,6 +129,7 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        this.lastWorld = null;
         this.ripples.clear();
     }
 
@@ -133,6 +137,14 @@ extends Module {
     private final void onAttack(AttackEntityEvent event) {
         if (!this.isEnabled()) {
             return;
+        }
+        ClientWorld level = this.mc.world;
+        if (level == null) {
+            return;
+        }
+        if (this.lastWorld != level) {
+            this.ripples.clear();
+            this.lastWorld = level;
         }
         Entity entity2 = event.getTarget();
         if (entity2 == null) {
@@ -149,7 +161,16 @@ extends Module {
     }
 
     public final void onAfterWorld(@Nullable Framebuffer renderTarget, @Nullable Matrix4f positionMatrix, @Nullable Matrix4f projectionMatrix, @Nullable Camera camera) {
+        ClientWorld level = this.mc.world;
+        if (level == null || this.lastWorld != level) {
+            this.ripples.clear();
+            this.lastWorld = level;
+            return;
+        }
         if (renderTarget == null || camera == null || positionMatrix == null || projectionMatrix == null || this.ripples.isEmpty()) {
+            return;
+        }
+        if (renderTarget.textureWidth <= 0 || renderTarget.textureHeight <= 0) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -170,6 +191,9 @@ extends Module {
             if (progress >= 1.0f) {
                 it.remove();
                 continue;
+            }
+            if (progress < 0.0f) {
+                progress = 0.0f;
             }
             if (count >= 16) continue;
             Vector4f v = new Vector4f((float)(ripple.getPos().x - cam.x), (float)(ripple.getPos().y - cam.y), (float)(ripple.getPos().z - cam.z), 1.0f);
@@ -314,25 +338,31 @@ extends Module {
         }
 
         private final int rainbow(int speed, int index, float saturation, float brightness, float alpha) {
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             int rgb = ColorEngine.rainbow(angle, saturation, brightness);
             return ColorEngine.rgba(rgb >>> 16 & 0xFF, rgb >>> 8 & 0xFF, rgb & 0xFF, Math.round(this.clamp(alpha, 0.0f, 1.0f) * 255.0f));
         }
 
         private final int fade(int speed, int index, int first, int second) {
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             angle = angle >= 180 ? 360 - angle : angle;
             return ColorEngine.lerpColor(first, second, (float)angle / 180.0f);
         }
 
         private final float paletteFadeT(int speed, int index) {
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             return (float)angle / 360.0f;
         }
 
         private final int paletteFade(int speed, int index, int[] palette) {
             int n = palette.length;
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            if (n == 0) {
+                return -1;
+            }
+            if (n == 1) {
+                return palette[0] | 0xFF000000;
+            }
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             float f = (float)angle / 360.0f * (float)n;
             int i = (int)f % n;
             int j = (i + 1) % n;

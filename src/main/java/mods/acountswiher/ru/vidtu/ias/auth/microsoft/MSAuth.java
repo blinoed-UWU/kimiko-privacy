@@ -38,7 +38,7 @@ import recovery.privacy.NetworkPolicy;
 
 public final class MSAuth {
     @NotNull
-    private static final HttpClient CLIENT = NetworkPolicy.redirects(HttpClient.newBuilder().connectTimeout(IAS.TIMEOUT).version(HttpClient.Version.HTTP_2), HttpClient.Redirect.NEVER).executor(IAS.executor()).build();
+    private static final HttpClient CLIENT = NetworkPolicy.redirects(HttpClient.newBuilder().connectTimeout(IAS.TIMEOUT).version(HttpClient.Version.HTTP_2), HttpClient.Redirect.NEVER).executor(r -> IAS.executor().execute(r)).build();
     @NotNull
     private static final HttpClient CLIENT_SYNC = NetworkPolicy.redirects(HttpClient.newBuilder().connectTimeout(IAS.TIMEOUT).version(HttpClient.Version.HTTP_2), HttpClient.Redirect.NEVER).executor(Runnable::run).build();
 
@@ -86,7 +86,7 @@ public final class MSAuth {
                     if ("authorization_declined".equals(error)) {
                         throw new FriendlyException("Cancelled: " + String.valueOf(json), "ias.error.cancel");
                     }
-                    if ("authorization_pending".equals(error)) {
+                    if ("authorization_pending".equals(error) || "slow_down".equals(error)) {
                         throw new DevicePendingException("Pending auth: " + String.valueOf(json));
                     }
                     throw new IllegalStateException("Not pending auth.");

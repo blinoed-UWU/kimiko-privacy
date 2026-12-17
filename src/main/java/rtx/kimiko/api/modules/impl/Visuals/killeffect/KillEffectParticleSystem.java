@@ -41,6 +41,9 @@ public final class KillEffectParticleSystem {
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();
         double velocity = maxFlight / Math.max((float)lifetimeMin / 50.0f, 1.0f) * 0.7f;
+        if (velocity <= 1.0E-6) {
+            return;
+        }
         int safeCount = RangesKt.coerceIn((int)count, (int)0, (int)32);
         for (int i = 0; i < safeCount; ++i) {
             level.addParticleClient((ParticleEffect)ParticleTypes.END_ROD, center.x, center.y, center.z, random.nextDouble(-velocity, velocity), random.nextDouble(-velocity * 0.25, velocity * 0.55) - (double)gravity, random.nextDouble(-velocity, velocity));

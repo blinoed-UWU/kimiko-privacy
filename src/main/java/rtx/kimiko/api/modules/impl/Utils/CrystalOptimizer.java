@@ -63,7 +63,7 @@ extends Module {
         if (this.mc.world == null || this.mc.currentScreen != null) {
             return;
         }
-        if (!this.mc.options.attackKey.isPressed()) {
+        if (this.mc.options == null || !this.mc.options.attackKey.isPressed()) {
             return;
         }
         HitResult hit = this.mc.crosshairTarget;
@@ -72,7 +72,7 @@ extends Module {
         }
         Entity entity2 = ((EntityHitResult)hit).getEntity();
         EndCrystalEntity endCrystalEntity2 = entity2 instanceof EndCrystalEntity ? (EndCrystalEntity)entity2 : null;
-        if (endCrystalEntity2 == null) {
+        if (endCrystalEntity2 == null || !endCrystalEntity2.isAlive() || endCrystalEntity2.isRemoved()) {
             return;
         }
         EndCrystalEntity crystal = endCrystalEntity2;

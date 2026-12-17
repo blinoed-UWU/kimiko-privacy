@@ -105,7 +105,7 @@ public final class FunTimeEventsClient {
         if (generatedAt <= 0L) {
             return Math.max(0, event.seconds());
         }
-        long elapsed = (System.currentTimeMillis() - generatedAt + 999L) / 1000L;
+        long elapsed = Math.max(0L, System.currentTimeMillis() - generatedAt) / 1000L;
         return (int)Math.max(0L, (long)event.seconds() - elapsed);
     }
 
@@ -122,45 +122,68 @@ public final class FunTimeEventsClient {
      */
     private final void refresh() {
         try {
-                        long now = System.currentTimeMillis();
             List<FunTimeEvent> currentEvents = new ArrayList<>(FunTimeApi.INSTANCE.events());
+            long eventsNow = System.currentTimeMillis();
             currentEvents.sort((a, b) -> {
                 int r = Integer.compare(Companion.access$rarityWeight(Companion, b.rarity()),
                                         Companion.access$rarityWeight(Companion, a.rarity()));
                 if (r != 0) return r;
                 return Integer.compare(a.anarchy(), b.anarchy());
             });
-            this.events.set(new FunTimeEventsSnapshot(CollectionsKt.toList((Iterable)currentEvents), CollectionsKt.emptyList(), now, true, ""));
-            List<FunTimeMine> allMines = FunTimeApi.INSTANCE.mines();
-            ArrayList<FunTimeMine> notableMines = new ArrayList<>();
-            for (FunTimeMine m : allMines) {
-                if (FunTimeEventsClient.Companion.isNotableRarity(m.rarity())) {
-                    notableMines.add(m);
-                }
-            }
-            this.mines.set(new FunTimeMinesSnapshot(notableMines, now, true, ""));
+            this.events.set(new FunTimeEventsSnapshot(CollectionsKt.toList((Iterable)currentEvents), CollectionsKt.emptyList(), eventsNow, true, ""));
         }
         catch (FunTimeApiException api) {
             String string = api.getMessage();
             if (string == null) {
                 string = "";
             }
-            this.setOffline(string);
+            this.setEventsOffline(string);
         }
         catch (Exception unexpected) {
             String string = unexpected.getClass().getSimpleName();
             Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getSimpleName(...)");
-            this.setOffline(string);
+            this.setEventsOffline(string);
+        }
+        try {
+            List<FunTimeMine> allMines = FunTimeApi.INSTANCE.mines();
+            long minesNow = System.currentTimeMillis();
+            ArrayList<FunTimeMine> notableMines = new ArrayList<>();
+            for (FunTimeMine m : allMines) {
+                if (FunTimeEventsClient.Companion.isNotableRarity(m.rarity())) {
+                    notableMines.add(m);
+                }
+            }
+            this.mines.set(new FunTimeMinesSnapshot(List.copyOf(notableMines), minesNow, true, ""));
+        }
+        catch (FunTimeApiException api) {
+            String string = api.getMessage();
+            if (string == null) {
+                string = "";
+            }
+            this.setMinesOffline(string);
+        }
+        catch (Exception unexpected) {
+            String string = unexpected.getClass().getSimpleName();
+            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getSimpleName(...)");
+            this.setMinesOffline(string);
         }
     }
 
-    private final void setOffline(String error) {
+    private final void setEventsOffline(String error) {
         FunTimeEventsSnapshot previousEvents = this.events.get();
         Intrinsics.checkNotNull((Object)previousEvents);
         this.events.set(FunTimeEventsSnapshot.copy$default(previousEvents, null, null, 0L, false, error, 7, null));
+    }
+
+    private final void setMinesOffline(String error) {
         FunTimeMinesSnapshot previousMines = this.mines.get();
         Intrinsics.checkNotNull((Object)previousMines);
         this.mines.set(FunTimeMinesSnapshot.copy$default(previousMines, null, 0L, false, error, 3, null));
+    }
+
+    private final void setOffline(String error) {
+        this.setEventsOffline(error);
+        this.setMinesOffline(error);
     }
 
     private static final Thread start$lambda$0(Runnable runnable) {
@@ -185,83 +208,37 @@ public final class FunTimeEventsClient {
             if (rarity == null) {
                 return false;
             }
-            String string = rarity;
-            Locale locale = Locale.ROOT;
-            Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
-            String string2 = string.toLowerCase(locale);
-            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"toLowerCase(...)");
-            String s = string2;
-            return String.valueOf(s).contains("легендарн") || String.valueOf(s).contains("мифическ") || String.valueOf(s).contains("эпическ") || String.valueOf(s).contains("редк");
+            String s = rarity.toLowerCase(Locale.ROOT);
+            return s.contains("легендарн") || s.contains("мифическ") || s.contains("эпическ") || s.contains("редк")
+                    || s.contains("legendary") || s.contains("mythical") || s.contains("epic") || s.contains("rare");
         }
 
-        /*
-         * Enabled force condition propagation
-         * Lifted jumps to return sites
-         */
         private final int rarityWeight(String rare) {
-            String string = rare;
-            if (string == null) return 0;
-            String string2 = string;
-            Locale locale = Locale.ROOT;
-            Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
-            String string3 = string2.toUpperCase(locale);
-            String string4 = string3;
-            Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"toUpperCase(...)");
-            String string5 = string4;
-            if (string5 == null) return 0;
-            int n = -1;
-            switch (string5.hashCode()) {
-                case 909442021: {
-                    if (string5.equals("MYTHICAL")) {
-                        n = 1;
-                    }
-                    break;
-                }
-                case 2507938: {
-                    if (string5.equals("RARE")) {
-                        n = 2;
-                    }
-                    break;
-                }
-                case 2134789: {
-                    if (string5.equals("EPIC")) {
-                        n = 3;
-                    }
-                    break;
-                }
-                case 705031963: {
-                    if (string5.equals("LEGENDARY")) {
-                        n = 4;
-                    }
-                    break;
-                }
-                case -1986416409: {
-                    if (string5.equals("NORMAL")) {
-                        n = 5;
-                    }
-                    break;
-                }
+            if (rare == null) {
+                return 0;
             }
-            switch (n) {
-                case 1: {
+            String upper = rare.toUpperCase(Locale.ROOT);
+            switch (upper) {
+                case "MYTHICAL":
                     return 5;
-                }
-                case 4: {
+                case "LEGENDARY":
                     return 4;
-                }
-                case 3: {
+                case "EPIC":
                     return 3;
-                }
-                case 2: {
+                case "RARE":
                     return 2;
-                }
-                case 5: {
+                case "NORMAL":
                     return 1;
-                }
-                default: {
-                    return 0;
-                }
+                default:
+                    break;
             }
+            String lower = rare.toLowerCase(Locale.ROOT);
+            if (lower.contains("мифическ")) return 5;
+            if (lower.contains("легендарн")) return 4;
+            if (lower.contains("эпическ")) return 3;
+            if (lower.contains("редк")) return 2;
+            if (lower.contains("обычн")) return 1;
+            return 0;
         }
 
         public static final /* synthetic */ int access$rarityWeight(Companion $this, String rare) {

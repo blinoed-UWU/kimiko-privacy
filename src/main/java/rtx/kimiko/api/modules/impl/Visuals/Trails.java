@@ -163,6 +163,8 @@ extends Module {
     private Vec3d lastBurstPos;
     private long lastBurstMs;
     private long burstSeq;
+    @Nullable
+    private ClientWorld lastWorld;
     @NotNull
     private static final Identifier GLOW_TEXTURE = rtx.kimiko.api.modules.impl.Visuals.Trails.Companion.access$id(Companion, "textures/particle/glow.png");
     private static final int CLIENT_COLOR_FIRST = ColorEngine.rgba(127, 242, 255, 255);
@@ -292,6 +294,10 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        this.clearTrailState();
+    }
+
+    private final void clearTrailState() {
         this.points.clear();
         this.bursts.clear();
         ScarGlassRenderer.clear();
@@ -299,6 +305,7 @@ extends Module {
         this.lastAdded = null;
         this.lastBurstPos = null;
         this.lastBurstMs = 0L;
+        this.lastWorld = null;
     }
 
     @EventHandler
@@ -310,9 +317,12 @@ extends Module {
         ClientPlayerEntity player = this.mc.player;
         ClientWorld level = this.mc.world;
         if (player == null || level == null) {
-            this.points.clear();
-            this.lastAdded = null;
+            this.clearTrailState();
             return;
+        }
+        if (this.lastWorld != level) {
+            this.clearTrailState();
+            this.lastWorld = level;
         }
         if (this.mode.is(MODE_ENERGY)) {
             if (this.mc.options.getPerspective().isFirstPerson() && this.mc.getCameraEntity() == player) {
@@ -368,9 +378,7 @@ extends Module {
         RenderLayer renderLayer2 = ClientPipelines.WORLD_PARTICLES_GLOW.apply(GLOW_TEXTURE);
         Intrinsics.checkNotNullExpressionValue((Object)renderLayer2, (String)"apply(...)");
         RenderLayer renderType = renderLayer2;
-        VertexConsumer vertexConsumer2 = provider.getBuffer(renderType);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
         MatrixStack.Entry entry2 = stack.peek();
         Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
         MatrixStack.Entry pose = entry2;
@@ -388,6 +396,9 @@ extends Module {
             float fadeIn = Math.min((float)lived / 80.0f, 1.0f);
             float alpha = fadeIn * (1.0f - age);
             if (alpha > 0.003921569f) {
+                if (consumer == null) {
+                    consumer = provider.getBuffer(renderType);
+                }
                 int color = this.getColor(index, alpha);
                 float cx = (float)(point.getPos().x - cameraPos.x);
                 float cy = (float)(point.getPos().y - cameraPos.y);
@@ -550,7 +561,7 @@ extends Module {
     @Protect(value=Level.STD)
     private final void renderScarBursts3D(WorldRenderEvent event) {
         long now = System.currentTimeMillis();
-        long scarLifeMs = (long)(this.length.getFloat() * 50.0f);
+        long scarLifeMs = Math.max(1L, (long)(this.length.getFloat() * 50.0f));
         for (int i = this.bursts.size() - 1; -1 < i; --i) {
             if (now - this.bursts.get(i).getSpawnMs() <= scarLifeMs) continue;
             this.bursts.remove(i);
@@ -575,9 +586,8 @@ extends Module {
         RenderLayer renderLayer2 = ClientPipelines.WORLD_PARTICLES_GLOW.apply(GLOW_TEXTURE);
         Intrinsics.checkNotNullExpressionValue((Object)renderLayer2, (String)"apply(...)");
         RenderLayer renderType = renderLayer2;
-        VertexConsumer vertexConsumer2 = provider.getBuffer(renderType);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
+        boolean drew = false;
         MatrixStack.Entry entry2 = event.getStack().peek();
         Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
         MatrixStack.Entry pose = entry2;
@@ -629,7 +639,11 @@ extends Module {
                     float hl = halfLen * s.getSizeMul();
                     float partAlpha = MathHelper.clamp((float)(env * baseAlpha * nearFade * s.getHeroMul()), (float)0.0f, (float)1.0f);
                     int color = colors.color(s.getColorIndex(), partAlpha);
+                    if (consumer == null) {
+                        consumer = provider.getBuffer(renderType);
+                    }
                     segCount = Trails.Companion.emitBeam(consumer, pose, s, bcx, bcy, bcz, hl, color, glass, segCount, partAlpha, env * nearFade);
+                    drew = true;
                     if (!sparksOn) continue;
                     int n = Math.max(1, Math.round(sparkCount * s.getSparkNBase()));
                     Spark[] sparks = b.ensureSparks(s, n);
@@ -651,7 +665,11 @@ extends Module {
                 if (rFade <= 0.0f) continue;
                 float rStrength = MathHelper.clamp((float)(env * baseAlpha * 0.5f * rFade), (float)0.0f, (float)1.0f);
                 int rColor = Trails.Companion.applyTint(colors.color(rib.getColorIndex(), rStrength), 0.85f);
+                if (consumer == null) {
+                    consumer = provider.getBuffer(renderType);
+                }
                 segCount = Trails.Companion.emitRibbon(consumer, pose, rib, originX, roy, originZ, rlen, rHalfW, rColor, glass, segCount, rStrength, env * rFade);
+                drew = true;
             }
         }
         if (segCount > 0 && glass != null) {
@@ -680,7 +698,9 @@ extends Module {
                 ScarGlassRenderer.apply((Framebuffer)target, (float[])glass);
             }
         }
-        provider.draw(renderType);
+        if (drew) {
+            provider.draw(renderType);
+        }
     }
 
     private static final Boolean size$lambda$0(Trails this$0) {
@@ -977,14 +997,14 @@ extends Module {
 
         @JvmStatic
         public final int rainbow(int speed, int index, float saturation, float brightness, float alpha) {
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             int rgb = ColorEngine.rainbow(angle, saturation, brightness);
             return ColorEngine.rgba(rgb >>> 16 & 0xFF, rgb >>> 8 & 0xFF, rgb & 0xFF, Math.round(MathHelper.clamp((float)alpha, (float)0.0f, (float)1.0f) * 255.0f));
         }
 
         @JvmStatic
         public final int fade(int speed, int index, int first, int second) {
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             angle = angle >= 180 ? 360 - angle : angle;
             return ColorEngine.lerpColor(first, second, (float)angle / 180.0f);
         }
@@ -993,7 +1013,13 @@ extends Module {
         public final int paletteFade(int speed, int index, @NotNull int[] palette) {
             Intrinsics.checkNotNullParameter((Object)palette, (String)"palette");
             int n = palette.length;
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            if (n == 0) {
+                return -1;
+            }
+            if (n == 1) {
+                return palette[0] | 0xFF000000;
+            }
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             float f = (float)angle / 360.0f * (float)n;
             int i = (int)f % n;
             int j = (i + 1) % n;
@@ -1009,6 +1035,7 @@ extends Module {
             Intrinsics.checkNotNullParameter((Object)v, (String)"v");
             for (int i = 0; i < segCount; ++i) {
                 int o = 12 + i * 12;
+                if (o + 11 >= data.length) break;
                 float strength = data[o + 3];
                 float env = data[o + 7];
                 v.set(data[o], data[o + 1], data[o + 2], 1.0f);
@@ -1052,7 +1079,8 @@ extends Module {
 
         private final float linDepth(float d, float near, float far) {
             float z = d * 2.0f - 1.0f;
-            return 2.0f * near * far / (far + near - z * (far - near));
+            float denom = far + near - z * (far - near);
+            return Math.abs(denom) < 1.0E-5f ? far : 2.0f * near * far / denom;
         }
 
         private final int applyTint(int argb, float tint) {

@@ -35,7 +35,7 @@ public abstract class WindowTitleMixin {
     @Final
     private long handle;
 
-    @ModifyVariable(method={"<init>"}, at=@At(value="HEAD"), argsOnly=true, ordinal=0)
+    @ModifyVariable(method={"<init>"}, at=@At(value="HEAD"), argsOnly=true, ordinal=1)
     private static String kimiko$forceInitialTitle(String original) {
         return MainWindow.getTitle();
     }

@@ -192,47 +192,59 @@ extends Draggable {
         float originX = x + this.currentWidth * 0.5f;
         float originY = y + this.currentHeight * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        RenderItem.beginFrame(graphics);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, this.currentWidth, this.currentHeight, 7.0f, alpha);
-        float clipRadius = ListHudComp.Companion.clientRectRadius(this.currentWidth, this.currentHeight);
-        if (HudHeaderRenderer.Companion.isNewMode()) {
-            this.newHeaderRenderer().render(x, y, this.currentWidth, 22.0f, alpha, this.headerIconProgress());
-        } else {
-            float headerClipHeight = 13.2f;
-            float headerClipY = y + (22.0f - headerClipHeight) * 0.5f;
-            if (ListHudComp.Companion.pushRoundedContentClip(graphics, x, y, this.currentWidth, this.currentHeight, clipRadius, headerClipY, headerClipHeight)) {
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            RenderItem.beginFrame(graphics);
+            try {
+                Render2D.beginFrame(graphics);
                 try {
-                    float iconT = this.headerIconProgress();
-                    float[] titleBounds = ListHudComp.Companion.textBounds(Fonts.SEMIBOLD, this.title, 8.2f);
-                    float titleVisualWidth = titleBounds[2] - titleBounds[0];
-                    float headerCenterY = y + 11.0f;
-                    float titleY = headerCenterY - (titleBounds[1] + titleBounds[3]) * 0.5f;
-                    float centeredX = x + (this.currentWidth - titleVisualWidth) * 0.5f - titleBounds[0];
-                    float leftX = x + 9.0f - titleBounds[0];
-                    float titleX = centeredX + (leftX - centeredX) * iconT;
-                    ListHudComp.Companion.drawText(Fonts.SEMIBOLD, this.title, titleX, titleY, 8.2f, ListHudComp.Companion.titleColor(titleX + (titleBounds[0] + titleBounds[2]) * 0.5f, headerCenterY), alpha);
-                    String glyph = this.headerIconGlyph();
-                    if (glyph != null && iconT > 0.003921569f) {
-                        float[] iconBounds = ListHudComp.Companion.textBounds(Fonts.KIMIKO, glyph, 7.0f);
-                        float iconX = x + this.currentWidth - 9.0f - iconBounds[2] + 5.0f * (1.0f - iconT);
-                        float iconY = headerCenterY - (iconBounds[1] + iconBounds[3]) * 0.5f;
-                        Fonts.KIMIKO.msdf(glyph, iconX, iconY, 7.0f, ColorEngine.multAlpha(ListHudComp.Companion.titleColor(iconX + (iconBounds[0] + iconBounds[2]) * 0.5f, headerCenterY), alpha * iconT * 0.8f));
+                    RectUtil.drawClientRect(x, y, this.currentWidth, this.currentHeight, 7.0f, alpha);
+                    float clipRadius = ListHudComp.Companion.clientRectRadius(this.currentWidth, this.currentHeight);
+                    if (HudHeaderRenderer.Companion.isNewMode()) {
+                        this.newHeaderRenderer().render(x, y, this.currentWidth, 22.0f, alpha, this.headerIconProgress());
+                    } else {
+                        float headerClipHeight = 13.2f;
+                        float headerClipY = y + (22.0f - headerClipHeight) * 0.5f;
+                        if (ListHudComp.Companion.pushRoundedContentClip(graphics, x, y, this.currentWidth, this.currentHeight, clipRadius, headerClipY, headerClipHeight)) {
+                            try {
+                                float iconT = this.headerIconProgress();
+                                float[] titleBounds = ListHudComp.Companion.textBounds(Fonts.SEMIBOLD, this.title, 8.2f);
+                                float titleVisualWidth = titleBounds[2] - titleBounds[0];
+                                float headerCenterY = y + 11.0f;
+                                float titleY = headerCenterY - (titleBounds[1] + titleBounds[3]) * 0.5f;
+                                float centeredX = x + (this.currentWidth - titleVisualWidth) * 0.5f - titleBounds[0];
+                                float leftX = x + 9.0f - titleBounds[0];
+                                float titleX = centeredX + (leftX - centeredX) * iconT;
+                                ListHudComp.Companion.drawText(Fonts.SEMIBOLD, this.title, titleX, titleY, 8.2f, ListHudComp.Companion.titleColor(titleX + (titleBounds[0] + titleBounds[2]) * 0.5f, headerCenterY), alpha);
+                                String glyph = this.headerIconGlyph();
+                                if (glyph != null && iconT > 0.003921569f) {
+                                    float[] iconBounds = ListHudComp.Companion.textBounds(Fonts.KIMIKO, glyph, 7.0f);
+                                    float iconX = x + this.currentWidth - 9.0f - iconBounds[2] + 5.0f * (1.0f - iconT);
+                                    float iconY = headerCenterY - (iconBounds[1] + iconBounds[3]) * 0.5f;
+                                    Fonts.KIMIKO.msdf(glyph, iconX, iconY, 7.0f, ColorEngine.multAlpha(ListHudComp.Companion.titleColor(iconX + (iconBounds[0] + iconBounds[2]) * 0.5f, headerCenterY), alpha * iconT * 0.8f));
+                                }
+                            }
+                            finally {
+                                Render2D.popScissor(graphics);
+                            }
+                        }
                     }
+                    this.renderDivider(x, y, alpha);
+                    this.drawRows(graphics, x, y, alpha, clipRadius);
                 }
                 finally {
-                    Render2D.popScissor(graphics);
+                    Render2D.flush();
                 }
             }
+            finally {
+                RenderItem.flush();
+            }
         }
-        this.renderDivider(x, y, alpha);
-        this.drawRows(graphics, x, y, alpha, clipRadius);
-        Render2D.flush();
-        RenderItem.flush();
-        graphics.getMatrices().popMatrix();
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final boolean computeTargetVisible() {

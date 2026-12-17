@@ -91,7 +91,11 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setBlur(float value) {
         INSTANCE.load();
-        blurValue = INSTANCE.clamp(value);
+        float clamped = INSTANCE.clamp(value);
+        if (Float.compare(clamped, blurValue) == 0) {
+            return;
+        }
+        blurValue = clamped;
         dirty = true;
     }
 
@@ -104,7 +108,11 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setDim(float value) {
         INSTANCE.load();
-        dimValue = INSTANCE.clamp(value);
+        float clamped = INSTANCE.clamp(value);
+        if (Float.compare(clamped, dimValue) == 0) {
+            return;
+        }
+        dimValue = clamped;
         dirty = true;
     }
 
@@ -117,7 +125,11 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setVignette(float value) {
         INSTANCE.load();
-        vignetteValue = INSTANCE.clamp(value);
+        float clamped = INSTANCE.clamp(value);
+        if (Float.compare(clamped, vignetteValue) == 0) {
+            return;
+        }
+        vignetteValue = clamped;
         dirty = true;
     }
 
@@ -130,7 +142,11 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setGrain(float value) {
         INSTANCE.load();
-        grainValue = INSTANCE.clamp(value);
+        float clamped = INSTANCE.clamp(value);
+        if (Float.compare(clamped, grainValue) == 0) {
+            return;
+        }
+        grainValue = clamped;
         dirty = true;
     }
 
@@ -143,7 +159,11 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setParallax(float value) {
         INSTANCE.load();
-        parallaxValue = INSTANCE.clamp(value);
+        float clamped = INSTANCE.clamp(value);
+        if (Float.compare(clamped, parallaxValue) == 0) {
+            return;
+        }
+        parallaxValue = clamped;
         dirty = true;
     }
 
@@ -156,6 +176,9 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setDrift(boolean value) {
         INSTANCE.load();
+        if (value == driftValue) {
+            return;
+        }
         driftValue = value;
         dirty = true;
     }
@@ -170,7 +193,7 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setAtmosphere(@Nullable Atmosphere value) {
         INSTANCE.load();
-        if (value == null) {
+        if (value == null || value == atmosphereValue) {
             return;
         }
         atmosphereValue = value;
@@ -186,6 +209,9 @@ public final class MenuSettings {
     @JvmStatic
     public static final void setIntro(boolean value) {
         INSTANCE.load();
+        if (value == introValue) {
+            return;
+        }
         introValue = value;
         dirty = true;
     }
@@ -297,13 +323,15 @@ public final class MenuSettings {
     }
 
     private static final void save$lambda$0(String $json) {
-        try {
-            Path path = INSTANCE.file();
-            Files.createDirectories(path.getParent(), new FileAttribute[0]);
-            Files.writeString(path, (CharSequence)$json, StandardCharsets.UTF_8, new OpenOption[0]);
-        }
-        catch (Throwable throwable) {
-            // empty catch block
+        synchronized (MenuSettings.class) {
+            try {
+                Path path = INSTANCE.file();
+                Files.createDirectories(path.getParent(), new FileAttribute[0]);
+                Files.writeString(path, (CharSequence)$json, StandardCharsets.UTF_8, new OpenOption[0]);
+            }
+            catch (Throwable throwable) {
+                // empty catch block
+            }
         }
     }
 

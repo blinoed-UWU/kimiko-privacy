@@ -94,7 +94,7 @@ public final class Saturation2D {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient client = minecraftClient2;
-        if (client.getFramebuffer() == null || !(Math.abs(saturation) <= Float.MAX_VALUE)) {
+        if (client.getFramebuffer() == null || client.getFramebuffer().getColorAttachment() == null || client.getFramebuffer().getColorAttachmentView() == null || !(Math.abs(saturation) <= Float.MAX_VALUE)) {
             return;
         }
         float clampedSaturation = Math.clamp(saturation, 0.0f, 2.0f);
@@ -124,39 +124,73 @@ public final class Saturation2D {
         }
         catch (Throwable ignored) {
             disabledAfterError = true;
+            INSTANCE.releaseResources();
         }
+    }
+
+    private final void releaseResources() {
+        if (tempTextureView != null) {
+            tempTextureView.close();
+            tempTextureView = null;
+        }
+        if (tempTexture != null) {
+            tempTexture.close();
+            tempTexture = null;
+        }
+        if (uniformBuffer != null) {
+            uniformBuffer.close();
+            uniformBuffer = null;
+        }
+        if (dataBuffer != null) {
+            MemoryUtil.memFree(dataBuffer);
+            dataBuffer = null;
+        }
+        lastWidth = -1;
+        lastHeight = -1;
     }
 
     private final boolean ensureInitialized() {
         boolean bl;
-        if (pipeline != null && dataBuffer != null && uniformBuffer != null) {
+        if (pipeline != null && dataBuffer != null && uniformBuffer != null && !uniformBuffer.isClosed()) {
             return true;
         }
         try {
-            pipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("SaturationData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withoutBlend().withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-            dataBuffer = MemoryUtil.memAlloc((int)16);
-            uniformBuffer = RenderSystem.getDevice().createBuffer(Saturation2D::ensureInitialized$lambda$0, 136, 16L);
+            if (pipeline == null) {
+                pipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("SaturationData", UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withoutBlend().withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
+            }
+            if (dataBuffer == null) {
+                dataBuffer = MemoryUtil.memAlloc((int)16);
+            }
+            if (uniformBuffer == null || uniformBuffer.isClosed()) {
+                if (uniformBuffer != null) {
+                    uniformBuffer.close();
+                }
+                uniformBuffer = RenderSystem.getDevice().createBuffer(Saturation2D::ensureInitialized$lambda$0, 136, 16L);
+            }
             bl = true;
         }
         catch (Throwable ignored) {
             disabledAfterError = true;
+            this.releaseResources();
             bl = false;
         }
         return bl;
     }
 
     private final void ensureTextures(int width, int height) {
-        if (tempTexture != null && width == lastWidth && height == lastHeight) {
+        if (tempTexture != null && !tempTexture.isClosed() && tempTextureView != null && !tempTextureView.isClosed() && width == lastWidth && height == lastHeight) {
             return;
         }
         GpuTextureView gpuTextureView = tempTextureView;
         if (gpuTextureView != null) {
             gpuTextureView.close();
         }
+        tempTextureView = null;
         GpuTexture gpuTexture = tempTexture;
         if (gpuTexture != null) {
             gpuTexture.close();
         }
+        tempTexture = null;
         tempTexture = RenderSystem.getDevice().createTexture(Saturation2D::ensureTextures$lambda$0, 13, TextureFormat.RGBA8, width, height, 1, 1);
         GpuDevice gpuDevice = RenderSystem.getDevice();
         GpuTexture gpuTexture2 = tempTexture;
@@ -182,6 +216,9 @@ public final class Saturation2D {
         GpuBuffer uniform = gpuBuffer;
         data.clear();
         data.putFloat(saturation);
+        data.putFloat(0.0f);
+        data.putFloat(0.0f);
+        data.putFloat(0.0f);
         data.flip();
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
         Intrinsics.checkNotNullExpressionValue((Object)commandEncoder, (String)"createCommandEncoder(...)");

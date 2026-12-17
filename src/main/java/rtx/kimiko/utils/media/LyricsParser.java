@@ -75,7 +75,12 @@ public final class LyricsParser {
         if (offsetMatcher.find()) {
             String string = offsetMatcher.group(1);
             Intrinsics.checkNotNullExpressionValue((Object)string, (String)"group(...)");
-            offset = Long.parseLong(string);
+            try {
+                offset = Long.parseLong(string);
+            }
+            catch (NumberFormatException ignored) {
+                offset = 0L;
+            }
         }
         ArrayList<long[]> stamps = new ArrayList<long[]>();
         ArrayList<String> bodies = new ArrayList<String>();
@@ -148,7 +153,7 @@ public final class LyricsParser {
         ArrayList<long[]> pending = new ArrayList<long[]>();
         Matcher matcher = WORD_TIME.matcher(body);
         int cursor = 0;
-        long current = -1L;
+        long current = start;
         while (matcher.find()) {
             String chunk = (String) (body.substring(cursor, matcher.start()));
             if (current >= 0L) {
@@ -175,7 +180,7 @@ public final class LyricsParser {
             Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
             long[] span = (long[])e;
             long wordStart = span[0];
-            long wordEnd = index + 1 < pending.size() ? Math.max(wordStart, ((long[])pending.get(index + 1))[0]) : end;
+            long wordEnd = index + 1 < pending.size() ? Math.max(wordStart, ((long[])pending.get(index + 1))[0]) : Math.max(wordStart, end);
             int finish = (int)span[2];
             for (begin = (int)span[1]; begin < finish && Character.isWhitespace(text.charAt(begin)); ++begin) {
             }
@@ -266,22 +271,27 @@ public final class LyricsParser {
     }
 
     private final long timestamp(Matcher matcher, int group) {
-        String string = matcher.group(group);
-        Intrinsics.checkNotNullExpressionValue((Object)string, (String)"group(...)");
-        long minutes = Long.parseLong(string);
-        String string2 = matcher.group(group + 1);
-        Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"group(...)");
-        long seconds = Long.parseLong(string2);
-        String fraction = matcher.group(group + 2);
-        long millis = 0L;
-        if (fraction != null) {
-            millis = switch (fraction.length()) {
-                case 1 -> Long.parseLong(fraction) * 100L;
-                case 2 -> Long.parseLong(fraction) * 10L;
-                default -> Long.parseLong(fraction);
-            };
+        try {
+            String string = matcher.group(group);
+            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"group(...)");
+            long minutes = Long.parseLong(string);
+            String string2 = matcher.group(group + 1);
+            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"group(...)");
+            long seconds = Long.parseLong(string2);
+            String fraction = matcher.group(group + 2);
+            long millis = 0L;
+            if (fraction != null) {
+                millis = switch (fraction.length()) {
+                    case 1 -> Long.parseLong(fraction) * 100L;
+                    case 2 -> Long.parseLong(fraction) * 10L;
+                    default -> Long.parseLong(fraction);
+                };
+            }
+            return minutes * 60000L + seconds * 1000L + millis;
         }
-        return minutes * 60000L + seconds * 1000L + millis;
+        catch (NumberFormatException ignored) {
+            return 0L;
+        }
     }
 
     static {

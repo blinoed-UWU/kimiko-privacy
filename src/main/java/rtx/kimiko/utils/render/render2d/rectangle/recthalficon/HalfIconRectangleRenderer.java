@@ -35,6 +35,7 @@ import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.util.Identifier;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.ScreenRect;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
@@ -44,6 +45,7 @@ import rtx.kimiko.utils.render.modules.post.GuiRenderStateLayerAccessor;
 import rtx.kimiko.utils.render.render2d.Render2DCoordinateSpace;
 import rtx.kimiko.utils.render.render2d.rectangle.recthalficon.BuiltHalfIconRectangle;
 import rtx.kimiko.utils.render.render2d.rectangle.recthalficon.HalfIconRectangleRenderState;
+import rtx.kimiko.utils.render.util.scissor.ScissorUtil;
 
 @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u0000Z\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0000\n\u0002\u0010\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\b\u0007\n\u0002\u0018\u0002\n\u0000\n\u0002\u0018\u0002\n\u0000\n\u0002\u0010 \n\u0002\u0018\u0002\n\u0002\b\u0005\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0004\n\u0002\u0010\u000b\n\u0002\b\u0007\u0018\u0000 (2\u00060\u0001j\u0002`\u0002:\u0004)*+(B\t\b\u0002\u00a2\u0006\u0004\b\u0003\u0010\u0004J\u0017\u0010\b\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u0005\u00a2\u0006\u0004\b\b\u0010\tJ!\u0010\f\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u00052\b\u0010\u000b\u001a\u0004\u0018\u00010\n\u00a2\u0006\u0004\b\f\u0010\rJ\u0017\u0010\u000e\u001a\u00020\u00072\b\u0010\u000b\u001a\u0004\u0018\u00010\n\u00a2\u0006\u0004\b\u000e\u0010\u000fJ\r\u0010\u0010\u001a\u00020\u0007\u00a2\u0006\u0004\b\u0010\u0010\u0004J#\u0010\u0011\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u00052\b\u0010\u000b\u001a\u0004\u0018\u00010\nH\u0002\u00a2\u0006\u0004\b\u0011\u0010\rJ-\u0010\u0018\u001a\b\u0012\u0004\u0012\u00020\u00170\u00162\u0006\u0010\u000b\u001a\u00020\n2\u0006\u0010\u0013\u001a\u00020\u00122\u0006\u0010\u0015\u001a\u00020\u0014H\u0002\u00a2\u0006\u0004\b\u0018\u0010\u0019J\u0017\u0010\u001a\u001a\u00020\n2\u0006\u0010\u000b\u001a\u00020\nH\u0002\u00a2\u0006\u0004\b\u001a\u0010\u001bJ\u000f\u0010\u001c\u001a\u00020\u0007H\u0016\u00a2\u0006\u0004\b\u001c\u0010\u0004R0\u0010!\u001a\u001e\u0012\u0004\u0012\u00020\u001e\u0012\u0004\u0012\u00020\u001f0\u001dj\u000e\u0012\u0004\u0012\u00020\u001e\u0012\u0004\u0012\u00020\u001f` 8\u0002X\u0082\u0004\u00a2\u0006\u0006\n\u0004\b!\u0010\"R\u0018\u0010#\u001a\u0004\u0018\u00010\u00058\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b#\u0010$R\u0016\u0010&\u001a\u00020%8\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b&\u0010'\u00a8\u0006,"}, d2={"Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/HalfIconRectangleRenderer;", "Ljava/lang/AutoCloseable;", "Lkotlin/AutoCloseable;", "<init>", "()V", "Lnet/minecraft/DrawContext;", "graphics", "", "beginFrame", "(Lnet/minecraft/DrawContext;)V", "Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/BuiltHalfIconRectangle;", "rectangle", "draw", "(Lnet/minecraft/DrawContext;Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/BuiltHalfIconRectangle;)V", "enqueue", "(Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/BuiltHalfIconRectangle;)V", "flush", "submit", "Lrtx/kimiko/utils/render/fonts/core/TextRenderer$GlyphLayout;", "layout", "Lrtx/kimiko/utils/render/fonts/core/TextRenderer$GlyphPage;", "page", "", "Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/HalfIconRectangleRenderState$IconQuad;", "buildIconQuads", "(Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/BuiltHalfIconRectangle;Lrtx/kimiko/utils/render/fonts/core/TextRenderer$GlyphLayout;Lrtx/kimiko/utils/render/fonts/core/TextRenderer$GlyphPage;)Ljava/util/List;", "normalize", "(Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/BuiltHalfIconRectangle;)Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/BuiltHalfIconRectangle;", "close", "Ljava/util/LinkedHashMap;", "Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/HalfIconRectangleRenderer$FrameBatchKey;", "Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/HalfIconRectangleRenderState;", "Lkotlin/collections/LinkedHashMap;", "frameBatches", "Ljava/util/LinkedHashMap;", "activeGraphics", "Lnet/minecraft/DrawContext;", "", "paramsDirty", "Z", "Companion", "FrameBatchKey", "PoseKey", "RotatedPoint", "rtx.kimiko:kimiko"})
 public final class HalfIconRectangleRenderer
@@ -71,9 +73,22 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltHalfIconRectangle rectangle) {
+        DrawContext previous = this.activeGraphics;
+        if (previous == graphics && graphics != null) {
+            this.enqueue(rectangle);
+            return;
+        }
         this.beginFrame(graphics);
-        this.enqueue(rectangle);
-        this.flush();
+        try {
+            this.enqueue(rectangle);
+        }
+        finally {
+            if (previous != null) {
+                this.beginFrame(previous);
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltHalfIconRectangle rectangle) {
@@ -100,13 +115,14 @@ implements AutoCloseable {
             Intrinsics.checkNotNull((Object)guiState, (String)"null cannot be cast to non-null type rtx.kimiko.utils.render.modules.post.GuiRenderStateLayerAccessor");
             int layerSerial = ((GuiRenderStateLayerAccessor)guiState).kimiko$getLayerSerial();
             PoseKey poseKey = PoseKey.Companion.of(pose);
+            ScreenRect scissor = ScissorUtil.current();
             for (TextRenderer.GlyphPage page : layout.pages()) {
                 List<HalfIconRectangleRenderState.IconQuad> quads;
                 if (page.glyphs().isEmpty() || (quads = this.buildIconQuads(normalized, layout, page)).isEmpty()) continue;
-                FrameBatchKey key = new FrameBatchKey(guiState, layerSerial, page.textureSetup(), poseKey);
+                FrameBatchKey key = new FrameBatchKey(guiState, layerSerial, page.textureSetup(), poseKey, scissor);
                 HalfIconRectangleRenderState state = this.frameBatches.get(key);
                 if (state == null) {
-                    HalfIconRectangleRenderState created = new HalfIconRectangleRenderState(pose, page.textureSetup());
+                    HalfIconRectangleRenderState created = new HalfIconRectangleRenderState(pose, page.textureSetup(), scissor);
                     created.add(normalized, quads);
                     ((Map)this.frameBatches).put(key, created);
                     guiState.addSimpleElement((SimpleGuiElementRenderState)created);
@@ -216,10 +232,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            HalfIconRectangleRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (HalfIconRectangleRenderer.class) {
+                HalfIconRectangleRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 
@@ -268,8 +286,14 @@ implements AutoCloseable {
         private final TextureSetup textureSetup;
         @NotNull
         private final PoseKey pose;
+        @Nullable
+        private final ScreenRect scissorArea;
 
         public FrameBatchKey(@NotNull GuiRenderState state, int layerSerial, @NotNull TextureSetup textureSetup, @NotNull PoseKey pose) {
+            this(state, layerSerial, textureSetup, pose, null);
+        }
+
+        public FrameBatchKey(@NotNull GuiRenderState state, int layerSerial, @NotNull TextureSetup textureSetup, @NotNull PoseKey pose, @Nullable ScreenRect scissorArea) {
             Intrinsics.checkNotNullParameter((Object)state, (String)"state");
             Intrinsics.checkNotNullParameter((Object)textureSetup, (String)"textureSetup");
             Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
@@ -277,6 +301,7 @@ implements AutoCloseable {
             this.layerSerial = layerSerial;
             this.textureSetup = textureSetup;
             this.pose = pose;
+            this.scissorArea = scissorArea;
         }
 
         @NotNull
@@ -322,7 +347,7 @@ implements AutoCloseable {
             Intrinsics.checkNotNullParameter((Object)state, (String)"state");
             Intrinsics.checkNotNullParameter((Object)textureSetup, (String)"textureSetup");
             Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
-            return new FrameBatchKey(state, layerSerial, textureSetup, pose);
+            return new FrameBatchKey(state, layerSerial, textureSetup, pose, this.scissorArea);
         }
 
         public static /* synthetic */ FrameBatchKey copy$default(FrameBatchKey frameBatchKey, GuiRenderState guiRenderState2, int n, TextureSetup textureSetup2, PoseKey poseKey, int n2, Object object) {
@@ -343,7 +368,7 @@ implements AutoCloseable {
 
         @NotNull
         public String toString() {
-            return "FrameBatchKey(state=" + this.state + ", layerSerial=" + this.layerSerial + ", textureSetup=" + this.textureSetup + ", pose=" + this.pose + ")";
+            return "FrameBatchKey(state=" + this.state + ", layerSerial=" + this.layerSerial + ", textureSetup=" + this.textureSetup + ", pose=" + this.pose + ", scissorArea=" + this.scissorArea + ")";
         }
 
         public int hashCode() {
@@ -351,6 +376,7 @@ implements AutoCloseable {
             result = result * 31 + Integer.hashCode(this.layerSerial);
             result = result * 31 + this.textureSetup.hashCode();
             result = result * 31 + this.pose.hashCode();
+            result = result * 31 + (this.scissorArea == null ? 0 : this.scissorArea.hashCode());
             return result;
         }
 
@@ -371,7 +397,10 @@ implements AutoCloseable {
             if (!Intrinsics.areEqual((Object)this.textureSetup, (Object)frameBatchKey.textureSetup)) {
                 return false;
             }
-            return Intrinsics.areEqual((Object)this.pose, (Object)frameBatchKey.pose);
+            if (!Intrinsics.areEqual((Object)this.pose, (Object)frameBatchKey.pose)) {
+                return false;
+            }
+            return Intrinsics.areEqual((Object)this.scissorArea, (Object)frameBatchKey.scissorArea);
         }
     }
 

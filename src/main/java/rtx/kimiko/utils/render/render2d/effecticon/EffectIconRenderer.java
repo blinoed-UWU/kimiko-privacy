@@ -68,6 +68,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.ScreenRect;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
@@ -78,6 +79,7 @@ import rtx.kimiko.utils.render.render2d.effecticon.BuiltEffectIcon;
 import rtx.kimiko.utils.render.render2d.effecticon.EffectIconQuad;
 import rtx.kimiko.utils.render.render2d.effecticon.EffectIconRenderState;
 import rtx.kimiko.utils.render.render2d.effecticon.EffectIconTexture;
+import rtx.kimiko.utils.render.util.scissor.ScissorUtil;
 
 @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u0000`\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0000\n\u0002\u0010\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\b\u0007\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0000\n\u0002\u0018\u0002\n\u0002\b\u0003\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\t\u0018\u0000 (2\u00060\u0001j\u0002`\u0002:\u0004)*+(B\t\b\u0002\u00a2\u0006\u0004\b\u0003\u0010\u0004J\u0017\u0010\b\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u0005\u00a2\u0006\u0004\b\b\u0010\tJ\u0017\u0010\f\u001a\u00020\u00072\b\u0010\u000b\u001a\u0004\u0018\u00010\n\u00a2\u0006\u0004\b\f\u0010\rJ\r\u0010\u000e\u001a\u00020\u0007\u00a2\u0006\u0004\b\u000e\u0010\u0004J\r\u0010\u000f\u001a\u00020\u0007\u00a2\u0006\u0004\b\u000f\u0010\u0004J#\u0010\u0010\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u00052\b\u0010\u000b\u001a\u0004\u0018\u00010\nH\u0002\u00a2\u0006\u0004\b\u0010\u0010\u0011J\u0019\u0010\u0013\u001a\u0004\u0018\u00010\u00122\u0006\u0010\u000b\u001a\u00020\nH\u0002\u00a2\u0006\u0004\b\u0013\u0010\u0014J\u001b\u0010\u0018\u001a\u0004\u0018\u00010\u00172\b\u0010\u0016\u001a\u0004\u0018\u00010\u0015H\u0002\u00a2\u0006\u0004\b\u0018\u0010\u0019J\u000f\u0010\u001a\u001a\u00020\u0007H\u0016\u00a2\u0006\u0004\b\u001a\u0010\u0004R0\u0010\u001e\u001a\u001e\u0012\u0004\u0012\u00020\u0015\u0012\u0004\u0012\u00020\u001c0\u001bj\u000e\u0012\u0004\u0012\u00020\u0015\u0012\u0004\u0012\u00020\u001c`\u001d8\u0002X\u0082\u0004\u00a2\u0006\u0006\n\u0004\b\u001e\u0010\u001fR0\u0010$\u001a\u001e\u0012\u0004\u0012\u00020!\u0012\u0004\u0012\u00020\"0 j\u000e\u0012\u0004\u0012\u00020!\u0012\u0004\u0012\u00020\"`#8\u0002X\u0082\u0004\u00a2\u0006\u0006\n\u0004\b$\u0010%R\u0018\u0010&\u001a\u0004\u0018\u00010\u00058\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b&\u0010'\u00a8\u0006,"}, d2={"Lrtx/kimiko/utils/render/render2d/effecticon/EffectIconRenderer;", "Ljava/lang/AutoCloseable;", "Lkotlin/AutoCloseable;", "<init>", "()V", "Lnet/minecraft/DrawContext;", "graphics", "", "beginFrame", "(Lnet/minecraft/DrawContext;)V", "Lrtx/kimiko/utils/render/render2d/effecticon/BuiltEffectIcon;", "icon", "enqueue", "(Lrtx/kimiko/utils/render/render2d/effecticon/BuiltEffectIcon;)V", "flush", "barrier", "submit", "(Lnet/minecraft/DrawContext;Lrtx/kimiko/utils/render/render2d/effecticon/BuiltEffectIcon;)V", "Lnet/minecraft/Sprite;", "resolveSprite", "(Lrtx/kimiko/utils/render/render2d/effecticon/BuiltEffectIcon;)Lnet/minecraft/Sprite;", "Lnet/minecraft/Identifier;", "atlasLocation", "Lrtx/kimiko/utils/render/render2d/effecticon/EffectIconTexture;", "resolveTexture", "(Lnet/minecraft/Identifier;)Lrtx/kimiko/utils/render/render2d/effecticon/EffectIconTexture;", "close", "Ljava/util/HashMap;", "Lrtx/kimiko/utils/render/render2d/effecticon/EffectIconRenderer$CachedTexture;", "Lkotlin/collections/HashMap;", "textures", "Ljava/util/HashMap;", "Ljava/util/LinkedHashMap;", "Lrtx/kimiko/utils/render/render2d/effecticon/EffectIconRenderer$FrameBatchKey;", "Lrtx/kimiko/utils/render/render2d/effecticon/EffectIconRenderState;", "Lkotlin/collections/LinkedHashMap;", "frameBatches", "Ljava/util/LinkedHashMap;", "activeGraphics", "Lnet/minecraft/DrawContext;", "Companion", "FrameBatchKey", "PoseKey", "CachedTexture", "rtx.kimiko:kimiko"})
 public final class EffectIconRenderer
@@ -141,10 +143,11 @@ implements AutoCloseable {
             Intrinsics.checkNotNull((Object)guiState, (String)"null cannot be cast to non-null type rtx.kimiko.utils.render.modules.post.GuiRenderStateLayerAccessor");
             int layerSerial = ((GuiRenderStateLayerAccessor)guiState).kimiko$getLayerSerial();
             Matrix3x2f pose = Render2DCoordinateSpace.pose(graphics);
-            FrameBatchKey key = new FrameBatchKey(guiState, layerSerial, texture.id, PoseKey.Companion.of(pose));
+            ScreenRect scissorArea = ScissorUtil.current();
+            FrameBatchKey key = new FrameBatchKey(guiState, layerSerial, texture.id, PoseKey.Companion.of(pose), scissorArea);
             EffectIconRenderState state = this.frameBatches.get(key);
             if (state == null) {
-                EffectIconRenderState created = new EffectIconRenderState(pose, texture);
+                EffectIconRenderState created = new EffectIconRenderState(pose, texture, scissorArea);
                 created.add(quad);
                 ((Map)this.frameBatches).put(key, created);
                 guiState.addSimpleElement((SimpleGuiElementRenderState)created);
@@ -158,46 +161,48 @@ implements AutoCloseable {
     }
 
     private final Sprite resolveSprite(BuiltEffectIcon icon) {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
-        if (icon.effect == null) {
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null || minecraft.getAtlasManager() == null || icon.effect == null) {
             return null;
         }
-        SpriteAtlasTexture spriteAtlasTexture2 = minecraft.getAtlasManager().getAtlasTexture(Atlases.GUI);
-        Intrinsics.checkNotNullExpressionValue((Object)spriteAtlasTexture2, (String)"getAtlasOrThrow(...)");
-        SpriteAtlasTexture atlas = spriteAtlasTexture2;
-        Identifier identifier2 = InGameHud.getEffectTexture(icon.effect);
-        Intrinsics.checkNotNullExpressionValue((Object)identifier2, (String)"getMobEffectSprite(...)");
-        Identifier spriteId = identifier2;
-        return atlas.getSprite(spriteId);
+        try {
+            SpriteAtlasTexture atlas = minecraft.getAtlasManager().getAtlasTexture(Atlases.GUI);
+            if (atlas == null) {
+                return null;
+            }
+            Identifier spriteId = InGameHud.getEffectTexture(icon.effect);
+            if (spriteId == null) {
+                return null;
+            }
+            return atlas.getSprite(spriteId);
+        }
+        catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     private final EffectIconTexture resolveTexture(Identifier atlasLocation) {
         if (atlasLocation == null) {
             return null;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
-        if (minecraft.getTextureManager() == null) {
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null || minecraft.getTextureManager() == null) {
             return null;
         }
-        AbstractTexture abstractTexture3 = minecraft.getTextureManager().getTexture(atlasLocation);
-        Intrinsics.checkNotNullExpressionValue((Object)abstractTexture3, (String)"getTexture(...)");
-        AbstractTexture texture = abstractTexture3;
-        if (texture.getGlTextureView() == null) {
+        AbstractTexture texture = minecraft.getTextureManager().getTexture(atlasLocation);
+        GpuTextureView view = texture != null ? texture.getGlTextureView() : null;
+        if (texture == null || view == null) {
             return null;
         }
         CachedTexture cached = this.textures.get(atlasLocation);
-        if (cached != null && cached.texture == texture) {
+        if (cached != null && cached.texture == texture && cached.view == view) {
             return cached.value;
         }
-        TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)texture.getGlTextureView(), (GpuSampler)RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
+        TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)view, (GpuSampler)RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
         Intrinsics.checkNotNullExpressionValue((Object)textureSetup2, (String)"singleTexture(...)");
         TextureSetup setup = textureSetup2;
         EffectIconTexture value = new EffectIconTexture(atlasLocation, setup);
-        ((Map)this.textures).put(atlasLocation, new CachedTexture(texture, value));
+        ((Map)this.textures).put(atlasLocation, new CachedTexture(texture, view, value));
         return value;
     }
 
@@ -238,14 +243,22 @@ implements AutoCloseable {
         @NotNull
         public final AbstractTexture texture;
         @JvmField
+        @Nullable
+        public final GpuTextureView view;
+        @JvmField
         @NotNull
         public final EffectIconTexture value;
 
-        public CachedTexture(@NotNull AbstractTexture texture, @NotNull EffectIconTexture value) {
+        public CachedTexture(@NotNull AbstractTexture texture, @Nullable GpuTextureView view, @NotNull EffectIconTexture value) {
             Intrinsics.checkNotNullParameter((Object)texture, (String)"texture");
             Intrinsics.checkNotNullParameter((Object)value, (String)"value");
             this.texture = texture;
+            this.view = view;
             this.value = value;
+        }
+
+        public CachedTexture(@NotNull AbstractTexture texture, @NotNull EffectIconTexture value) {
+            this(texture, texture.getGlTextureView(), value);
         }
     }
 
@@ -279,10 +292,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            EffectIconRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (EffectIconRenderer.class) {
+                EffectIconRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 
@@ -313,8 +328,14 @@ implements AutoCloseable {
         private final Identifier texture;
         @NotNull
         private final PoseKey pose;
+        @Nullable
+        private final ScreenRect scissorArea;
 
         public FrameBatchKey(@NotNull GuiRenderState state, int layerSerial, @NotNull Identifier texture, @NotNull PoseKey pose) {
+            this(state, layerSerial, texture, pose, null);
+        }
+
+        public FrameBatchKey(@NotNull GuiRenderState state, int layerSerial, @NotNull Identifier texture, @NotNull PoseKey pose, @Nullable ScreenRect scissorArea) {
             Intrinsics.checkNotNullParameter((Object)state, (String)"state");
             Intrinsics.checkNotNullParameter((Object)texture, (String)"texture");
             Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
@@ -322,6 +343,7 @@ implements AutoCloseable {
             this.layerSerial = layerSerial;
             this.texture = texture;
             this.pose = pose;
+            this.scissorArea = scissorArea;
         }
 
         @NotNull
@@ -396,6 +418,7 @@ implements AutoCloseable {
             result = result * 31 + Integer.hashCode(this.layerSerial);
             result = result * 31 + this.texture.hashCode();
             result = result * 31 + this.pose.hashCode();
+            result = result * 31 + (this.scissorArea == null ? 0 : this.scissorArea.hashCode());
             return result;
         }
 
@@ -416,7 +439,10 @@ implements AutoCloseable {
             if (!Intrinsics.areEqual((Object)this.texture, (Object)frameBatchKey.texture)) {
                 return false;
             }
-            return Intrinsics.areEqual((Object)this.pose, (Object)frameBatchKey.pose);
+            if (!Intrinsics.areEqual((Object)this.pose, (Object)frameBatchKey.pose)) {
+                return false;
+            }
+            return Intrinsics.areEqual((Object)this.scissorArea, (Object)frameBatchKey.scissorArea);
         }
     }
 

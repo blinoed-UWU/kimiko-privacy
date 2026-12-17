@@ -107,10 +107,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            SectorMaskRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (SectorMaskRenderer.class) {
+                SectorMaskRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

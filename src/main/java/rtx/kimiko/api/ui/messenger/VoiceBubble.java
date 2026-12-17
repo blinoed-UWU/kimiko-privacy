@@ -79,7 +79,7 @@ public final class VoiceBubble {
     }
 
     private final float levelAt(byte[] peaks, int index) {
-        if (peaks.length == 0) {
+        if (peaks == null || peaks.length == 0) {
             return 0.35f;
         }
         int at = Math.min(peaks.length - 1, index * peaks.length / 24);

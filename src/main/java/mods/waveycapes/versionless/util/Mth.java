@@ -348,6 +348,14 @@ public final class Mth {
         if (Double.isNaN(f)) {
             return Double.NaN;
         }
+        if (d == 0.0 && e == 0.0) {
+            return 0.0;
+        }
+        if (!Double.isFinite(f)) {
+            return Math.atan2(d, e);
+        }
+        double origD = d;
+        double origE = e;
         boolean bl4 = bl = d < 0.0;
         if (bl) {
             d = -d;
@@ -366,6 +374,9 @@ public final class Mth {
         e *= g;
         double h = FRAC_BIAS + (d *= g);
         int i = (int)Double.doubleToRawLongBits(h);
+        if (i < 0 || i >= ASIN_TAB.length) {
+            return Math.atan2(origD, origE);
+        }
         double j = ASIN_TAB[i];
         double k = COS_TAB[i];
         double l = h - FRAC_BIAS;

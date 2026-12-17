@@ -32,6 +32,7 @@ implements BasicSimulation {
             for (int i = 0; i < partCount; ++i) {
                 Point point = new Point();
                 point.position.y = -i;
+                point.prevPosition.copy(point.position);
                 point.locked = i == 0;
                 this.points.add(point);
                 if (i <= 0) continue;
@@ -42,11 +43,11 @@ implements BasicSimulation {
         return false;
     }
 
-    /*
-     * WARNING - void declaration
-     */
     @Override
     public void simulate() {
+        if (this.points.isEmpty()) {
+            return;
+        }
         float deltaTime = 0.05f;
         Vector2 down = this.gravityDirection.clone().mul(this.gravity * deltaTime);
         Vector2 tmp = new Vector2(0.0f, 0.0f);
@@ -61,27 +62,23 @@ implements BasicSimulation {
             if (p == basePoint || !(p.position.x - basePoint.position.x > 0.0f)) continue;
             p.position.x = basePoint.position.x;
         }
-        int var5_8 = this.points.size() - 2;
-        while (var5_8 >= 1) {
-            Vector2 replacement;
-            double abs;
-            double angle = this.getAngle(this.points.get(var5_8).position, this.points.get(var5_8 - 1).position, this.points.get(var5_8 + 1).position);
+        for (int i = this.points.size() - 2; i >= 1; --i) {
+            double angle = this.getAngle(this.points.get(i).position, this.points.get(i - 1).position, this.points.get(i + 1).position);
             if ((angle *= 57.2958) > 360.0) {
                 angle -= 360.0;
             }
             if (angle < -360.0) {
                 angle += 360.0;
             }
-            if ((abs = Math.abs(angle)) < (double)(180.0f - this.maxBend)) {
-                this.points.get(var5_8 + 1).position = replacement = this.getReplacement(this.points.get(var5_8).position, this.points.get(var5_8 - 1).position, angle, 180.0f - this.maxBend + 1.0f);
+            double abs = Math.abs(angle);
+            if (abs < (double)(180.0f - this.maxBend)) {
+                this.points.get(i + 1).position = this.getReplacement(this.points.get(i).position, this.points.get(i - 1).position, angle, 180.0f - this.maxBend + 1.0f);
             }
             if (abs > (double)(180.0f + this.maxBend)) {
-                this.points.get(var5_8 + 1).position = replacement = this.getReplacement(this.points.get(var5_8).position, this.points.get(var5_8 - 1).position, angle, 180.0f + this.maxBend - 1.0f);
+                this.points.get(i + 1).position = this.getReplacement(this.points.get(i).position, this.points.get(i - 1).position, angle, 180.0f + this.maxBend - 1.0f);
             }
-            --var5_8;
         }
-        int var5_10 = 0;
-        while (var5_10 < this.numIterations) {
+        for (int iter = 0; iter < this.numIterations; ++iter) {
             for (int x = this.sticks.size() - 1; x >= 0; --x) {
                 Stick stick = this.sticks.get(x);
                 Vector2 stickCentre = stick.pointA.position.clone().add(stick.pointB.position).div(2.0f);
@@ -92,16 +89,13 @@ implements BasicSimulation {
                 if (stick.pointB.locked) continue;
                 stick.pointB.position = stickCentre.clone().subtract(stickDir.clone().mul(stick.length / 2.0f));
             }
-            ++var5_10;
         }
-        int var5_12 = 0;
-        while (var5_12 < this.sticks.size()) {
-            Stick stick = this.sticks.get(var5_12);
+        for (int idx = 0; idx < this.sticks.size(); ++idx) {
+            Stick stick = this.sticks.get(idx);
             Vector2 stickDir = stick.pointA.position.clone().subtract(stick.pointB.position).normalize();
             if (!stick.pointB.locked) {
                 stick.pointB.position = stick.pointA.position.clone().subtract(stickDir.mul(stick.length));
             }
-            ++var5_12;
         }
     }
 
@@ -149,6 +143,9 @@ implements BasicSimulation {
 
     @Override
     public void applyMovement(Vector3 movement) {
+        if (this.points.isEmpty()) {
+            return;
+        }
         this.points.get((int)0).prevPosition.copy(this.points.get((int)0).position);
         this.points.get((int)0).position.add(new Vector2(movement.x, movement.y));
     }

@@ -380,14 +380,23 @@ public final class ShaderHandsRenderer {
             prevDepthOverride = RenderSystem.outputDepthTextureOverride;
             SimpleFramebuffer simpleFramebuffer2 = handFbo;
             Intrinsics.checkNotNull((Object)simpleFramebuffer2);
-            RenderSystem.outputColorTextureOverride = simpleFramebuffer2.getColorAttachmentView();
-            SimpleFramebuffer simpleFramebuffer3 = handFbo;
-            Intrinsics.checkNotNull((Object)simpleFramebuffer3);
-            RenderSystem.outputDepthTextureOverride = simpleFramebuffer3.getDepthAttachmentView();
+            GpuTextureView handColorView = simpleFramebuffer2.getColorAttachmentView();
+            GpuTextureView handDepthView = simpleFramebuffer2.getDepthAttachmentView();
+            if (handColorView == null || handColorView.isClosed() || handDepthView == null || handDepthView.isClosed()) {
+                prevColorOverride = null;
+                prevDepthOverride = null;
+                return false;
+            }
+            RenderSystem.outputColorTextureOverride = handColorView;
+            RenderSystem.outputDepthTextureOverride = handDepthView;
             capturing = true;
             bl = true;
         }
         catch (Throwable throwable) {
+            RenderSystem.outputColorTextureOverride = prevColorOverride;
+            RenderSystem.outputDepthTextureOverride = prevDepthOverride;
+            prevColorOverride = null;
+            prevDepthOverride = null;
             INSTANCE.fail();
             bl = false;
         }
@@ -661,7 +670,11 @@ public final class ShaderHandsRenderer {
         int[] stamp = floodStamp;
         if (stamp == null || stamp.length != n) {
             floodStamp = stamp = new int[n];
+        }
+        if (floodQueue == null || floodQueue.length != n) {
             floodQueue = new int[n];
+        }
+        if (floodDist == null || floodDist.length != n) {
             floodDist = new float[n];
         }
         Intrinsics.checkNotNull((Object)floodQueue);
@@ -2165,6 +2178,7 @@ public final class ShaderHandsRenderer {
         outlineBuffer = this.closeBuffer(outlineBuffer);
         reduceBuffer = this.closeBuffer(reduceBuffer);
         initBuffer = this.closeBuffer(initBuffer);
+        boundsWriteBuffer = this.closeBuffer(boundsWriteBuffer);
         maskReadBuffer = this.closeBuffer(maskReadBuffer);
         userBuffer = this.closeBuffer(userBuffer);
     }

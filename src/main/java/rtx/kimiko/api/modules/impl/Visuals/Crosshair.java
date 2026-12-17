@@ -129,6 +129,9 @@ extends Module {
             return;
         }
         DrawContext graphics = event.getGraphics();
+        if (graphics == null) {
+            return;
+        }
         float partial = event.getPartialTick();
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (float)(now - this.lastNs) / 1.0E9f);
@@ -280,7 +283,7 @@ extends Module {
             if (Math.abs(dY) <= Float.MAX_VALUE) {
                 posY += dY;
             }
-            float margin = 50.0f;
+            float margin = Math.min(50.0f, Math.min(sw, sh) * 0.25f);
             posX = Crosshair.Companion.clamp(posX, margin, sw - margin);
             posY = Crosshair.Companion.clamp(posY, margin, sh - margin);
             float iSpeed = 1.0f - (float)Math.exp(-dt * 3.6f);

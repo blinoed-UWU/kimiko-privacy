@@ -37,6 +37,8 @@ public final class VoiceSpeaker {
     private final Thread thread;
     private volatile boolean closed;
     private volatile long lastAudio;
+    @org.jetbrains.annotations.Nullable
+    private volatile SourceDataLine activeLine;
     private static final int PREBUFFER_FRAMES = 3;
     private static final int MAX_DEPTH_FRAMES = 20;
     private static final int MAX_PLC_FRAMES = 5;
@@ -81,6 +83,18 @@ public final class VoiceSpeaker {
 
     public final void close() {
         this.closed = true;
+        SourceDataLine l = this.activeLine;
+        if (l != null) {
+            try {
+                l.stop();
+            } catch (Throwable ignored) {}
+            try {
+                l.flush();
+            } catch (Throwable ignored) {}
+            try {
+                l.close();
+            } catch (Throwable ignored) {}
+        }
         this.thread.interrupt();
     }
 
@@ -97,7 +111,14 @@ public final class VoiceSpeaker {
             Line line2 = AudioSystem.getLine(info);
             Intrinsics.checkNotNull((Object)line2, "null cannot be cast to non-null type javax.sound.sampled.SourceDataLine");
             line = (SourceDataLine)line2;
+            this.activeLine = line;
+            if (this.closed) {
+                return;
+            }
             line.open(PartyVoice.FORMAT, PartyVoice.FRAME_BYTES * 8);
+            if (this.closed) {
+                return;
+            }
             line.start();
             boolean buffering = true;
             int plc = 0;
@@ -134,10 +155,15 @@ public final class VoiceSpeaker {
         } catch (Throwable ignored) {
         } finally {
             this.closed = true;
+            this.activeLine = null;
             if (line != null) {
                 try {
                     line.stop();
+                } catch (Throwable ignored) {}
+                try {
                     line.flush();
+                } catch (Throwable ignored) {}
+                try {
                     line.close();
                 } catch (Throwable ignored) {}
             }

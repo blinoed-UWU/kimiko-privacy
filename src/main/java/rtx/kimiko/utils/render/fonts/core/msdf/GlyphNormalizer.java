@@ -41,6 +41,9 @@ public final class GlyphNormalizer {
         if (smallCap != null) {
             return smallCap;
         }
+        if (!Character.isValidCodePoint(codePoint)) {
+            return null;
+        }
         char[] cArray = Character.toChars(codePoint);
         Intrinsics.checkNotNullExpressionValue((Object)cArray, (String)"toChars(...)");
         char[] cArray2 = cArray;

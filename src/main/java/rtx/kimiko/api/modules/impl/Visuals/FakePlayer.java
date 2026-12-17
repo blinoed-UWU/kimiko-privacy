@@ -141,6 +141,9 @@ extends Module {
         }
         OtherClientPlayerEntity currentFake = this.fakePlayer;
         if (currentFake == null || currentFake.isRemoved() || !Intrinsics.areEqual((Object)currentFake.getEntityWorld(), (Object)level)) {
+            if (currentFake != null) {
+                this.despawn();
+            }
             this.spawn();
         }
         this.syncTotem();
@@ -259,6 +262,9 @@ extends Module {
         float pitch = 0.0f;
         if (this.walk.getValue()) {
             this.walkPhase += 0.1f;
+            if (this.walkPhase >= (float)(Math.PI * 2)) {
+                this.walkPhase -= (float)(Math.PI * 2);
+            }
             Vec3d vec3d2 = this.spawnPosition.add(this.walkAxis.multiply((double)(MathHelper.sin((double)this.walkPhase) * 2.0f)));
             Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"add(...)");
             targetPosition = vec3d2;
@@ -325,7 +331,9 @@ extends Module {
         ClientWorld level = clientWorld3;
         ItemStack stack = new ItemStack((ItemConvertible)Items.TOTEM_OF_UNDYING);
         currentFake.equipStack(EquipmentSlot.OFFHAND, stack);
-        this.mc.particleManager.addEmitter((Entity)currentFake, (ParticleEffect)ParticleTypes.TOTEM_OF_UNDYING, 30);
+        if (this.mc.particleManager != null) {
+            this.mc.particleManager.addEmitter((Entity)currentFake, (ParticleEffect)ParticleTypes.TOTEM_OF_UNDYING, 30);
+        }
         level.playSoundClient(currentFake.getX(), currentFake.getY(), currentFake.getZ(), SoundEvents.ITEM_TOTEM_USE, currentFake.getSoundCategory(), 1.0f, 1.0f, false);
         EventBus.Companion.get().post((Event)new TotemPopEvent((LivingEntity)currentFake, false));
     }

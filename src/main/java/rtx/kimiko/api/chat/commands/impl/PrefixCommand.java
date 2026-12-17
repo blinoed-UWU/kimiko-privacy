@@ -47,7 +47,7 @@ extends Command {
             return;
         }
         String newPrefix = args[1];
-        if (newPrefix.length() > 3 || String.valueOf(newPrefix).contains(" ")) {
+        if (StringsKt.isBlank((CharSequence)newPrefix) || newPrefix.length() > 3 || String.valueOf(newPrefix).contains(" ")) {
             this.logDirect("Prefix must be 1-3 chars without spaces.", Formatting.RED);
             return;
         }

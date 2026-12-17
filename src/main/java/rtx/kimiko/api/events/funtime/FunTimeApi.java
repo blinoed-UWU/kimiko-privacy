@@ -24,6 +24,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -110,9 +111,15 @@ public final class FunTimeApi {
     private final JsonObject request(String method) throws FunTimeApiException {
         HttpResponse<String> httpResponse;
         String url = this.baseUrl + method;
-        HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10L)).header("Accept", "application/json").GET().build();
+        HttpRequest httpRequest;
         try {
-            httpResponse = NetworkPolicy.send(this.http, httpRequest, HttpResponse.BodyHandlers.ofString());
+            httpRequest = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10L)).header("Accept", "application/json").GET().build();
+        }
+        catch (IllegalArgumentException badUrl) {
+            throw new FunTimeApiException(-1, "url", I18n.tr("Некорректный адрес API"));
+        }
+        try {
+            httpResponse = NetworkPolicy.send(this.http, httpRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             Intrinsics.checkNotNull(httpResponse);
         }
         catch (InterruptedException interrupted) {
@@ -176,11 +183,8 @@ public final class FunTimeApi {
         }
 
         private final JsonObject servers(JsonObject body) {
-            JsonObject jsonObject = body.getAsJsonObject("servers");
-            if (jsonObject == null) {
-                jsonObject = new JsonObject();
-            }
-            return jsonObject;
+            JsonElement element = body.get("servers");
+            return element != null && element.isJsonObject() ? element.getAsJsonObject() : new JsonObject();
         }
 
         private final JsonObject parse(String json) {
@@ -222,7 +226,12 @@ public final class FunTimeApi {
             if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
                 return fallback;
             }
-            return value.getAsLong();
+            try {
+                return value.getAsLong();
+            }
+            catch (Exception ignored) {
+                return fallback;
+            }
         }
 
         public /* synthetic */ Companion(DefaultConstructorMarker $constructor_marker) {

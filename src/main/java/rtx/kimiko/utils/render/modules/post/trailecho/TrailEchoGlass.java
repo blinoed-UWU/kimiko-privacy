@@ -90,7 +90,7 @@ public final class TrailEchoGlass {
             return false;
         }
         GpuDevice device = gpuDevice;
-        if (sceneTexture != null && width == w && height == h && registered) {
+        if (sceneTexture != null && !sceneTexture.isClosed() && sceneView != null && !sceneView.isClosed() && width == w && height == h && registered) {
             return true;
         }
         this.closeTexture();

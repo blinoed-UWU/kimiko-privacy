@@ -34,6 +34,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.network.ClientPlayerEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -144,6 +145,8 @@ extends Module {
     @NotNull
     private final ColorSetting customSecondColor;
     private float moduleFade;
+    @Nullable
+    private ClientWorld lastWorld;
     private static final int CLIENT_COLOR_FIRST = ColorEngine.rgba(127, 242, 255, 255);
     private static final int CLIENT_COLOR_SECOND = ColorEngine.rgba(255, 50, 150, 255);
     private static final int DARK_SECOND_COLOR = new Color(16, 16, 16, 75).getRGB();
@@ -236,6 +239,7 @@ extends Module {
     @Protect(value=Level.CROWN)
     protected void onDisable() {
         this.circles.clear();
+        this.lastWorld = null;
         JumpDistortRenderer.clear();
         JumpSoulsRenderer.clear();
     }
@@ -251,6 +255,15 @@ extends Module {
 
     @EventHandler
     private final void onWorldRender(WorldRenderEvent event) {
+        if (this.mc.world == null || this.mc.player == null) {
+            this.circles.clear();
+            this.lastWorld = null;
+            return;
+        }
+        if (this.lastWorld != this.mc.world) {
+            this.circles.clear();
+            this.lastWorld = this.mc.world;
+        }
         if (this.circles.isEmpty()) {
             return;
         }
@@ -274,6 +287,9 @@ extends Module {
             return;
         }
         this.circles.add(new JumpRenderer(pos));
+        if (this.circles.size() > 64) {
+            this.circles.remove(0);
+        }
     }
 
     public final void onAfterWorld(@Nullable Framebuffer renderTarget, @Nullable Matrix4f positionMatrix, @Nullable Matrix4f projectionMatrix, @Nullable Matrix4f bobFreeProjectionMatrix, @Nullable Camera camera) {
@@ -641,7 +657,7 @@ extends Module {
         }
 
         private final int getClientColor() {
-            float wave = (MathHelper.sin((double)((float)System.currentTimeMillis() / 520.0f)) + 1.0f) / 2.0f;
+            float wave = (MathHelper.sin((double)(System.currentTimeMillis() % 1000000L) / 520.0) + 1.0f) / 2.0f;
             return ColorEngine.lerpColor(CLIENT_COLOR_FIRST, CLIENT_COLOR_SECOND, wave);
         }
 

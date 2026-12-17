@@ -67,6 +67,15 @@ extends Module {
     @Override
     protected void onEnable() {
         LAST_POP_MESSAGES.clear();
+        this.lastTargetId = -1;
+        this.lastTargetTime = 0L;
+    }
+
+    @Override
+    protected void onDisable() {
+        LAST_POP_MESSAGES.clear();
+        this.lastTargetId = -1;
+        this.lastTargetTime = 0L;
     }
 
     @EventHandler
@@ -103,6 +112,9 @@ extends Module {
             return;
         }
         long now = Util.getMeasuringTimeMs();
+        if (LAST_POP_MESSAGES.size() > 64) {
+            LAST_POP_MESSAGES.values().removeIf(t -> now - t >= 150L);
+        }
         Long previous = LAST_POP_MESSAGES.put(entity.getId(), now);
         if (previous != null && now - previous < 150L) {
             return;

@@ -20,6 +20,7 @@
  */
 package rtx.kimiko.api.party;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.ByteArrayOutputStream;
@@ -86,7 +87,7 @@ public final class PartyClient {
     @NotNull
     private final AtomicInteger voiceBacklog;
     @Nullable
-    private ScheduledExecutorService executor;
+    private volatile ScheduledExecutorService executor;
     @Nullable
     private volatile ExecutorService outbound;
     @Nullable
@@ -195,7 +196,12 @@ public final class PartyClient {
     @Nullable
     public final PartyInvite pendingInvite(@NotNull String id) {
         Intrinsics.checkNotNullParameter((Object)id, (String)"id");
-        return this.invites.get(id);
+        PartyInvite invite = this.invites.get(id);
+        if (invite != null && invite.expired(System.currentTimeMillis())) {
+            this.invites.remove(id, invite);
+            return null;
+        }
+        return invite;
     }
 
     public final boolean create(@NotNull String name) {
@@ -360,13 +366,11 @@ public final class PartyClient {
     }
 
     private final void sendHello(WebSocket s) {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
+        MinecraftClient mc = MinecraftClient.getInstance();
         String name = PartyClient.Companion.resolveName();
         String uuid = "";
         try {
-            if (mc.getSession() != null && mc.getSession().getUuidOrNull() != null) {
+            if (mc != null && mc.getSession() != null && mc.getSession().getUuidOrNull() != null) {
                 String string = mc.getSession().getUuidOrNull().toString();
                 Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
                 uuid = string;
@@ -476,7 +480,9 @@ public final class PartyClient {
                 String from = PartyClient.Companion.str(root, "from");
                 String party = PartyClient.Companion.str(root, "party");
                 long ttl = (long)PartyClient.Companion.num(root, "expires", 60000.0);
-                this.invites.put(id, new PartyInvite(id, from, party, System.currentTimeMillis() + ttl));
+                long now = System.currentTimeMillis();
+                this.invites.values().removeIf(inv -> inv.expired(now));
+                this.invites.put(id, new PartyInvite(id, from, party, now + ttl));
                 PartyClient.Companion.runGame(() -> PartyClient.handle$lambda$1(from, party, id));
                 break;
             }
@@ -690,40 +696,44 @@ public final class PartyClient {
                 return profileName;
             }
             MinecraftClient mc = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)mc, (String)"getInstance(...)");
-            try {
-                if (mc.player != null) {
-                    ClientPlayerEntity clientPlayerEntity2 = mc.player;
-                    Intrinsics.checkNotNull((Object)clientPlayerEntity2);
-                    if (clientPlayerEntity2.getGameProfile() != null) {
-                        ClientPlayerEntity clientPlayerEntity3 = mc.player;
-                        Intrinsics.checkNotNull((Object)clientPlayerEntity3);
-                        String n = clientPlayerEntity3.getGameProfile().name();
-                        if (n != null && !StringsKt.isBlank((CharSequence)n)) {
-                            return n;
+            if (mc != null) {
+                try {
+                    if (mc.player != null) {
+                        ClientPlayerEntity clientPlayerEntity2 = mc.player;
+                        Intrinsics.checkNotNull((Object)clientPlayerEntity2);
+                        if (clientPlayerEntity2.getGameProfile() != null) {
+                            ClientPlayerEntity clientPlayerEntity3 = mc.player;
+                            Intrinsics.checkNotNull((Object)clientPlayerEntity3);
+                            String n = clientPlayerEntity3.getGameProfile().name();
+                            if (n != null && !StringsKt.isBlank((CharSequence)n)) {
+                                return n;
+                            }
                         }
                     }
                 }
-            }
-            catch (Throwable throwable) {
-                // empty catch block
-            }
-            try {
-                if (mc.getSession() != null && mc.getSession().getUsername() != null) {
-                    String username = mc.getSession().getUsername();
-                    if (!StringsKt.isBlank((CharSequence)username)) {
-                        return username;
+                catch (Throwable throwable) {
+                    // empty catch block
+                }
+                try {
+                    if (mc.getSession() != null && mc.getSession().getUsername() != null) {
+                        String username = mc.getSession().getUsername();
+                        if (!StringsKt.isBlank((CharSequence)username)) {
+                            return username;
+                        }
                     }
                 }
-            }
-            catch (Throwable throwable) {
-                // empty catch block
+                catch (Throwable throwable) {
+                    // empty catch block
+                }
             }
             return "Player";
         }
 
         private final void runGame(Runnable r) {
-            MinecraftClient.getInstance().execute(r);
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc != null) {
+                mc.execute(r);
+            }
         }
 
         private final String str(JsonObject o, String k) {
@@ -775,6 +785,15 @@ public final class PartyClient {
         @Override
         public void onOpen(@NotNull WebSocket ws) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
+            if (PartyClient.this.executor == null) {
+                try {
+                    ws.abort();
+                }
+                catch (Throwable ignored) {}
+                return;
+            }
+            PartyClient.this.rx.setLength(0);
+            PartyClient.this.rxBin.reset();
             PartyClient.this.socket = ws;
             PartyClient.this.connected = true;
             PartyClient.this.failStreak = 0;
@@ -797,16 +816,21 @@ public final class PartyClient {
         public CompletionStage<?> onText(@NotNull WebSocket ws, @NotNull CharSequence data, boolean last) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)data, (String)"data");
-            PartyClient.this.rx.append(data);
+            if (PartyClient.this.rx.length() + data.length() <= 1048576) {
+                PartyClient.this.rx.append(data);
+            } else {
+                PartyClient.this.rx.setLength(0);
+                ws.request(1L);
+                return null;
+            }
             if (last) {
-                String string = PartyClient.this.rx.toString();
-                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
-                String full = string;
+                String full = PartyClient.this.rx.toString();
                 PartyClient.this.rx.setLength(0);
                 try {
-                    JsonObject jsonObject = JsonParser.parseString((String)full).getAsJsonObject();
-                    Intrinsics.checkNotNullExpressionValue((Object)jsonObject, (String)"getAsJsonObject(...)");
-                    PartyClient.this.handle(jsonObject);
+                    JsonElement parsed = JsonParser.parseString(full);
+                    if (parsed.isJsonObject()) {
+                        PartyClient.this.handle(parsed.getAsJsonObject());
+                    }
                 }
                 catch (Throwable throwable) {
                     // empty catch block
@@ -822,9 +846,16 @@ public final class PartyClient {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)data, (String)"data");
             try {
-                byte[] chunk = new byte[data.remaining()];
-                data.get(chunk);
-                PartyClient.this.rxBin.write(chunk);
+                int rem = data.remaining();
+                if (PartyClient.this.rxBin.size() + rem <= 262144) {
+                    byte[] chunk = new byte[rem];
+                    data.get(chunk);
+                    PartyClient.this.rxBin.write(chunk);
+                } else {
+                    PartyClient.this.rxBin.reset();
+                    ws.request(1L);
+                    return null;
+                }
             }
             catch (Throwable chunk) {
                 // empty catch block
@@ -844,10 +875,12 @@ public final class PartyClient {
         public CompletionStage<?> onClose(@NotNull WebSocket ws, int statusCode, @NotNull String reason) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
-            PartyClient.this.connected = false;
-            PartyClient.this.socket = null;
-            PartyClient.this.rx.setLength(0);
-            PartyClient.this.rxBin.reset();
+            if (PartyClient.this.socket == ws) {
+                PartyClient.this.connected = false;
+                PartyClient.this.socket = null;
+                PartyClient.this.rx.setLength(0);
+                PartyClient.this.rxBin.reset();
+            }
             return null;
         }
 
@@ -855,10 +888,12 @@ public final class PartyClient {
         public void onError(@NotNull WebSocket ws, @NotNull Throwable error) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)error, (String)"error");
-            PartyClient.this.connected = false;
-            PartyClient.this.socket = null;
-            PartyClient.this.rx.setLength(0);
-            PartyClient.this.rxBin.reset();
+            if (PartyClient.this.socket == ws) {
+                PartyClient.this.connected = false;
+                PartyClient.this.socket = null;
+                PartyClient.this.rx.setLength(0);
+                PartyClient.this.rxBin.reset();
+            }
         }
     }
 

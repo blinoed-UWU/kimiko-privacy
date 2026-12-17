@@ -4,6 +4,7 @@ import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.util.Formatting;
 import org.jetbrains.annotations.NotNull;
 import rtx.kimiko.api.chat.commands.Command;
+import rtx.kimiko.api.chat.commands.CommandManager;
 import rtx.kimiko.api.chat.commands.helpers.TabCompleteHelper;
 import rtx.kimiko.utils.sounds.Sounds;
 import rtx.kimiko.utils.storage.friend.FriendUtils;
@@ -25,11 +26,12 @@ public final class FriendCommand extends Command {
             return;
         }
 
+        String prefix = CommandManager.Companion.get().getPrefix();
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "add": {
                 if (args.length < 2) {
-                    this.logDirect("Укажите ник игрока: ." + label + " add <ник>", Formatting.RED);
+                    this.logDirect("Укажите ник игрока: " + prefix + label + " add <ник>", Formatting.RED);
                     return;
                 }
                 String name = args[1];
@@ -46,7 +48,7 @@ public final class FriendCommand extends Command {
             case "remove":
             case "delete": {
                 if (args.length < 2) {
-                    this.logDirect("Укажите ник игрока: ." + label + " remove <ник>", Formatting.RED);
+                    this.logDirect("Укажите ник игрока: " + prefix + label + " remove <ник>", Formatting.RED);
                     return;
                 }
                 String name = args[1];
@@ -85,8 +87,8 @@ public final class FriendCommand extends Command {
     public Stream<String> tabComplete(@NotNull String label, @NotNull String[] args) {
         if (args.length == 1) {
             return new TabCompleteHelper()
-                .filterPrefix(args[0])
                 .append(new String[]{"add", "remove", "list", "clear"})
+                .filterPrefix(args[0])
                 .sortAlphabetically()
                 .stream();
         }
@@ -105,16 +107,16 @@ public final class FriendCommand extends Command {
                     }
                 }
                 return new TabCompleteHelper()
-                    .filterPrefix(args[1])
                     .append(players.toArray(new String[0]))
+                    .filterPrefix(args[1])
                     .sortAlphabetically()
                     .stream();
             }
             if (sub.equals("remove") || sub.equals("del") || sub.equals("delete")) {
                 List<String> friends = FriendUtils.friends();
                 return new TabCompleteHelper()
-                    .filterPrefix(args[1])
                     .append(friends.toArray(new String[0]))
+                    .filterPrefix(args[1])
                     .sortAlphabetically()
                     .stream();
             }

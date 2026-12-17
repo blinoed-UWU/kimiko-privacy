@@ -9,12 +9,13 @@
  */
 package recovery.privacy.mixin;
 
+import com.mojang.blaze3d.platform.GLX;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(targets={"com.mojang.blaze3d.platform.GLX"}, remap=false)
+@Mixin(value={GLX.class}, remap=false)
 public abstract class GlxMixin {
     @Inject(method={"_getCpuInfo()Ljava/lang/String;"}, at={@At(value="HEAD")}, cancellable=true, require=1, remap=false)
     private static void privacy$cpu(CallbackInfoReturnable<String> callbackInfoReturnable) {

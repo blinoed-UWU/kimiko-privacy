@@ -9,14 +9,15 @@
  */
 package recovery.privacy.mixin;
 
+import net.minecraft.client.MinecraftClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(targets={"net.minecraft.client.MinecraftClient"}, remap=false)
+@Mixin(value={MinecraftClient.class})
 public abstract class TelemetryMixin {
-    @Inject(method={"isTelemetryEnabledByApi()Z", "isOptionalTelemetryEnabled()Z"}, at={@At(value="HEAD")}, cancellable=true, require=2, remap=false)
+    @Inject(method={"isTelemetryEnabledByApi()Z", "isOptionalTelemetryEnabled()Z"}, at={@At(value="HEAD")}, cancellable=true, require=2)
     private void privacy$telemetry(CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
         callbackInfoReturnable.setReturnValue(false);
     }

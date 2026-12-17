@@ -61,7 +61,7 @@ implements CapeHolder {
         if (ModBase.simulationBroken) {
             return;
         }
-        if (!this.getEntityWorld().isClient()) {
+        if (this.getEntityWorld() == null || !this.getEntityWorld().isClient()) {
             return;
         }
         if (!((Object)this instanceof PlayerLikeEntity)) {

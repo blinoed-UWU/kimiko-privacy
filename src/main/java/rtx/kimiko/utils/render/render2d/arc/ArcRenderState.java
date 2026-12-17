@@ -52,7 +52,7 @@ implements SimpleGuiElementRenderState {
         float spanX = this.arc.spanX();
         float spanY = this.arc.spanY();
         float cx = this.arc.centerX();
-        float cy = this.arc.centerY() - this.arc.lift() * 0.5f;
+        float cy = this.arc.centerY() - Math.max(this.arc.lift(), 0.0f) * 0.5f;
         int x0 = (int)Math.floor(cx - spanX);
         int y0 = (int)Math.floor(cy - spanY);
         int w = (int)Math.ceil(spanX * 2.0f);
@@ -72,7 +72,7 @@ implements SimpleGuiElementRenderState {
         float spanX = this.arc.spanX();
         float spanY = this.arc.spanY();
         float cx = this.arc.centerX();
-        float cy = this.arc.centerY() - this.arc.lift() * 0.5f;
+        float cy = this.arc.centerY() - Math.max(this.arc.lift(), 0.0f) * 0.5f;
         float x0 = cx - spanX;
         float y0 = cy - spanY;
         float x1 = cx + spanX;

@@ -32,6 +32,7 @@ implements BasicSimulation {
             for (int i = 0; i < partCount; ++i) {
                 Point point = new Point();
                 point.position.y = -i;
+                point.prevPosition.copy(point.position);
                 point.locked = i == 0;
                 this.points.add(point);
                 if (i <= 0) continue;
@@ -44,6 +45,9 @@ implements BasicSimulation {
 
     @Override
     public void simulate() {
+        if (this.points.isEmpty()) {
+            return;
+        }
         this.applyGravity();
         this.preventClipping();
         this.applyMotion();
@@ -195,6 +199,9 @@ implements BasicSimulation {
 
     @Override
     public void applyMovement(Vector3 movement) {
+        if (this.points.isEmpty()) {
+            return;
+        }
         this.points.get((int)0).prevPosition.copy(this.points.get((int)0).position);
         this.points.get((int)0).position.add(movement);
     }

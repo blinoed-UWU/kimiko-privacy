@@ -144,6 +144,9 @@ public final class MsdfFont {
         while (i < text.length()) {
             int cp = text.codePointAt(i);
             i += Character.charCount(cp);
+            if (cp == 13) {
+                continue;
+            }
             if (cp == 10) {
                 maxWidth = Math.max(maxWidth, cursor);
                 cursor = 0.0f;
@@ -165,7 +168,8 @@ public final class MsdfFont {
         if (text == null || text.isEmpty()) {
             return new float[]{0.0f, 0.0f, 0.0f, 0.0f};
         }
-        float ascent = this.ascender * size;
+        float baseline = this.ascender * size;
+        float lineStep = this.lineHeight * size;
         float left = Float.MAX_VALUE;
         float right = -3.4028235E38f;
         float top = Float.MAX_VALUE;
@@ -177,7 +181,12 @@ public final class MsdfFont {
         while (i < text.length()) {
             int cp = text.codePointAt(i);
             i += Character.charCount(cp);
+            if (cp == 13) {
+                continue;
+            }
             if (cp == 10) {
+                penX = 0.0f;
+                baseline += lineStep;
                 prev = -1;
                 continue;
             }
@@ -188,8 +197,8 @@ public final class MsdfFont {
             if (glyph.drawable()) {
                 left = Math.min(left, penX + glyph.planeLeft() * size);
                 right = Math.max(right, penX + glyph.planeRight() * size);
-                top = Math.min(top, ascent - glyph.planeTop() * size);
-                bottom = Math.max(bottom, ascent - glyph.planeBottom() * size);
+                top = Math.min(top, baseline - glyph.planeTop() * size);
+                bottom = Math.max(bottom, baseline - glyph.planeBottom() * size);
                 any = true;
             }
             penX += glyph.advance() * size;

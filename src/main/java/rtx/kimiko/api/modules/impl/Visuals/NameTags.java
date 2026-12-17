@@ -148,6 +148,8 @@ extends Module {
     private long frameDeltaMs = 1L;
     private boolean lastNameConfident;
     private boolean underHandDrawn;
+    @Nullable
+    private ClientWorld lastWorld;
     private static final boolean UNDER_HAND = NameTags.class.isAnnotationPresent(RenderUnderHand.class);
     @NotNull
     private static final String HEART_GLYPH = "A";
@@ -207,10 +209,14 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        this.lastWorld = null;
+        this.underHandDrawn = false;
         this.tags.clear();
         this.tagPool.clear();
         this.tagIndex = 0;
         this.visibilityCache.clear();
+        hideMemo.clear();
+        NameTags.Companion.resetHologramFrame();
     }
 
     private final Tag obtainTag() {
@@ -237,6 +243,22 @@ extends Module {
         ClientPlayerEntity player = this.mc.player;
         ClientWorld level = this.mc.world;
         if (player == null || level == null) {
+            this.lastWorld = null;
+            this.visibilityCache.clear();
+            hideMemo.clear();
+            return;
+        }
+        if (this.lastWorld != level) {
+            this.lastWorld = level;
+            this.visibilityCache.clear();
+            hideMemo.clear();
+        }
+        Matrix4f positionMatrix = event.getPositionMatrix();
+        Matrix4f projectionMatrix = event.getProjectionMatrix();
+        if (positionMatrix == null || projectionMatrix == null) {
+            return;
+        }
+        if (event.getCamera() == null && this.mc.gameRenderer == null) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -248,8 +270,6 @@ extends Module {
         Vec3d cameraPos = vec3d2;
         float screenWidth = Position.Companion.screenWidth();
         float screenHeight = Position.Companion.screenHeight();
-        Matrix4f positionMatrix = event.getPositionMatrix();
-        Matrix4f projectionMatrix = event.getProjectionMatrix();
         boolean health = this.showHealth.getValue();
         boolean badgeEnabled = Globals.Companion.tagsBadge();
         float userScale = this.scale.getFloat();
@@ -274,7 +294,7 @@ extends Module {
             if (projected == null) continue;
             float screenX = (projected.x / projected.w * 0.5f + 0.5f) * screenWidth;
             float screenY = (1.0f - (projected.y / projected.w * 0.5f + 0.5f)) * screenHeight;
-            if (Float.isNaN(screenX) || Float.isNaN(screenY) || cache2 == null) continue;
+            if (!Float.isFinite(screenX) || !Float.isFinite(screenY) || cache2 == null) continue;
             Text cached = cache2.getResolvedName();
             Text displayName = null;
             if (cached != null && now - cache2.getResolvedAtMs() < 500L) {
@@ -521,6 +541,9 @@ extends Module {
             return;
         }
         DrawContext graphics = event.getGraphics();
+        if (graphics == null) {
+            return;
+        }
         for (Tag tag : this.tags) {
             boolean scaled;
             boolean bl = scaled = !NameTags.Companion.isSettled(tag);
@@ -528,9 +551,21 @@ extends Module {
                 float originX = tag.getBoxX() + tag.getBoxWidth() * 0.5f;
                 float originY = tag.getBoxY() + tag.getBoxHeight() * 0.5f;
                 graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(originX, originY);
-                graphics.getMatrices().scale(tag.getScale(), tag.getScale());
-                graphics.getMatrices().translate(-originX, -originY);
+                try {
+                    graphics.getMatrices().translate(originX, originY);
+                    graphics.getMatrices().scale(tag.getScale(), tag.getScale());
+                    graphics.getMatrices().translate(-originX, -originY);
+                    Render2D.beginFrame(graphics);
+                    this.drawTagBackground(tag);
+                    Render2D.flush();
+                    Render2D.beginFrame(graphics);
+                    this.drawTagText(graphics, tag);
+                    Render2D.flush();
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                }
+                continue;
             }
             Render2D.beginFrame(graphics);
             this.drawTagBackground(tag);
@@ -538,8 +573,6 @@ extends Module {
             Render2D.beginFrame(graphics);
             this.drawTagText(graphics, tag);
             Render2D.flush();
-            if (!scaled) continue;
-            graphics.getMatrices().popMatrix();
         }
     }
 
@@ -577,15 +610,19 @@ extends Module {
             } else {
                 float gis = Render2DCoordinateSpace.guiIndependentScale();
                 graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().scale(gis, gis);
-                graphics.getMatrices().translate(cursor, nameY + 1.0f);
-                graphics.getMatrices().scale(seg.getNativeScale(), seg.getNativeScale());
-                if (seg.getNativeFont() == null || Intrinsics.areEqual((Object)seg.getNativeFont(), (Object)DEFAULT_FONT)) {
-                    graphics.drawText(font, seg.getText(), 0, 0, color, false);
-                } else {
-                    graphics.drawText(font, (Text)Text.literal((String)seg.getText()).setStyle(Style.EMPTY.withFont(seg.getNativeFont())), 0, 0, color, false);
+                try {
+                    graphics.getMatrices().scale(gis, gis);
+                    graphics.getMatrices().translate(cursor, nameY + 1.0f);
+                    graphics.getMatrices().scale(seg.getNativeScale(), seg.getNativeScale());
+                    if (seg.getNativeFont() == null || Intrinsics.areEqual((Object)seg.getNativeFont(), (Object)DEFAULT_FONT)) {
+                        graphics.drawText(font, seg.getText(), 0, 0, color, false);
+                    } else {
+                        graphics.drawText(font, (Text)Text.literal((String)seg.getText()).setStyle(Style.EMPTY.withFont(seg.getNativeFont())), 0, 0, color, false);
+                    }
                 }
-                graphics.getMatrices().popMatrix();
+                finally {
+                    graphics.getMatrices().popMatrix();
+                }
             }
             cursor += seg.getWidth();
         }

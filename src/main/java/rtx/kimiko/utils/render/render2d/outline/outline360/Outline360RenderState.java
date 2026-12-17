@@ -38,17 +38,24 @@ implements SimpleGuiElementRenderState {
     private final BuiltOutline360 outline;
     @NotNull
     private final Matrix3x2f pose;
-    @NotNull
+    @Nullable
+    private final ScreenRect scissorArea;
+    @Nullable
     private final ScreenRect bounds;
 
     public Outline360RenderState(@NotNull Matrix3x2f pose, @NotNull BuiltOutline360 outline) {
+        this(pose, outline, null);
+    }
+
+    public Outline360RenderState(@NotNull Matrix3x2f pose, @NotNull BuiltOutline360 outline, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
         Intrinsics.checkNotNullParameter((Object)outline, (String)"outline");
         this.outline = outline;
         this.pose = PoseCache.snapshot(pose);
+        this.scissorArea = scissorArea;
         ScreenRect screenRect2 = new ScreenRect(Math.round(this.outline.x()), Math.round(this.outline.y()), Math.round(this.outline.width()), Math.round(this.outline.height())).transformEachVertex((Matrix3x2fc)this.pose);
         Intrinsics.checkNotNullExpressionValue((Object)screenRect2, (String)"transformMaxBounds(...)");
-        this.bounds = screenRect2;
+        this.bounds = scissorArea != null ? scissorArea.intersection(screenRect2) : screenRect2;
     }
 
     public void setupVertices(@NotNull VertexConsumer consumer) {
@@ -85,7 +92,7 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect scissorArea() {
-        return null;
+        return this.scissorArea;
     }
 
     @Nullable

@@ -73,6 +73,7 @@ extends UiBatch<RadialGlassEntry> {
         Intrinsics.checkNotNullParameter((Object)item, (String)"item");
         BlurCapture blurCapture = item.getCapture();
         if (blurCapture == null) {
+            writer.putVec4("capture", 0.0f, 0.0f, 0.0f, 0.0f);
             return;
         }
         BlurCapture capture = blurCapture;

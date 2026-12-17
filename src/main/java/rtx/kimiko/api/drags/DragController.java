@@ -137,21 +137,33 @@ public final class DragController {
     }
 
     public final void setTargetX(float x) {
+        if (!Float.isFinite(x)) {
+            return;
+        }
         this.xPos = x;
         this.desiredX = x;
     }
 
     public final void setTargetY(float y) {
+        if (!Float.isFinite(y)) {
+            return;
+        }
         this.yPos = y;
         this.desiredY = y;
     }
 
     public final void adjustX(float delta) {
+        if (!Float.isFinite(delta)) {
+            return;
+        }
         this.xPos += delta;
         this.desiredX += delta;
     }
 
     public final void adjustY(float delta) {
+        if (!Float.isFinite(delta)) {
+            return;
+        }
         this.yPos += delta;
         this.desiredY += delta;
     }
@@ -480,8 +492,8 @@ public final class DragController {
                 return 0.0f;
             }
             float phase = this.pulsePhase();
-            float tri = phase > 0.5f ? 1.0f - phase : phase;
-            float eased = tri < 0.5f ? 4.0f * tri * tri * tri : (float)(1.0 - Math.pow(-2.0 * (double)(tri *= 2.0f) + 2.0, 3.0) / 2.0);
+            float tri = (phase > 0.5f ? 1.0f - phase : phase) * 2.0f;
+            float eased = tri < 0.5f ? 4.0f * tri * tri * tri : (float)(1.0 - Math.pow(-2.0 * (double)tri + 2.0, 3.0) / 2.0);
             return eased * eased;
         }
 

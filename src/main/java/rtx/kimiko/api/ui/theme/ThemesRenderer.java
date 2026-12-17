@@ -178,6 +178,9 @@ public final class ThemesRenderer {
 
     public final void render(@NotNull DrawContext g, float x, float y, float w, float alpha, float slideAlpha, float dt) {
         Intrinsics.checkNotNullParameter((Object)g, (String)"g");
+        if (this.transitioning && this.fadeOutTime > 0.0f) {
+            this.fadeOutTime = Math.max(0.0f, this.fadeOutTime - dt);
+        }
         float factor = 1.0f - (float)Math.exp(-dt * 14.0f);
         this.scroll += (this.scrollTarget - this.scroll) * factor;
         if (Math.abs(this.scrollTarget - this.scroll) < 0.05f) {
@@ -209,166 +212,180 @@ public final class ThemesRenderer {
         float c2x = c1x + colW + gap;
         float scrollAreaH = CONTENT_HEIGHT;
         Render2D.pushScissor(g, listX, listY, listW, scrollAreaH);
-        RoundedScissor.push(g, listX, listY, listW, scrollAreaH, 0.0f, 12.0f, 12.0f, 0.0f);
-        float mx = Position.Companion.mouseX();
-        float my = Position.Companion.mouseY();
-        float slideOff = (1.0f - slideAlpha) * 8.0f;
-        boolean interactive = UI.Companion.isOpen();
-        boolean mouseInList = interactive && mx >= listX && mx <= listX + listW && my >= listY && my <= listY + scrollAreaH;
-        float hoverFactor = interactive ? 1.0f - (float)Math.exp(-dt * 16.0f) : 0.0f;
-        Theme[] themes = Theme.values();
-        if (this.cardThemes.length < themes.length) {
-            this.cardThemes = new Theme[themes.length];
-            this.cardParams = new float[themes.length * 9];
-        }
-        this.cardCount = 0;
-        for (int idx = 0; idx < themes.length; ++idx) {
-            float contBot2;
-            float bot;
-            Object object;
-Map $this$getOrPut$iv = this.selectAnims;
-            float rowAppear;
-            Theme theme = themes[idx];
-            int col = idx % 2;
-            int row = idx / 2;
-            cx = col == 0 ? c1x : c2x;
-            cy = listY + pad + (float)row * (35.0f + gap) + slideOff - this.scroll;
-            boolean hovered = mouseInList && mx >= cx && mx <= cx + colW && my >= cy && my <= cy + 35.0f;
-            Float f = this.hoverAnims.get((Object)theme);
-            float hoverT = f != null ? f.floatValue() : 0.0f;
-            hoverT += ((hovered ? 1.0f : 0.0f) - hoverT) * hoverFactor;
-            this.hoverAnims.put(theme, Float.valueOf(hoverT));
-            if (cy + 35.0f < listY - (float)5 || cy > listY + scrollAreaH + (float)5) continue;
-            float f2 = rowAppear = animateAppear ? this.rowAppear(row) : 1.0f;
-            if (rowAppear < 0.001f) continue;
-            float settleT = Math.min(1.0f, rowAppear / 0.6f);
-            float presence = settleT * settleT;
-            float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
-            float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
-            cy += (1.0f - settleT) * 6.0f;
-            boolean cardAppearing = rowAppear < 0.999f;
-            boolean compositeCard = this.appearComposite && cardAppearing;
-            float ma = alpha * (!cardAppearing || compositeCard ? 1.0f : presence);
-            if (cardAppearing && compositeCard && this.cardBlurCount < 32) {
-                int off = this.cardBlurCount * 6;
-                this.cardBlurRects[off] = cx;
-                this.cardBlurRects[off + 1] = cy;
-                this.cardBlurRects[off + 2] = colW;
-                this.cardBlurRects[off + 3] = 35.0f;
-                this.cardBlurRects[off + 4] = presence;
-                this.cardBlurRects[off + 5] = blurPhase;
-                int n = this.cardBlurCount;
-                this.cardBlurCount = n + 1;
-                this.cardBlurMaxPhase = Math.max(this.cardBlurMaxPhase, blurPhase);
-            }
-            Map<Theme, Decelerate> map = this.selectAnims;
-            Theme key$iv = theme;
-            boolean $i$f$getOrPut = false;
-            Object value$iv = $this$getOrPut$iv.get((Object)key$iv);
-            if (value$iv == null) {
-                boolean bl = false;
-                Decelerate answer$iv = ThemesRenderer.Companion.createAnim(220);
-                $this$getOrPut$iv.put(key$iv, answer$iv);
-                object = answer$iv;
-            } else {
-                object = value$iv;
-            }
-            Decelerate sel = (Decelerate)object;
-            sel.setDirection(theme == ThemeManager.current() ? Direction.FORWARDS : Direction.BACKWARDS);
-            Double d = sel.getOutput();
-            float st = (float)(d != null ? d : 0.0);
-            float rbr = 6.0f;
-            if (col == 1 && (bot = cy + 35.0f) > (contBot2 = listY + scrollAreaH) - 16.0f) {
-                float t = ThemesRenderer.Companion.clamp((bot - (contBot2 - 16.0f)) / 16.0f, 0.0f, 1.0f);
-                rbr = 6.0f + 6.0f * t;
-            }
-            int base = this.cardCount * 9;
-            this.cardThemes[this.cardCount] = theme;
-            this.cardParams[base] = cx;
-            this.cardParams[base + 1] = cy;
-            this.cardParams[base + 2] = rbr;
-            this.cardParams[base + 3] = ma;
-            this.cardParams[base + 4] = hoverT;
-            this.cardParams[base + 5] = st;
-            this.cardParams[base + 6] = Math.max(hoverT, st * 0.65f);
-            this.cardParams[base + 7] = cardAppearing ? 0.85f + 0.15f * settleT : 1.0f;
-            this.cardParams[base + 8] = cardAppearing ? 1.0f : 0.0f;
-            this.cardCount++;
-        }
-        for (int pass = 0; pass < 3; ++pass) {
-            int n = this.cardCount;
-            for (int card = 0; card < n; ++card) {
-                boolean appearing;
-                int base = card * 9;
-                Theme theme = this.cardThemes[card];
-                cx = this.cardParams[base];
-                cy = this.cardParams[base + 1];
-                float rbr = this.cardParams[base + 2];
-                float ma = this.cardParams[base + 3];
-                float hoverT = this.cardParams[base + 4];
-                float st = this.cardParams[base + 5];
-                boolean bl = appearing = this.cardParams[base + 8] > 0.5f;
-                if (appearing) {
-                    float cardScale = this.cardParams[base + 7];
-                    float ox = cx + colW * 0.5f;
-                    float oy = cy + 17.5f;
-                    g.getMatrices().pushMatrix();
-                    g.getMatrices().translate(ox, oy);
-                    g.getMatrices().scale(cardScale, cardScale);
-                    g.getMatrices().translate(-ox, -oy);
+        float maxScroll = 0.0f;
+        try {
+            RoundedScissor.push(g, listX, listY, listW, scrollAreaH, 0.0f, 12.0f, 12.0f, 0.0f);
+            try {
+                float mx = Position.Companion.mouseX();
+                float my = Position.Companion.mouseY();
+                float slideOff = (1.0f - slideAlpha) * 8.0f;
+                boolean interactive = UI.Companion.isOpen();
+                boolean mouseInList = interactive && mx >= listX && mx <= listX + listW && my >= listY && my <= listY + scrollAreaH;
+                float hoverFactor = interactive ? 1.0f - (float)Math.exp(-dt * 16.0f) : 0.0f;
+                Theme[] themes = Theme.values();
+                if (this.cardThemes.length < themes.length) {
+                    this.cardThemes = new Theme[themes.length];
+                    this.cardParams = new float[themes.length * 9];
                 }
-                switch (pass) {
-                    case 0: {
-                        RectUtil.drawGlassCard(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, ma, this.cardParams[base + 6]);
-                        Render2D.rect(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma));
-                        if (st > 0.01f) {
-                            int gA = theme.gradientA();
-                            int gB = theme.gradientB();
-                            Render2D.rect(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, ThemeManager.rgba(gA, 22.0f * st * ma), ThemeManager.rgba(gB, 22.0f * st * ma), ThemeManager.rgba(gB, 22.0f * st * ma), ThemeManager.rgba(gA, 22.0f * st * ma));
-                        }
-                        Unit unit = Unit.INSTANCE;
-                        break;
+                this.cardCount = 0;
+                for (int idx = 0; idx < themes.length; ++idx) {
+                    float contBot2;
+                    float bot;
+                    Object object;
+                    Map $this$getOrPut$iv = this.selectAnims;
+                    float rowAppear;
+                    Theme theme = themes[idx];
+                    int col = idx % 2;
+                    int row = idx / 2;
+                    cx = col == 0 ? c1x : c2x;
+                    cy = listY + pad + (float)row * (35.0f + gap) + slideOff - this.scroll;
+                    boolean hovered = mouseInList && mx >= cx && mx <= cx + colW && my >= cy && my <= cy + 35.0f;
+                    Float f = this.hoverAnims.get((Object)theme);
+                    float hoverT = f != null ? f.floatValue() : 0.0f;
+                    hoverT += ((hovered ? 1.0f : 0.0f) - hoverT) * hoverFactor;
+                    this.hoverAnims.put(theme, Float.valueOf(hoverT));
+                    if (cy + 35.0f < listY - (float)5 || cy > listY + scrollAreaH + (float)5) continue;
+                    float f2 = rowAppear = animateAppear ? this.rowAppear(row) : 1.0f;
+                    if (rowAppear < 0.001f) continue;
+                    float settleT = Math.min(1.0f, rowAppear / 0.6f);
+                    float presence = settleT * settleT;
+                    float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
+                    float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
+                    cy += (1.0f - settleT) * 6.0f;
+                    boolean cardAppearing = rowAppear < 0.999f;
+                    boolean compositeCard = this.appearComposite && cardAppearing;
+                    float ma = alpha * (!cardAppearing || compositeCard ? 1.0f : presence);
+                    if (cardAppearing && compositeCard && this.cardBlurCount < 32) {
+                        int off = this.cardBlurCount * 6;
+                        this.cardBlurRects[off] = cx;
+                        this.cardBlurRects[off + 1] = cy;
+                        this.cardBlurRects[off + 2] = colW;
+                        this.cardBlurRects[off + 3] = 35.0f;
+                        this.cardBlurRects[off + 4] = presence;
+                        this.cardBlurRects[off + 5] = blurPhase;
+                        int n = this.cardBlurCount;
+                        this.cardBlurCount = n + 1;
+                        this.cardBlurMaxPhase = Math.max(this.cardBlurMaxPhase, blurPhase);
                     }
-                    case 1: {
-                        int gA = theme.gradientA();
-                        int gB = theme.gradientB();
-                        int idleTop = ThemeManager.rgba(0xFFFFFF, (30.0f + 22.0f * hoverT) * ma);
-                        int idleBottom = ThemeManager.rgba(0xFFFFFF, (10.0f + 8.0f * hoverT) * ma);
-                        int outTop = ThemeManager.mix(idleTop, ThemeManager.rgba(gA, 78.0f * ma), st);
-                        int outBottom = ThemeManager.mix(idleBottom, ThemeManager.rgba(gB, 52.0f * ma), st);
-                        Render2D.outline(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, 0.6f, outTop, outTop, outBottom, outBottom);
-                        if (st > 0.01f) {
-                            float dotX = cx + colW - 9.5f;
-                            Render2D.rect(dotX, cy + 8.5f, 3.5f, 3.5f, 1.75f, ThemeManager.rgba(theme.accentBrightRgb(), (float)220 * st * ma));
-                        }
-                        int[] swatches = theme.palette().length >= 2 ? theme.palette() : theme.shades();
-                        float swatchSize = 9.0f;
-                        float swatchGap = 3.0f;
-                        float swY = cy + 35.0f - swatchSize - 7.0f;
-                        int swatchCount = Math.min(swatches.length, 5);
-                        for (int sw = 0; sw < swatchCount; ++sw) {
-                            float swX = cx + (float)8 + (float)sw * (swatchSize + swatchGap);
-                            Render2D.rect(swX, swY, swatchSize, swatchSize, 3.0f, ThemeManager.rgba(swatches[sw], (float)235 * ma));
-                        }
-                        Unit unit = Unit.INSTANCE;
-                        break;
+                    Map<Theme, Decelerate> map = this.selectAnims;
+                    Theme key$iv = theme;
+                    boolean $i$f$getOrPut = false;
+                    Object value$iv = $this$getOrPut$iv.get((Object)key$iv);
+                    if (value$iv == null) {
+                        boolean bl = false;
+                        Decelerate answer$iv = ThemesRenderer.Companion.createAnim(220);
+                        $this$getOrPut$iv.put(key$iv, answer$iv);
+                        object = answer$iv;
+                    } else {
+                        object = value$iv;
                     }
-                    default: {
-                        Fonts.MEDIUM.draw(theme.displayName(), cx + (float)8, cy + 6.5f, 7.0f, ThemeManager.rgba(0xFFFFFF, ((float)185 + (float)35 * hoverT + (float)35 * st) * ma));
-                        Unit unit = Unit.INSTANCE;
+                    Decelerate sel = (Decelerate)object;
+                    sel.setDirection(theme == ThemeManager.current() ? Direction.FORWARDS : Direction.BACKWARDS);
+                    Double d = sel.getOutput();
+                    float st = (float)(d != null ? d : 0.0);
+                    float rbr = 6.0f;
+                    if (col == 1 && (bot = cy + 35.0f) > (contBot2 = listY + scrollAreaH) - 16.0f) {
+                        float t = ThemesRenderer.Companion.clamp((bot - (contBot2 - 16.0f)) / 16.0f, 0.0f, 1.0f);
+                        rbr = 6.0f + 6.0f * t;
+                    }
+                    int base = this.cardCount * 9;
+                    this.cardThemes[this.cardCount] = theme;
+                    this.cardParams[base] = cx;
+                    this.cardParams[base + 1] = cy;
+                    this.cardParams[base + 2] = rbr;
+                    this.cardParams[base + 3] = ma;
+                    this.cardParams[base + 4] = hoverT;
+                    this.cardParams[base + 5] = st;
+                    this.cardParams[base + 6] = Math.max(hoverT, st * 0.65f);
+                    this.cardParams[base + 7] = cardAppearing ? 0.85f + 0.15f * settleT : 1.0f;
+                    this.cardParams[base + 8] = cardAppearing ? 1.0f : 0.0f;
+                    this.cardCount++;
+                }
+                for (int pass = 0; pass < 3; ++pass) {
+                    int n = this.cardCount;
+                    for (int card = 0; card < n; ++card) {
+                        boolean appearing;
+                        int base = card * 9;
+                        Theme theme = this.cardThemes[card];
+                        cx = this.cardParams[base];
+                        cy = this.cardParams[base + 1];
+                        float rbr = this.cardParams[base + 2];
+                        float ma = this.cardParams[base + 3];
+                        float hoverT = this.cardParams[base + 4];
+                        float st = this.cardParams[base + 5];
+                        boolean bl = appearing = this.cardParams[base + 8] > 0.5f;
+                        if (appearing) {
+                            float cardScale = this.cardParams[base + 7];
+                            float ox = cx + colW * 0.5f;
+                            float oy = cy + 17.5f;
+                            g.getMatrices().pushMatrix();
+                            g.getMatrices().translate(ox, oy);
+                            g.getMatrices().scale(cardScale, cardScale);
+                            g.getMatrices().translate(-ox, -oy);
+                        }
+                        try {
+                            switch (pass) {
+                                case 0: {
+                                    RectUtil.drawGlassCard(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, ma, this.cardParams[base + 6]);
+                                    Render2D.rect(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma));
+                                    if (st > 0.01f) {
+                                        int gA = theme.gradientA();
+                                        int gB = theme.gradientB();
+                                        Render2D.rect(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, ThemeManager.rgba(gA, 22.0f * st * ma), ThemeManager.rgba(gB, 22.0f * st * ma), ThemeManager.rgba(gB, 22.0f * st * ma), ThemeManager.rgba(gA, 22.0f * st * ma));
+                                    }
+                                    Unit unit = Unit.INSTANCE;
+                                    break;
+                                }
+                                case 1: {
+                                    int gA = theme.gradientA();
+                                    int gB = theme.gradientB();
+                                    int idleTop = ThemeManager.rgba(0xFFFFFF, (30.0f + 22.0f * hoverT) * ma);
+                                    int idleBottom = ThemeManager.rgba(0xFFFFFF, (10.0f + 8.0f * hoverT) * ma);
+                                    int outTop = ThemeManager.mix(idleTop, ThemeManager.rgba(gA, 78.0f * ma), st);
+                                    int outBottom = ThemeManager.mix(idleBottom, ThemeManager.rgba(gB, 52.0f * ma), st);
+                                    Render2D.outline(cx, cy, colW, 35.0f, 6.0f, 6.0f, rbr, 6.0f, 0.6f, outTop, outTop, outBottom, outBottom);
+                                    if (st > 0.01f) {
+                                        float dotX = cx + colW - 9.5f;
+                                        Render2D.rect(dotX, cy + 8.5f, 3.5f, 3.5f, 1.75f, ThemeManager.rgba(theme.accentBrightRgb(), (float)220 * st * ma));
+                                    }
+                                    int[] swatches = theme.palette().length >= 2 ? theme.palette() : theme.shades();
+                                    float swatchSize = 9.0f;
+                                    float swatchGap = 3.0f;
+                                    float swY = cy + 35.0f - swatchSize - 7.0f;
+                                    int swatchCount = Math.min(swatches.length, 5);
+                                    for (int sw = 0; sw < swatchCount; ++sw) {
+                                        float swX = cx + (float)8 + (float)sw * (swatchSize + swatchGap);
+                                        Render2D.rect(swX, swY, swatchSize, swatchSize, 3.0f, ThemeManager.rgba(swatches[sw], (float)235 * ma));
+                                    }
+                                    Unit unit = Unit.INSTANCE;
+                                    break;
+                                }
+                                default: {
+                                    Fonts.MEDIUM.draw(theme.displayName(), cx + (float)8, cy + 6.5f, 7.0f, ThemeManager.rgba(0xFFFFFF, ((float)185 + (float)35 * hoverT + (float)35 * st) * ma));
+                                    Unit unit = Unit.INSTANCE;
+                                }
+                            }
+                        }
+                        finally {
+                            if (appearing) {
+                                g.getMatrices().popMatrix();
+                            }
+                        }
                     }
                 }
-                if (!appearing) continue;
-                g.getMatrices().popMatrix();
+                int rows = (themes.length + 1) / 2;
+                this.contentH = (float)rows * (35.0f + gap) - gap;
+                maxScroll = Math.max(0.0f, this.contentH - scrollAreaH + pad * (float)2);
+                this.scrollTarget = ThemesRenderer.Companion.clamp(this.scrollTarget, 0.0f, maxScroll);
+                this.scroll = ThemesRenderer.Companion.clamp(this.scroll, 0.0f, maxScroll);
+            }
+            finally {
+                RoundedScissor.pop();
             }
         }
-        int rows = (themes.length + 1) / 2;
-        this.contentH = (float)rows * (35.0f + gap) - gap;
-        float maxScroll = Math.max(0.0f, this.contentH - scrollAreaH + pad * (float)2);
-        this.scrollTarget = ThemesRenderer.Companion.clamp(this.scrollTarget, 0.0f, maxScroll);
-        this.scroll = ThemesRenderer.Companion.clamp(this.scroll, 0.0f, maxScroll);
-        RoundedScissor.pop();
-        Render2D.popScissor(g);
+        finally {
+            Render2D.popScissor(g);
+        }
         this.renderScrollBar(listX, listY, listW, scrollAreaH, maxScroll, alpha);
     }
 

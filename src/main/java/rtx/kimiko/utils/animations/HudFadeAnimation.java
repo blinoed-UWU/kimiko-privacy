@@ -107,7 +107,8 @@ public final class HudFadeAnimation {
         MinecraftClient minecraft = minecraftClient2;
         int fps = minecraft.getCurrentFps();
         float frameDelta = fps > 0 ? 1.0f / (float)fps : 1.0f;
-        float factor = RangesKt.coerceIn((float)(frameDelta * this.speed), (float)0.0f, (float)1.0f);
+        float rawFactor = frameDelta * this.speed;
+        float factor = Float.isFinite(rawFactor) ? RangesKt.coerceIn((float)rawFactor, (float)0.0f, (float)1.0f) : 1.0f;
         return current + (destination - current) * factor;
     }
 
@@ -122,6 +123,9 @@ public final class HudFadeAnimation {
     }
 
     private final float clamp01(float value) {
+        if (!Float.isFinite(value)) {
+            return 0.0f;
+        }
         return RangesKt.coerceIn((float)value, (float)0.0f, (float)1.0f);
     }
 

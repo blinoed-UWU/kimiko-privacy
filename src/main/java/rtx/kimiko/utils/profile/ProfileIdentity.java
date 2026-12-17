@@ -164,30 +164,30 @@ public final class ProfileIdentity {
         }
         Class<ProfileIdentity> clazz = ProfileIdentity.class;
         synchronized (clazz) {
-            boolean bl = false;
             if (tokenResolved) {
                 return tokenField;
             }
-            tokenResolved = true;
-            String[] stringArray = TOKEN_FIELDS;
-            int n = 0;
-            int n2 = stringArray.length;
-            while (n < n2) {
-                String name = stringArray[n];
-                try {
-                    Field field = Profile.class.getDeclaredField(name);
-                    if (Intrinsics.areEqual(String.class, field.getType())) {
-                        field.setAccessible(true);
-                        tokenField = field;
-                        return tokenField;
+            Field resolved = null;
+            try {
+                for (String name : TOKEN_FIELDS) {
+                    try {
+                        Field field = Profile.class.getDeclaredField(name);
+                        if (Intrinsics.areEqual(String.class, field.getType())) {
+                            field.setAccessible(true);
+                            resolved = field;
+                            break;
+                        }
+                    }
+                    catch (Throwable throwable) {
+                        // empty catch block
                     }
                 }
-                catch (Throwable throwable) {
-                    // empty catch block
-                }
-                ++n;
             }
-            return null;
+            finally {
+                tokenField = resolved;
+                tokenResolved = true;
+            }
+            return resolved;
         }
     }
 

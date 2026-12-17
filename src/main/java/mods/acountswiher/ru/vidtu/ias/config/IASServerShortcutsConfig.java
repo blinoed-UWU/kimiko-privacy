@@ -21,6 +21,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
 public final class IASServerShortcutsConfig {
@@ -96,7 +97,7 @@ public final class IASServerShortcutsConfig {
             if (entry == null) continue;
             String name = IASServerShortcutsConfig.normalize(entry.name());
             String address = IASServerShortcutsConfig.normalize(entry.address());
-            String icon = IASServerShortcutsConfig.normalize(entry.icon());
+            String icon = IASServerShortcutsConfig.normalizeIcon(entry.icon());
             if (name == null || address == null || icon == null) continue;
             sanitized.add(new ShortcutEntry(name, address, icon));
         }
@@ -129,6 +130,22 @@ public final class IASServerShortcutsConfig {
         }
         String normalized = value.trim();
         return normalized.isEmpty() ? null : normalized;
+    }
+
+    private static String normalizeIcon(String value) {
+        String normalized = IASServerShortcutsConfig.normalize(value);
+        if (normalized == null) {
+            return null;
+        }
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        StringBuilder clean = new StringBuilder(lower.length());
+        for (int i = 0; i < lower.length(); ++i) {
+            char c = lower.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.' || c == '/') {
+                clean.append(c);
+            }
+        }
+        return clean.isEmpty() ? null : clean.toString();
     }
 
     @NotNull

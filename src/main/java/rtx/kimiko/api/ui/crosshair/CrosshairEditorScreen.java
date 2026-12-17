@@ -178,54 +178,63 @@ extends BaseScreen {
         Render2D.rect(-5.0f, -5.0f, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight(), 0.0f, CrosshairEditorScreen.Companion.color(0, 0, 0, 50, this.anim.dimAlpha()));
         this.anim.beginCaptureStratum(graphics);
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(cx, cy);
-        graphics.getMatrices().scale(scale, scale);
-        graphics.getMatrices().translate(-cx, -cy);
-        RectUtil.drawClientRect(x, y, 320.0f, 214.0f, 12.0f, alpha, 6.0f);
-        Fonts.SEMIBOLD.draw(I18n.tr("Редактор прицела"), x + 12.0f, y + 10.0f, 8.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 240, alpha));
-        float titleW = Fonts.SEMIBOLD.width(I18n.tr("Редактор прицела"), 8.0f);
-        Fonts.MEDIUM.draw("15\u00d715", x + 12.0f + titleW + 6.0f, y + 12.5f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 90, alpha));
-        Render2D.rect(x + 12.0f, y + 25.4f, 296.0f, 0.6f, 0.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 16, alpha));
-        RenderHelper.drawPanelBg(x + 12.0f, y + 30.0f, 172.0f, 172.0f, 8.0f, alpha);
-        float gx = this.gridX();
-        float gy = this.gridY();
-        int hoverCell = interact ? this.cellAt(mx, my) : -1;
-        int n = this.grid.length;
-        for (int i = 0; i < n; ++i) {
-            int r = i / 15;
-            int c = i % 15;
-            float gcx = gx + (float)c * 11.0f;
-            float gcy = gy + (float)r * 11.0f;
-            if (this.grid[i]) {
-                Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 235, alpha));
-            } else if (r == 7 || c == 7) {
-                Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, ClientAccent.accentFillAt(30.0f * alpha, gcx + 5.0f, gcy + 5.0f));
-            } else {
-                Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 10, alpha));
+        try {
+            graphics.getMatrices().translate(cx, cy);
+            graphics.getMatrices().scale(scale, scale);
+            graphics.getMatrices().translate(-cx, -cy);
+            RectUtil.drawClientRect(x, y, 320.0f, 214.0f, 12.0f, alpha, 6.0f);
+            Fonts.SEMIBOLD.draw(I18n.tr("Редактор прицела"), x + 12.0f, y + 10.0f, 8.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 240, alpha));
+            float titleW = Fonts.SEMIBOLD.width(I18n.tr("Редактор прицела"), 8.0f);
+            Fonts.MEDIUM.draw("15\u00d715", x + 12.0f + titleW + 6.0f, y + 12.5f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 90, alpha));
+            Render2D.rect(x + 12.0f, y + 25.4f, 296.0f, 0.6f, 0.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 16, alpha));
+            RenderHelper.drawPanelBg(x + 12.0f, y + 30.0f, 172.0f, 172.0f, 8.0f, alpha);
+            float gx = this.gridX();
+            float gy = this.gridY();
+            int hoverCell = interact ? this.cellAt(mx, my) : -1;
+            int n = this.grid.length;
+            for (int i = 0; i < n; ++i) {
+                int r = i / 15;
+                int c = i % 15;
+                float gcx = gx + (float)c * 11.0f;
+                float gcy = gy + (float)r * 11.0f;
+                if (this.grid[i]) {
+                    Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 235, alpha));
+                } else if (r == 7 || c == 7) {
+                    Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, ClientAccent.accentFillAt(30.0f * alpha, gcx + 5.0f, gcy + 5.0f));
+                } else {
+                    Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 10, alpha));
+                }
+                if (i != hoverCell) continue;
+                if (!this.grid[i]) {
+                    Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 45, alpha));
+                }
+                Render2D.outlineClient$default(gcx, gcy, 10.0f, 10.0f, 2.0f, 0.7f, ClientAccent.accentBrightAt(180.0f * alpha, gcx + 5.0f, gcy + 5.0f), 0.0f, 128, null);
             }
-            if (i != hoverCell) continue;
-            if (!this.grid[i]) {
-                Render2D.rect(gcx, gcy, 10.0f, 10.0f, 2.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 45, alpha));
+            Fonts.MEDIUM.draw(I18n.tr("Превью"), rx, y + 30.0f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 130, alpha));
+            RenderHelper.drawPanelBg(rx, y + 39.0f, 112.0f, 50.0f, 8.0f, alpha);
+            if (alpha > 0.55f) {
+                float pcy = y + 39.0f + 25.0f;
+                this.module.renderGridStyled(this.grid, rx + 31.0f, pcy, 1.0f, 1.0f);
+                this.module.renderGridStyled(this.grid, rx + 73.5f, pcy, 2.0f, 1.0f);
             }
-            Render2D.outlineClient$default(gcx, gcy, 10.0f, 10.0f, 2.0f, 0.7f, ClientAccent.accentBrightAt(180.0f * alpha, gcx + 5.0f, gcy + 5.0f), 0.0f, 128, null);
+            Fonts.MEDIUM.draw(I18n.tr("Симметрия"), rx, y + 97.0f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 130, alpha));
+            this.drawToggleRow(rx, y + 106.0f, I18n.tr("Зеркало X"), this.mirrorXAnim, this.mirrorX, this.hoverRow1, alpha);
+            this.drawToggleRow(rx, y + 123.0f, I18n.tr("Зеркало Y"), this.mirrorYAnim, this.mirrorY, this.hoverRow2, alpha);
+            this.drawBackLink(graphics, backX, backY, this.hoverBack, alpha);
+            this.drawButton(graphics, rx, y + 145.0f, 112.0f, 16.0f, I18n.tr("Крест"), this.hoverBtn1, alpha, null);
+            this.drawButton(graphics, rx, y + 167.0f, 112.0f, 16.0f, I18n.tr("Очистить"), this.hoverBtn2, alpha, null);
+            String hint = I18n.tr("ЛКМ — рисовать \u00b7 ПКМ — стирать");
+            float hintSize = 5.0f;
+            float hintW = Fonts.MEDIUM.width(hint, hintSize);
+            while (hintW > 112.0f && hintSize > 3.6f) {
+                hintSize -= 0.2f;
+                hintW = Fonts.MEDIUM.width(hint, hintSize);
+            }
+            Fonts.MEDIUM.draw(hint, rx + (112.0f - hintW) * 0.5f, y + 192.5f, hintSize, CrosshairEditorScreen.Companion.color(255, 255, 255, 110, alpha));
         }
-        Fonts.MEDIUM.draw(I18n.tr("Превью"), rx, y + 30.0f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 130, alpha));
-        RenderHelper.drawPanelBg(rx, y + 39.0f, 112.0f, 50.0f, 8.0f, alpha);
-        if (alpha > 0.55f) {
-            float pcy = y + 39.0f + 25.0f;
-            this.module.renderGridStyled(this.grid, rx + 31.0f, pcy, 1.0f, 1.0f);
-            this.module.renderGridStyled(this.grid, rx + 73.5f, pcy, 2.0f, 1.0f);
+        finally {
+            graphics.getMatrices().popMatrix();
         }
-        Fonts.MEDIUM.draw(I18n.tr("Симметрия"), rx, y + 97.0f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 130, alpha));
-        this.drawToggleRow(rx, y + 106.0f, I18n.tr("Зеркало X"), this.mirrorXAnim, this.mirrorX, this.hoverRow1, alpha);
-        this.drawToggleRow(rx, y + 123.0f, I18n.tr("Зеркало Y"), this.mirrorYAnim, this.mirrorY, this.hoverRow2, alpha);
-        this.drawBackLink(graphics, backX, backY, this.hoverBack, alpha);
-        this.drawButton(graphics, rx, y + 145.0f, 112.0f, 16.0f, I18n.tr("Крест"), this.hoverBtn1, alpha, null);
-        this.drawButton(graphics, rx, y + 167.0f, 112.0f, 16.0f, I18n.tr("Очистить"), this.hoverBtn2, alpha, null);
-        String hint = I18n.tr("ЛКМ — рисовать \u00b7 ПКМ — стирать");
-        float hintW = Fonts.MEDIUM.width(hint, 5.0f);
-        Fonts.MEDIUM.draw(hint, rx + (112.0f - hintW) * 0.5f, y + 192.5f, 5.0f, CrosshairEditorScreen.Companion.color(255, 255, 255, 110, alpha));
-        graphics.getMatrices().popMatrix();
     }
 
     private final void drawToggleRow(float rx, float ry, String label, UiverseSwitchAnimation toggleAnim, boolean on, float hover, float alpha) {
@@ -255,10 +264,14 @@ extends BaseScreen {
         float groupW = iconW + 3.0f + tw;
         float groupX = bx + (bw - groupW) * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(groupX + iconW, by + 5.5f);
-        graphics.getMatrices().scale(-1.0f, 1.0f);
-        Fonts.I2.msdf(icon, 0.0f, -3.5f, 6.0f, textColor);
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().translate(groupX + iconW, by + 5.5f);
+            graphics.getMatrices().scale(-1.0f, 1.0f);
+            Fonts.I2.msdf(icon, 0.0f, -3.5f, 6.0f, textColor);
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
         Fonts.MEDIUM.draw(text, groupX + iconW + 3.0f, by + (bh - 7.0f) * 0.5f, 6.0f, textColor);
     }
 
@@ -266,10 +279,14 @@ extends BaseScreen {
         int textColor = CrosshairEditorScreen.Companion.color(255, 255, 255, 150 + MathKt.roundToInt((float)(105.0f * hover)), alpha);
         float iconW = Fonts.I2.msdfWidth("G", 6.0f);
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(bx + iconW, by + 5.0f);
-        graphics.getMatrices().scale(-1.0f, 1.0f);
-        Fonts.I2.msdf("G", -2.0f, -3.0f, 6.0f, textColor);
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().translate(bx + iconW, by + 5.0f);
+            graphics.getMatrices().scale(-1.0f, 1.0f);
+            Fonts.I2.msdf("G", -2.0f, -3.0f, 6.0f, textColor);
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
         Fonts.MEDIUM.draw(I18n.tr("Назад"), bx + iconW + 5.0f, by + 1.7f, 6.0f, textColor);
     }
 
@@ -305,7 +322,7 @@ extends BaseScreen {
             String preset = Crosshair.Companion.defaultGrid();
             int n = this.grid.length;
             for (int i = 0; i < n; ++i) {
-                this.grid[i] = preset.charAt(i) == '1';
+                this.grid[i] = i < preset.length() && preset.charAt(i) == '1';
             }
             this.push();
             return true;

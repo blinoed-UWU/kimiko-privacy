@@ -57,11 +57,11 @@ extends Event {
     }
 
     public final int forward() {
-        return this.input.forward() ? 1 : (this.input.backward() ? -1 : 0);
+        return (this.input.forward() ? 1 : 0) - (this.input.backward() ? 1 : 0);
     }
 
     public final float sideways() {
-        return this.input.left() ? 1.0f : (this.input.right() ? -1.0f : 0.0f);
+        return (this.input.left() ? 1.0f : 0.0f) - (this.input.right() ? 1.0f : 0.0f);
     }
 }
 

@@ -139,6 +139,7 @@ extends Module {
     protected void onDisable() {
         RenderProfiler.stop();
         this.saveReport();
+        this.spikes.clear();
     }
 
     @EventHandler
@@ -198,8 +199,9 @@ extends Module {
         if (this.allocWindowStart == 0L) {
             this.allocWindowStart = nowMs;
         }
-        if (nowMs - this.allocWindowStart >= 1000L) {
-            this.allocRatePerSec = this.allocAccum;
+        long elapsed = nowMs - this.allocWindowStart;
+        if (elapsed >= 1000L) {
+            this.allocRatePerSec = (this.allocAccum * 1000L) / elapsed;
             this.allocAccum = 0L;
             this.allocWindowStart = nowMs;
         }
@@ -456,12 +458,9 @@ extends Module {
         long time = 0L;
         for (GarbageCollectorMXBean bean : this.gcBeans) {
             long collectionTime;
-            String string = (String) (bean.getName());
-            Locale locale = Locale.ROOT;
-            Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
-            String string2 = string.toLowerCase(locale);
-            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"toLowerCase(...)");
-            if (String.valueOf(string2).contains("concurrent") || (collectionTime = bean.getCollectionTime()) <= 0L) continue;
+            String name = bean.getName();
+            String lower = name != null ? name.toLowerCase(Locale.ROOT) : "";
+            if (lower.contains("concurrent") || (collectionTime = bean.getCollectionTime()) <= 0L) continue;
             time += collectionTime;
         }
         return time;
@@ -487,77 +486,33 @@ extends Module {
 
     @Protect(value=Level.MAX)
     private final int countParticles() {
-        int n;
-        ClientWorld clientWorld3 = this.mc.world;
-        if (clientWorld3 == null) {
+        if (this.mc.world == null || this.mc.particleManager == null) {
             return -1;
         }
-        ClientWorld level = clientWorld3;
         try {
-            Object particles;
-            Object particleEngine;
-            Field peField;
-            if (!this.reflectionResolved) {
-                this.particleEngineField = Profiler.Companion.findField(this.mc.getClass(), "particleEngine");
-                peField = this.particleEngineField;
-                if (peField != null) {
-                    peField.setAccessible(true);
-                    Object particleEngine2 = peField.get(this.mc);
-                    if (particleEngine2 != null) {
-                        Field field = this.particlesMapField = Profiler.Companion.findField(particleEngine2.getClass(), "particles");
-                        if (field != null) {
-                            field.setAccessible(true);
-                        }
-                    }
-                }
-                this.reflectionResolved = true;
+            String debug = this.mc.particleManager.getDebugString();
+            if (debug != null && !debug.isBlank()) {
+                return Integer.parseInt(debug.trim());
             }
-            Field field = this.particleEngineField;
-            if (field == null) {
-                return -1;
-            }
-            peField = field;
-            Field field2 = this.particlesMapField;
-            if (field2 == null) {
-                return -1;
-            }
-            Field pmField = field2;
-            Object object = particleEngine = peField.get(this.mc);
-            Object object2 = particles = object == null ? null : pmField.get(object);
-            if (!(particles instanceof Map)) {
-                return -1;
-            }
-            int total = 0;
-            for (Object value : ((Map)particles).values()) {
-                if (!(value instanceof Collection)) continue;
-                total += ((Collection)value).size();
-            }
-            n = total;
+            return -1;
         }
         catch (Throwable t) {
-            n = -1;
+            return -1;
         }
-        return n;
     }
 
     @Protect(value=Level.MAX)
     private final String sectionStats() {
-        String string;
-        WorldRenderer worldRenderer2 = this.mc.worldRenderer;
-        if (worldRenderer2 == null) {
+        WorldRenderer levelRenderer = this.mc.worldRenderer;
+        if (levelRenderer == null) {
             return null;
         }
-        WorldRenderer levelRenderer = worldRenderer2;
         try {
-            Object stats;
-            Method method = levelRenderer.getClass().getMethod("getSectionStatistics", new Class[0]);
-            Object object = stats = method.invoke((Object)levelRenderer, new Object[0]);
-            string = object != null ? object.toString() : null;
+            return levelRenderer.getChunksDebugString();
         }
         catch (Throwable t) {
-            string = null;
+            return null;
         }
-        return string;
     }
 
     @Protect(value=Level.MAX)
@@ -629,7 +584,7 @@ extends Module {
         }
 
         private final String truncate(String value, int maxLength) {
-            if (value.length() <= maxLength) {
+            if (maxLength <= 1 || value.length() <= maxLength) {
                 return value;
             }
             return value.substring(0, maxLength - 1) + "...";

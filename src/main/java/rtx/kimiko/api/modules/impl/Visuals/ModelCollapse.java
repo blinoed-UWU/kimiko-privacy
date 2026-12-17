@@ -87,6 +87,8 @@ implements EntityDeathWatcher.Listener {
     private final HashMap<Integer, Long> recentlyCollapsed = new HashMap();
     @NotNull
     private final HashMap<Integer, Long> provisional = new HashMap();
+    @Nullable
+    private ClientWorld lastWorld;
     @NotNull
     private final SeparatorSetting mainSeparator = (SeparatorSetting)this.register((Setting)new SeparatorSetting("Основное"));
     @NotNull
@@ -183,6 +185,11 @@ implements EntityDeathWatcher.Listener {
         }
         if (this.mc.player == null || this.mc.world == null) {
             this.resetState();
+            return;
+        }
+        if (this.lastWorld != this.mc.world) {
+            this.resetState();
+            this.lastWorld = this.mc.world;
         }
     }
 
@@ -198,6 +205,10 @@ implements EntityDeathWatcher.Listener {
         if (this.mc.player == null || this.mc.world == null) {
             this.resetState();
             return;
+        }
+        if (this.lastWorld != this.mc.world) {
+            this.resetState();
+            this.lastWorld = this.mc.world;
         }
         long now = System.currentTimeMillis();
         float partialTick = MathHelper.clamp((float)event.getPartialTicks(), (float)0.0f, (float)1.0f);
@@ -267,6 +278,7 @@ implements EntityDeathWatcher.Listener {
         this.provisional.clear();
         ModelCollapseSnapshots.clear();
         this.simulation.clear();
+        this.lastWorld = null;
     }
 
     private final ModelCollapseSimulation.Settings settings() {

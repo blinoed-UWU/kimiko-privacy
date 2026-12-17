@@ -33,14 +33,14 @@ public final class ParticleColors {
 
     @JvmStatic
     public static final int rainbow(int speed, int index, float saturation, float brightness, float alpha) {
-        int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+        int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
         int rgb = ColorEngine.rainbow(angle, saturation, brightness);
         return ColorEngine.rgba(rgb >>> 16 & 0xFF, rgb >>> 8 & 0xFF, rgb & 0xFF, Math.round(MathHelper.clamp((float)alpha, (float)0.0f, (float)1.0f) * 255.0f));
     }
 
     @JvmStatic
     public static final int fade(int speed, int index, int first, int second) {
-        int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+        int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
         angle = angle >= 180 ? 360 - angle : angle;
         return ColorEngine.lerpColor(first, second, (float)angle / 180.0f);
     }
@@ -49,7 +49,13 @@ public final class ParticleColors {
     public static final int paletteFade(int speed, int index, @NotNull int[] palette) {
         Intrinsics.checkNotNullParameter((Object)palette, (String)"palette");
         int n = palette.length;
-        int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+        if (n == 0) {
+            return -1;
+        }
+        if (n == 1) {
+            return palette[0] | 0xFF000000;
+        }
+        int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
         float f = (float)angle / 360.0f * (float)n;
         int i = (int)f % n;
         int j = (i + 1) % n;

@@ -82,7 +82,7 @@ implements AutoCloseable {
     public final Allocation allocate(int width, int height) {
         int paddedWidth = width + 2;
         int paddedHeight = height + 2;
-        if (paddedWidth > this.size || paddedHeight > this.size) {
+        if (width <= 0 || height <= 0 || 1 + paddedWidth > this.size || 1 + paddedHeight > this.size) {
             return null;
         }
         if (this.cursorX + paddedWidth > this.size) {

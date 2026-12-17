@@ -56,8 +56,10 @@ public final class LyricsService {
     @NotNull
     private static final ConcurrentHashMap<String, long[]> FAILURES;
     @NotNull
+    private static final ConcurrentHashMap<String, CompletableFuture<Lyrics>> IN_FLIGHT = new ConcurrentHashMap<>();
+    @NotNull
     private static final String VERSION = "v6";
-    private static boolean swept;
+    private static volatile boolean swept;
     private static volatile boolean transcripts;
     @NotNull
     private static final long[] RETRY_DELAYS_MS;
@@ -96,9 +98,33 @@ public final class LyricsService {
             Intrinsics.checkNotNullExpressionValue(completableFuture, (String)"completedFuture(...)");
             return completableFuture;
         }
-        CompletableFuture<Lyrics> completableFuture = CompletableFuture.supplyAsync(() -> LyricsService.request$lambda$0(key, track), WORKER);
-        Intrinsics.checkNotNullExpressionValue(completableFuture, (String)"supplyAsync(...)");
-        return completableFuture;
+        CompletableFuture<Lyrics> existing = IN_FLIGHT.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        CompletableFuture<Lyrics> created = new CompletableFuture<>();
+        CompletableFuture<Lyrics> raced = IN_FLIGHT.putIfAbsent(key, created);
+        if (raced != null) {
+            return raced;
+        }
+        try {
+            WORKER.execute(() -> {
+                try {
+                    created.complete(LyricsService.request$lambda$0(key, track));
+                }
+                catch (Throwable t) {
+                    created.complete(Lyrics.EMPTY);
+                }
+                finally {
+                    IN_FLIGHT.remove(key, created);
+                }
+            });
+        }
+        catch (Throwable t) {
+            IN_FLIGHT.remove(key, created);
+            created.complete(Lyrics.EMPTY);
+        }
+        return created;
     }
 
     @JvmStatic
@@ -107,6 +133,7 @@ public final class LyricsService {
         String key = INSTANCE.key(track);
         MEMORY.remove(key);
         FAILURES.remove(key);
+        IN_FLIGHT.remove(key);
         try {
             Files.deleteIfExists(DIRECTORY.resolve(key + ".lrc"));
         }
@@ -175,7 +202,13 @@ public final class LyricsService {
             return cached;
         }
         long started = System.currentTimeMillis();
-        String content = MediaNative.nativeFetchLyrics(track.title(), track.artist(), track.albumTitle(), track.durationSeconds());
+        String content;
+        try {
+            content = MediaNative.nativeFetchLyrics(track.title(), track.artist(), track.albumTitle(), track.durationSeconds());
+        }
+        catch (Throwable t) {
+            content = null;
+        }
         String string = content;
         MediaLog.note("client", "fetch '" + track.display() + "' took " + (System.currentTimeMillis() - started) + "ms, " + (string != null ? string.length() : 0) + " chars");
         Lyrics fetched = LyricsParser.parse(content);
@@ -219,6 +252,9 @@ public final class LyricsService {
     }
 
     private final void write(Path file, String content) {
+        if (content == null) {
+            return;
+        }
         try {
             Files.createDirectories(DIRECTORY, new FileAttribute[0]);
             Files.writeString(file, (CharSequence)content, StandardCharsets.UTF_8, new OpenOption[0]);

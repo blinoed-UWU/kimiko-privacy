@@ -168,15 +168,23 @@ implements Setting {
             DrawContext graphics = EngineFrame.getActiveGraphics();
             if (graphics != null) {
                 RoundedScissor.pushNested(graphics, px, py, w, h, h * 0.5f, h * 0.5f, h * 0.5f, h * 0.5f);
-                graphics.getMatrices().pushMatrix();
-                float originX = px + h;
-                graphics.getMatrices().translate(originX, py + h * 0.5f);
-                graphics.getMatrices().scale(safeScale, 1.0f);
-                graphics.getMatrices().translate(-originX, -(py + h * 0.5f));
-                graphics.getMatrices().translate(translateDistance * safeTranslationT, 0.0f);
-                Render2D.rect(px, py, h, h, h * 0.5f, thumbColor);
-                graphics.getMatrices().popMatrix();
-                RoundedScissor.popNested();
+                try {
+                    graphics.getMatrices().pushMatrix();
+                    try {
+                        float originX = px + h;
+                        graphics.getMatrices().translate(originX, py + h * 0.5f);
+                        graphics.getMatrices().scale(safeScale, 1.0f);
+                        graphics.getMatrices().translate(-originX, -(py + h * 0.5f));
+                        graphics.getMatrices().translate(translateDistance * safeTranslationT, 0.0f);
+                        Render2D.rect(px, py, h, h, h * 0.5f, thumbColor);
+                    }
+                    finally {
+                        graphics.getMatrices().popMatrix();
+                    }
+                }
+                finally {
+                    RoundedScissor.popNested();
+                }
             } else {
                 Render2D.rect(px, py, h, h, h * 0.5f, thumbColor);
             }

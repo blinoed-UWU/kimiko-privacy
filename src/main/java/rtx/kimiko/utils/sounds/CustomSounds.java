@@ -167,11 +167,11 @@ public final class CustomSounds {
 
     @JvmStatic
     public static final void play(@Nullable Path file, float volume, float pitch) {
-        if (file == null || audioBroken) {
+        if (file == null || audioBroken || !Float.isFinite(volume) || !Float.isFinite(pitch)) {
             return;
         }
         float gain = volume * INSTANCE.masterVolume();
-        if (gain <= 0.001f) {
+        if (!Float.isFinite(gain) || gain <= 0.001f) {
             return;
         }
         float step = RangesKt.coerceIn((float)pitch, (float)0.25f, (float)4.0f);
@@ -185,9 +185,12 @@ public final class CustomSounds {
 
     private final void submit(Voice voice) {
         while (VOICES.size() >= 8) {
-            Voice oldest;
-            Voice voice2 = oldest = VOICES.isEmpty() ? null : VOICES.get(0);
-            if (oldest != null && VOICES.remove(oldest)) continue;
+            try {
+                VOICES.remove(0);
+            }
+            catch (IndexOutOfBoundsException ignored) {
+                break;
+            }
         }
         VOICES.add(voice);
         this.ensureMixer();
@@ -269,10 +272,15 @@ public final class CustomSounds {
                     line.close();
                 } catch (Throwable ignored) {}
             }
-            if (audioBroken) {
-                VOICES.clear();
-            } else if (!VOICES.isEmpty()) {
-                this.restartMixer();
+            synchronized (this) {
+                if (mixer == Thread.currentThread()) {
+                    mixer = null;
+                }
+                if (audioBroken) {
+                    VOICES.clear();
+                } else if (!VOICES.isEmpty()) {
+                    this.ensureMixer();
+                }
             }
         }
     }
@@ -323,7 +331,11 @@ public final class CustomSounds {
     }
 
     private final Sample decode(Path file) throws Exception {
-        String string = ((Object)file.getFileName()).toString();
+        Path fileName = file.getFileName();
+        if (fileName == null) {
+            return null;
+        }
+        String string = fileName.toString();
         Locale locale = Locale.ROOT;
         Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"ROOT");
         String string2 = string.toLowerCase(locale);
@@ -415,7 +427,7 @@ public final class CustomSounds {
         short[] out = new short[outFrames * 2];
         for (int i = 0; i < outFrames; ++i) {
             double src = (double)i * ratio;
-            int i0 = (int)src;
+            int i0 = Math.min(frames - 1, (int)src);
             int i1 = Math.min(frames - 1, i0 + 1);
             float frac = (float)(src - (double)i0);
             for (int channel = 0; channel < 2; ++channel) {

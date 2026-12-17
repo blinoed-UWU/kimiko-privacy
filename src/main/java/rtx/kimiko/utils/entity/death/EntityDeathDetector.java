@@ -94,12 +94,12 @@ public final class EntityDeathDetector {
         this.recentDeathSounds = new ArrayList();
     }
 
-    public final void onAttack(@NotNull LivingEntity target) {
+    public final synchronized void onAttack(@NotNull LivingEntity target) {
         Intrinsics.checkNotNullParameter((Object)target, (String)"target");
         ((Map)this.myHits).put(target.getId(), System.currentTimeMillis());
     }
 
-    public final void onServerSound(@NotNull Identifier sound, double x, double y, double z) {
+    public final synchronized void onServerSound(@NotNull Identifier sound, double x, double y, double z) {
         Intrinsics.checkNotNullParameter((Object)sound, (String)"sound");
         String string = sound.getPath();
         Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getPath(...)");
@@ -113,7 +113,7 @@ public final class EntityDeathDetector {
         this.recentDeathSounds.add(new DeathSound(x, y, z, now));
     }
 
-    public final void onServerEntitySound(@NotNull Identifier sound, int entityId) {
+    public final synchronized void onServerEntitySound(@NotNull Identifier sound, int entityId) {
         Intrinsics.checkNotNullParameter((Object)sound, (String)"sound");
         String string = sound.getPath();
         Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getPath(...)");
@@ -123,7 +123,7 @@ public final class EntityDeathDetector {
         ((Map)this.recentEntitySounds).put(entityId, System.currentTimeMillis());
     }
 
-    public final void clear() {
+    public final synchronized void clear() {
         this.snapshots.clear();
         this.candidates.clear();
         this.myHits.clear();
@@ -135,7 +135,7 @@ public final class EntityDeathDetector {
     /*
      * WARNING - void declaration
      */
-    public final void tick(double maxDistance, boolean aggressive) {
+    public final synchronized void tick(double maxDistance, boolean aggressive) {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient minecraft = minecraftClient2;
@@ -150,7 +150,7 @@ public final class EntityDeathDetector {
             this.lastLevel = level;
         }
         long now = System.currentTimeMillis();
-        this.myHits.values().removeIf(it -> now - it > 1000L);
+        this.myHits.values().removeIf(it -> now - it > 1500L);
         this.recentEntitySounds.values().removeIf(at -> now - at > 1200L);
         this.recentDeathSounds.removeIf(sound -> now - sound.getTime() > 1200L);
         ++this.tickCounter;

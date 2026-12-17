@@ -83,9 +83,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltRectangle rectangle) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(rectangle);
-        this.flush();
+        try {
+            this.enqueue(rectangle);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltRectangle rectangle) {
@@ -137,6 +146,8 @@ implements AutoCloseable {
             srbl = RoundedScissor.radiusBottomLeft();
             sfade = RoundedScissor.fadeTop();
         } else {
+            scos = rectangle.scissorCos();
+            ssin = rectangle.scissorSin();
             sx = rectangle.scissorX();
             sy = rectangle.scissorY();
             sw = rectangle.scissorWidth();
@@ -151,7 +162,7 @@ implements AutoCloseable {
         float radiusTopRight = DefaultRectangleRenderer.Companion.clamp(rectangle.radiusTopRight(), 0.0f, maxRadius);
         float radiusBottomRight = DefaultRectangleRenderer.Companion.clamp(rectangle.radiusBottomRight(), 0.0f, maxRadius);
         float radiusBottomLeft = DefaultRectangleRenderer.Companion.clamp(rectangle.radiusBottomLeft(), 0.0f, maxRadius);
-        if (radiusTopLeft == rectangle.radiusTopLeft() && radiusTopRight == rectangle.radiusTopRight() && radiusBottomRight == rectangle.radiusBottomRight() && radiusBottomLeft == rectangle.radiusBottomLeft() && sx == rectangle.scissorX() && sy == rectangle.scissorY() && sw == rectangle.scissorWidth() && sh == rectangle.scissorHeight() && srtl == rectangle.scissorRadiusTopLeft() && srtr == rectangle.scissorRadiusTopRight() && srbr == rectangle.scissorRadiusBottomRight() && srbl == rectangle.scissorRadiusBottomLeft() && scos == rectangle.scissorCos() && ssin == rectangle.scissorSin()) {
+        if (radiusTopLeft == rectangle.radiusTopLeft() && radiusTopRight == rectangle.radiusTopRight() && radiusBottomRight == rectangle.radiusBottomRight() && radiusBottomLeft == rectangle.radiusBottomLeft() && sx == rectangle.scissorX() && sy == rectangle.scissorY() && sw == rectangle.scissorWidth() && sh == rectangle.scissorHeight() && srtl == rectangle.scissorRadiusTopLeft() && srtr == rectangle.scissorRadiusTopRight() && srbr == rectangle.scissorRadiusBottomRight() && srbl == rectangle.scissorRadiusBottomLeft() && scos == rectangle.scissorCos() && ssin == rectangle.scissorSin() && sfade == rectangle.scissorFade()) {
             return rectangle;
         }
         return new BuiltRectangle(rectangle.x(), rectangle.y(), rectangle.width(), rectangle.height(), radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, rectangle.colorTopLeft(), rectangle.colorTopRight(), rectangle.colorBottomRight(), rectangle.colorBottomLeft(), rectangle.smoothness(), sx, sy, sw, sh, srtl, srtr, srbr, srbl, rectangle.paletteMode(), rectangle.paletteTint(), rectangle.paletteAlpha(), scos, ssin, sfade);
@@ -231,10 +242,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            DefaultRectangleRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (DefaultRectangleRenderer.class) {
+                DefaultRectangleRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

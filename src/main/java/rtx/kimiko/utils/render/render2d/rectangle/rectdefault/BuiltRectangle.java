@@ -240,17 +240,17 @@ public final class BuiltRectangle {
 
     @NotNull
     public final BuiltRectangle withSmoothness(float smoothness) {
-        return new BuiltRectangle(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.colorTopLeft, this.colorTopRight, this.colorBottomRight, this.colorBottomLeft, smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, this.paletteMode, this.paletteTint, this.paletteAlpha, this.scissorCos, this.scissorSin, 0.0f, 0x4000000, null);
+        return new BuiltRectangle(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.colorTopLeft, this.colorTopRight, this.colorBottomRight, this.colorBottomLeft, smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, this.paletteMode, this.paletteTint, this.paletteAlpha, this.scissorCos, this.scissorSin, this.scissorFade);
     }
 
     @NotNull
     public final BuiltRectangle withColor(int color) {
-        return new BuiltRectangle(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, color, color, color, color, this.smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, this.paletteMode, this.paletteTint, this.paletteAlpha, this.scissorCos, this.scissorSin, 0.0f, 0x4000000, null);
+        return new BuiltRectangle(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, color, color, color, color, this.smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, this.paletteMode, this.paletteTint, this.paletteAlpha, this.scissorCos, this.scissorSin, this.scissorFade);
     }
 
     @NotNull
     public final BuiltRectangle withPaletteGradient(int mode, float tint, float alpha) {
-        return new BuiltRectangle(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.colorTopLeft, this.colorTopRight, this.colorBottomRight, this.colorBottomLeft, this.smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, mode, tint, alpha, this.scissorCos, this.scissorSin, 0.0f, 0x4000000, null);
+        return new BuiltRectangle(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.colorTopLeft, this.colorTopRight, this.colorBottomRight, this.colorBottomLeft, this.smoothness, this.scissorX, this.scissorY, this.scissorWidth, this.scissorHeight, this.scissorRadiusTopLeft, this.scissorRadiusTopRight, this.scissorRadiusBottomRight, this.scissorRadiusBottomLeft, mode, tint, alpha, this.scissorCos, this.scissorSin, this.scissorFade);
     }
 
     public final void render(@Nullable DrawContext graphics) {

@@ -56,9 +56,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltGlassOutline outline) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(outline);
-        this.flush();
+        try {
+            this.enqueue(outline);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltGlassOutline outline) {
@@ -141,10 +150,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            GlassOutlineRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (GlassOutlineRenderer.class) {
+                GlassOutlineRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

@@ -160,6 +160,7 @@ public final class HitBubblesRenderer {
         catch (Throwable throwable) {
             disabledAfterError = true;
             INSTANCE.closeTargets();
+            INSTANCE.closeUniform();
         }
     }
 
@@ -179,7 +180,6 @@ public final class HitBubblesRenderer {
         }
         catch (Throwable throwable) {
             disabledAfterError = true;
-            pipeline = null;
             this.closeUniform();
         }
     }
@@ -190,7 +190,7 @@ public final class HitBubblesRenderer {
             return false;
         }
         GpuDevice device = gpuDevice;
-        if (sceneCopyTexture != null && sceneWidth == width && sceneHeight == height) {
+        if (sceneCopyTexture != null && !sceneCopyTexture.isClosed() && sceneCopyTextureView != null && !sceneCopyTextureView.isClosed() && sceneWidth == width && sceneHeight == height) {
             return true;
         }
         this.closeTargets();

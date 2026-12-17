@@ -130,7 +130,7 @@ extends Command {
         if (args.length >= 4 && args[0].equalsIgnoreCase("add")) {
             return new TabCompleteHelper().append(KeyHelper.getAllKeyNames().toArray(new String[0])).filterPrefix(args[args.length - 1]).stream();
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("remove")) {
+        if (args.length == 2 && (args[0].equalsIgnoreCase("remove") || args[0].equalsIgnoreCase("del") || args[0].equalsIgnoreCase("delete"))) {
             return new TabCompleteHelper().append(MacroRepository.Companion.getInstance().getMacroNames().toArray(new String[0])).filterPrefix(args[1]).stream();
         }
         return Stream.empty();

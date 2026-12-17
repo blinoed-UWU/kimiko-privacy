@@ -107,9 +107,17 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltText text) {
+        if (this.activeGraphics != null) {
+            this.submit(graphics, text);
+            return;
+        }
         this.beginFrame(graphics);
-        this.enqueue(text);
-        this.flush();
+        try {
+            this.enqueue(text);
+        }
+        finally {
+            this.flush();
+        }
     }
 
     public final void flush() {
@@ -179,12 +187,16 @@ implements AutoCloseable {
                 if (page.glyphs().isEmpty()) continue;
                 FrameBatchKey key = new FrameBatchKey(guiState, layerSerial, page.page(), poseKey, scissorArea, pipeline);
                 TextRenderState state = this.frameBatches.get(key);
+                boolean isNewState = false;
                 if (state == null) {
                     state = new TextRenderState(pose, page.page(), scissorArea, pipeline);
                     ((Map)this.frameBatches).put(key, state);
-                    guiState.addPreparedTextElement((SimpleGuiElementRenderState)state);
+                    isNewState = true;
                 }
                 state.add(page.glyphs(), normalized.x(), normalized.y(), normalized.colorTopLeft(), normalized.colorTopRight(), normalized.colorBottomRight(), normalized.colorBottomLeft(), normalized.rotationDegrees(), normalized.rotationOriginX(), normalized.rotationOriginY(), normalized.fadeLeft(), normalized.fadeRight(), normalized.fadeLeftX(), normalized.fadeRightX(), normalized.fadeWidth(), normalized.fadeLeftStrength(), normalized.fadeRightStrength(), normalized.snapOrigin());
+                if (isNewState) {
+                    guiState.addPreparedTextElement((SimpleGuiElementRenderState)state);
+                }
             }
         }
         catch (RuntimeException runtimeException) {
@@ -261,10 +273,13 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            TextRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            Class<TextRenderer> clazz = TextRenderer.class;
+            synchronized (clazz) {
+                TextRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

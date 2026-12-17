@@ -458,179 +458,192 @@ public final class ModuleListRenderer {
     private final void renderCards(DrawContext g, float listX, float listY, float listW, float colW, float c1x, float c2x, float scrollAreaH, float alpha, float slideAlpha, float dt, List<? extends Module> modules, boolean animateAppear) {
         float fadeBand = 26.0f * this.topBlurT;
         Render2D.pushScissor(g, listX, listY - (float)4, listW, scrollAreaH + (float)4);
-        RoundedScissor.push(g, listX, listY - (float)4, listW, scrollAreaH + (float)4, 0.0f, 0.0f, 12.0f, 0.0f, fadeBand);
-        float slideOff = (1.0f - slideAlpha) * (float)8;
-        float mx = Position.Companion.mouseX();
-        float my = Position.Companion.mouseY();
-        boolean interactive = UI.Companion.isOpen();
-        boolean mouseInList = interactive && mx >= listX && mx <= listX + listW && my >= listY && my <= listY + scrollAreaH && !UI.Companion.isSettingsPopupVisible();
-        float hoverFactor = interactive ? 1.0f - (float)Math.exp(-dt * 16.0f) : 0.0f;
-        EnumSet<Server> here = ServerRestrictions.current();
-        int n = ((Collection)modules).size();
-        for (int idx = 0; idx < n; ++idx) {
-            Decelerate ea;
-            float contBot;
-            float bot;
-            float ma;
-            float rowAppear;
-            Module mod = modules.get(idx);
-            boolean restricted = ServerRestrictions.isBlockedBy(mod, here);
-            int col = idx % 2;
-            int row = idx / 2;
-            float cx = col == 0 ? c1x : c2x;
-            float cardH = this.baseCardHeight(mod, colW);
-            float cy = listY + 5.0f + this.cardTopInColumn(modules, idx, colW) - this.scroll + slideOff;
-            boolean hovered = mouseInList && mx >= cx && mx <= cx + colW && my >= cy && my <= cy + cardH;
-            float hoverT = ((Number)this.hoverAnims.getOrDefault(mod.getName(), Float.valueOf(0.0f))).floatValue();
-            hoverT += ((hovered ? 1.0f : 0.0f) - hoverT) * hoverFactor;
-            this.hoverAnims.put(mod.getName(), Float.valueOf(hoverT));
-            if (cy + cardH < listY - (float)5 || cy > listY + scrollAreaH + (float)5) continue;
-            float f = rowAppear = animateAppear ? this.rowAppear(row) : 1.0f;
-            if (rowAppear < 0.001f) continue;
-            float mods = alpha;
-            if (this.focusDimT > 0.01f && !Intrinsics.areEqual((Object)mod.getName(), (Object)this.focusName)) {
-                mods *= 1.0f - 0.75f * this.focusDimT;
-            }
-            if (restricted) {
-                mods *= 0.35f;
-            }
-            float settleT = Math.min(1.0f, rowAppear / 0.6f);
-            float presence = settleT * settleT;
-            float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
-            float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
-            float renderCy = cy + (1.0f - settleT) * 6.0f;
-            boolean cardAppearing = rowAppear < 0.999f;
-            boolean compositeCard = this.appearComposite && cardAppearing;
-            CardText text = this.nextCardText();
-            float cardAlpha = ma = mods * (!cardAppearing || compositeCard ? 1.0f : presence);
-            if (cardAppearing) {
-                float cardScale = 0.85f + 0.15f * settleT;
-                if (compositeCard && this.cardBlurCount < 64) {
-                    float blurTop = Math.max(renderCy, listY);
-                    float blurBottom = Math.min(renderCy + cardH, listY + scrollAreaH);
-                    if (blurBottom - blurTop > 0.5f) {
-                        int off = this.cardBlurCount * 6;
-                        this.cardBlurRects[off] = cx;
-                        this.cardBlurRects[off + 1] = blurTop;
-                        this.cardBlurRects[off + 2] = colW;
-                        this.cardBlurRects[off + 3] = blurBottom - blurTop;
-                        this.cardBlurRects[off + 4] = presence;
-                        this.cardBlurRects[off + 5] = blurPhase;
-                        int n2 = this.cardBlurCount;
-                        this.cardBlurCount = n2 + 1;
-                        this.cardBlurMaxPhase = Math.max(this.cardBlurMaxPhase, blurPhase);
+        try {
+            RoundedScissor.push(g, listX, listY - (float)4, listW, scrollAreaH + (float)4, 0.0f, 0.0f, 12.0f, 0.0f, fadeBand);
+            try {
+                float slideOff = (1.0f - slideAlpha) * (float)8;
+                float mx = Position.Companion.mouseX();
+                float my = Position.Companion.mouseY();
+                boolean interactive = UI.Companion.isOpen();
+                boolean mouseInList = interactive && mx >= listX && mx <= listX + listW && my >= listY && my <= listY + scrollAreaH && !UI.Companion.isSettingsPopupVisible();
+                float hoverFactor = interactive ? 1.0f - (float)Math.exp(-dt * 16.0f) : 0.0f;
+                EnumSet<Server> here = ServerRestrictions.current();
+                int n = ((Collection)modules).size();
+                for (int idx = 0; idx < n; ++idx) {
+                    Decelerate ea;
+                    float contBot;
+                    float bot;
+                    float ma;
+                    float rowAppear;
+                    Module mod = modules.get(idx);
+                    boolean restricted = ServerRestrictions.isBlockedBy(mod, here);
+                    int col = idx % 2;
+                    int row = idx / 2;
+                    float cx = col == 0 ? c1x : c2x;
+                    float cardH = this.baseCardHeight(mod, colW);
+                    float cy = listY + 5.0f + this.cardTopInColumn(modules, idx, colW) - this.scroll + slideOff;
+                    boolean hovered = mouseInList && mx >= cx && mx <= cx + colW && my >= cy && my <= cy + cardH;
+                    float hoverT = ((Number)this.hoverAnims.getOrDefault(mod.getName(), Float.valueOf(0.0f))).floatValue();
+                    hoverT += ((hovered ? 1.0f : 0.0f) - hoverT) * hoverFactor;
+                    this.hoverAnims.put(mod.getName(), Float.valueOf(hoverT));
+                    if (cy + cardH < listY - (float)5 || cy > listY + scrollAreaH + (float)5) continue;
+                    float f = rowAppear = animateAppear ? this.rowAppear(row) : 1.0f;
+                    if (rowAppear < 0.001f) continue;
+                    float mods = alpha;
+                    if (this.focusDimT > 0.01f && !Intrinsics.areEqual((Object)mod.getName(), (Object)this.focusName)) {
+                        mods *= 1.0f - 0.75f * this.focusDimT;
                     }
+                    if (restricted) {
+                        mods *= 0.35f;
+                    }
+                    float settleT = Math.min(1.0f, rowAppear / 0.6f);
+                    float presence = settleT * settleT;
+                    float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
+                    float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
+                    float renderCy = cy + (1.0f - settleT) * 6.0f;
+                    boolean cardAppearing = rowAppear < 0.999f;
+                    boolean compositeCard = this.appearComposite && cardAppearing;
+                    CardText text = this.nextCardText();
+                    float cardAlpha = ma = mods * (!cardAppearing || compositeCard ? 1.0f : presence);
+                    if (cardAppearing) {
+                        float cardScale = 0.85f + 0.15f * settleT;
+                        if (compositeCard && this.cardBlurCount < 64) {
+                            float blurTop = Math.max(renderCy, listY);
+                            float blurBottom = Math.min(renderCy + cardH, listY + scrollAreaH);
+                            if (blurBottom - blurTop > 0.5f) {
+                                int off = this.cardBlurCount * 6;
+                                this.cardBlurRects[off] = cx;
+                                this.cardBlurRects[off + 1] = blurTop;
+                                this.cardBlurRects[off + 2] = colW;
+                                this.cardBlurRects[off + 3] = blurBottom - blurTop;
+                                this.cardBlurRects[off + 4] = presence;
+                                this.cardBlurRects[off + 5] = blurPhase;
+                                int n2 = this.cardBlurCount;
+                                this.cardBlurCount = n2 + 1;
+                                this.cardBlurMaxPhase = Math.max(this.cardBlurMaxPhase, blurPhase);
+                            }
+                        }
+                        float ox = cx + colW * 0.5f;
+                        float oy = renderCy + cardH * 0.5f;
+                        text.setAppearing(true);
+                        text.setOriginX(ox);
+                        text.setOriginY(oy);
+                        text.setScale(cardScale);
+                    }
+                    float rbr = 6.0f;
+                    float rtr = 6.0f;
+                    if (col == 1 && (bot = renderCy + cardH) > (contBot = listY + scrollAreaH) - (float)16) {
+                        float t = RangesKt.coerceIn((float)((bot - (contBot - (float)16)) / 16.0f), (float)0.0f, (float)1.0f);
+                        rbr = 6.0f + 6.0f * t;
+                    }
+                    ea = this.enableAnims.computeIfAbsent(mod.getName(), k -> Companion.createAnim(220));
+                    ea.setDirection(mod.isEnabled() ? Direction.FORWARDS : Direction.BACKWARDS);
+                    Double d = ea.getOutput();
+                    float enableT = (float)(d != null ? d : 0.0);
+                    float cardLift = Math.max(hoverT, enableT * 0.65f);
+                    float cardSampleX = cx + colW * 0.5f;
+                    float cardSampleY = renderCy + cardH * 0.5f;
+                    text.setCardHeight(cardH);
+                    text.setRadiusTopRight(rtr);
+                    text.setRadiusBottomRight(rbr);
+                    text.setCardAlpha(cardAlpha);
+                    text.setCardLift(cardLift);
+                    text.setFillTop(ModuleListRenderer.Companion.rgba(255, 255, 255, (7.0f + 5.0f * hoverT) * cardAlpha));
+                    text.setFillBottom(ModuleListRenderer.Companion.rgba(255, 255, 255, 1.5f * cardAlpha));
+                    text.setHasAccent(enableT > 0.01f);
+                    if (text.getHasAccent()) {
+                        text.setAccentA(ClientAccent.gradientAAt(22.0f * enableT * cardAlpha, cardSampleX, cardSampleY));
+                        text.setAccentB(ClientAccent.gradientBAt(22.0f * enableT * cardAlpha, cardSampleX, cardSampleY));
+                    }
+                    float topAlpha = (30.0f + 22.0f * hoverT) * cardAlpha + (78.0f * cardAlpha - (30.0f + 22.0f * hoverT) * cardAlpha) * enableT;
+                    float bottomAlpha = (10.0f + 8.0f * hoverT) * cardAlpha + (52.0f * cardAlpha - (10.0f + 8.0f * hoverT) * cardAlpha) * enableT;
+                    text.setOutlineTop(ModuleListRenderer.Companion.rgba(255, 255, 255, topAlpha));
+                    text.setOutlineBottom(ModuleListRenderer.Companion.rgba(255, 255, 255, bottomAlpha));
+                    text.setOutlineStrength(enableT);
+                    KeyBind bind = mod.getBind();
+                    boolean voiceBind = mod.getBindType() == Module.BindType.VOICE;
+                    float badgeSlot = 0.0f;
+                    if (voiceBind || bind != null && bind.isBound()) {
+                        String string;
+                        if (voiceBind) {
+                            string = mod.hasVoiceBind() ? I18n.tr("ГОЛОС") : I18n.tr("ЗАПИШИ");
+                        } else {
+                            KeyBind keyBind = bind;
+                            Intrinsics.checkNotNull((Object)keyBind);
+                            string = ModuleListRenderer.Companion.badgeLabel(keyBind);
+                        }
+                        String badgeText = string;
+                        float badgeW = Math.max(10.0f, Fonts.MEDIUM.width(badgeText, 5.5f) + 6.0f);
+                        float badgeX = cx + 8.0f;
+                        float badgeY = renderCy + 10.75f - 5.0f;
+                        text.setBadgeX(badgeX);
+                        text.setBadgeY(badgeY);
+                        text.setBadgeWidth(badgeW);
+                        text.setBadgeFill(ModuleListRenderer.Companion.rgba(255, 255, 255, 16.0f * ma));
+                        text.setBadgeOutline(ModuleListRenderer.Companion.rgba(255, 255, 255, 30.0f * ma));
+                        float tw = Fonts.MEDIUM.width(badgeText, 5.5f);
+                        text.setBadgeText(badgeText);
+                        text.setBadgeTextX(badgeX + (badgeW - tw) * 0.5f);
+                        text.setBadgeTextY(badgeY + 1.75f);
+                        text.setBadgeColor(ModuleListRenderer.Companion.rgba(255, 255, 255, 205.0f * ma));
+                        badgeSlot = badgeW + 5.0f;
+                    }
+                    float nameX = cx + 8.0f + badgeSlot;
+                    text.setModule(mod);
+                    text.setNameX(nameX);
+                    text.setNameY(renderCy + 6.0f);
+                    text.setNameColor(ModuleListRenderer.Companion.rgba(255, 255, 255, (160.0f + 95.0f * enableT) * ma));
+                    text.setCardX(cx);
+                    text.setCardY(renderCy);
+                    text.setCardWidth(colW);
+                    text.setAlpha(ma);
+                    text.setEnableT(enableT);
+                    boolean pinned = Companion.isPinned(mod);
+                    if (!pinned) {
+                        float toggleX = cx + colW - 8.5f - 8.0f;
+                        float toggleY = renderCy + 10.75f - 4.25f;
+                        boolean checkHover = hovered && mx >= toggleX - 2.0f && mx <= toggleX + 8.5f + 2.0f && my >= toggleY - 2.0f && my <= toggleY + 8.5f + 2.0f;
+                        text.setHasCheck(true);
+                        text.setCheckX(toggleX);
+                        text.setCheckY(toggleY);
+                        text.setCheckEnableT(enableT);
+                        text.setCheckHover(checkHover);
+                    }
+                    if (!(!((Collection)mod.getSettings().all()).isEmpty())) continue;
+                    boolean exp = UI.Companion.isSettingsOpenFor(mod.getName());
+                    float gw = Fonts.KIMIKO.msdfWidth(GEAR_GLYPH, 7.0f);
+                    float gearX = Companion.settingsIconX(cx, colW, mod);
+                    float gearY = renderCy + 10.75f - 3.5f;
+                    boolean gearHover = hovered && mx >= gearX - 3.0f && mx <= gearX + gw + 3.0f && my >= renderCy + 4.0f && my <= renderCy + 17.5f;
+                    float gearT = ((Number)this.gearHoverAnims.getOrDefault(mod.getName(), Float.valueOf(0.0f))).floatValue();
+                    gearT += ((gearHover ? 1.0f : 0.0f) - gearT) * hoverFactor;
+                    this.gearHoverAnims.put(mod.getName(), Float.valueOf(gearT));
+                    float openT = ((Number)this.gearOpenAnims.getOrDefault(mod.getName(), Float.valueOf(0.0f))).floatValue();
+                    if (interactive) {
+                        openT += ((exp ? 1.0f : 0.0f) - openT) * (1.0f - (float)Math.exp(-dt * 12.0f));
+                    }
+                    this.gearOpenAnims.put(mod.getName(), Float.valueOf(openT));
+                    int gearClr = ColorEngine.lerpColor(ModuleListRenderer.Companion.rgba(255, 255, 255, (120.0f + 105.0f * gearT) * ma), ClientAccent.accentSoftAt(235.0f * ma, gearX, gearY), openT);
+                    text.setHasGear(true);
+                    text.setGearX(gearX);
+                    text.setGearY(gearY);
+                    text.setGearColor(gearClr);
                 }
-                float ox = cx + colW * 0.5f;
-                float oy = renderCy + cardH * 0.5f;
-                text.setAppearing(true);
-                text.setOriginX(ox);
-                text.setOriginY(oy);
-                text.setScale(cardScale);
-            }
-            float rbr = 6.0f;
-            float rtr = 6.0f;
-            if (col == 1 && (bot = renderCy + cardH) > (contBot = listY + scrollAreaH) - (float)16) {
-                float t = RangesKt.coerceIn((float)((bot - (contBot - (float)16)) / 16.0f), (float)0.0f, (float)1.0f);
-                rbr = 6.0f + 6.0f * t;
-            }
-            ea = this.enableAnims.computeIfAbsent(mod.getName(), k -> Companion.createAnim(220));
-            ea.setDirection(mod.isEnabled() ? Direction.FORWARDS : Direction.BACKWARDS);
-            Double d = ea.getOutput();
-            float enableT = (float)(d != null ? d : 0.0);
-            float cardLift = Math.max(hoverT, enableT * 0.65f);
-            float cardSampleX = cx + colW * 0.5f;
-            float cardSampleY = renderCy + cardH * 0.5f;
-            text.setCardHeight(cardH);
-            text.setRadiusTopRight(rtr);
-            text.setRadiusBottomRight(rbr);
-            text.setCardAlpha(cardAlpha);
-            text.setCardLift(cardLift);
-            text.setFillTop(ModuleListRenderer.Companion.rgba(255, 255, 255, (7.0f + 5.0f * hoverT) * cardAlpha));
-            text.setFillBottom(ModuleListRenderer.Companion.rgba(255, 255, 255, 1.5f * cardAlpha));
-            text.setHasAccent(enableT > 0.01f);
-            if (text.getHasAccent()) {
-                text.setAccentA(ClientAccent.gradientAAt(22.0f * enableT * cardAlpha, cardSampleX, cardSampleY));
-                text.setAccentB(ClientAccent.gradientBAt(22.0f * enableT * cardAlpha, cardSampleX, cardSampleY));
-            }
-            float topAlpha = (30.0f + 22.0f * hoverT) * cardAlpha + (78.0f * cardAlpha - (30.0f + 22.0f * hoverT) * cardAlpha) * enableT;
-            float bottomAlpha = (10.0f + 8.0f * hoverT) * cardAlpha + (52.0f * cardAlpha - (10.0f + 8.0f * hoverT) * cardAlpha) * enableT;
-            text.setOutlineTop(ModuleListRenderer.Companion.rgba(255, 255, 255, topAlpha));
-            text.setOutlineBottom(ModuleListRenderer.Companion.rgba(255, 255, 255, bottomAlpha));
-            text.setOutlineStrength(enableT);
-            KeyBind bind = mod.getBind();
-            boolean voiceBind = mod.getBindType() == Module.BindType.VOICE;
-            float badgeSlot = 0.0f;
-            if (voiceBind || bind != null && bind.isBound()) {
-                String string;
-                if (voiceBind) {
-                    string = mod.hasVoiceBind() ? I18n.tr("ГОЛОС") : I18n.tr("ЗАПИШИ");
-                } else {
-                    KeyBind keyBind = bind;
-                    Intrinsics.checkNotNull((Object)keyBind);
-                    string = ModuleListRenderer.Companion.badgeLabel(keyBind);
+                try {
+                    this.drawCardShapes(g);
+                    this.drawCardText(g);
                 }
-                String badgeText = string;
-                float badgeW = Math.max(10.0f, Fonts.MEDIUM.width(badgeText, 5.5f) + 6.0f);
-                float badgeX = cx + 8.0f;
-                float badgeY = renderCy + 10.75f - 5.0f;
-                text.setBadgeX(badgeX);
-                text.setBadgeY(badgeY);
-                text.setBadgeWidth(badgeW);
-                text.setBadgeFill(ModuleListRenderer.Companion.rgba(255, 255, 255, 16.0f * ma));
-                text.setBadgeOutline(ModuleListRenderer.Companion.rgba(255, 255, 255, 30.0f * ma));
-                float tw = Fonts.MEDIUM.width(badgeText, 5.5f);
-                text.setBadgeText(badgeText);
-                text.setBadgeTextX(badgeX + (badgeW - tw) * 0.5f);
-                text.setBadgeTextY(badgeY + 1.75f);
-                text.setBadgeColor(ModuleListRenderer.Companion.rgba(255, 255, 255, 205.0f * ma));
-                badgeSlot = badgeW + 5.0f;
+                finally {
+                    this.cardTextCount = 0;
+                }
             }
-            float nameX = cx + 8.0f + badgeSlot;
-            text.setModule(mod);
-            text.setNameX(nameX);
-            text.setNameY(renderCy + 6.0f);
-            text.setNameColor(ModuleListRenderer.Companion.rgba(255, 255, 255, (160.0f + 95.0f * enableT) * ma));
-            text.setCardX(cx);
-            text.setCardY(renderCy);
-            text.setCardWidth(colW);
-            text.setAlpha(ma);
-            text.setEnableT(enableT);
-            boolean pinned = Companion.isPinned(mod);
-            if (!pinned) {
-                float toggleX = cx + colW - 8.5f - 8.0f;
-                float toggleY = renderCy + 10.75f - 4.25f;
-                boolean checkHover = hovered && mx >= toggleX - 2.0f && mx <= toggleX + 8.5f + 2.0f && my >= toggleY - 2.0f && my <= toggleY + 8.5f + 2.0f;
-                text.setHasCheck(true);
-                text.setCheckX(toggleX);
-                text.setCheckY(toggleY);
-                text.setCheckEnableT(enableT);
-                text.setCheckHover(checkHover);
+            finally {
+                RoundedScissor.pop();
             }
-            if (!(!((Collection)mod.getSettings().all()).isEmpty())) continue;
-            boolean exp = UI.Companion.isSettingsOpenFor(mod.getName());
-            float gw = Fonts.KIMIKO.msdfWidth(GEAR_GLYPH, 7.0f);
-            float gearX = Companion.settingsIconX(cx, colW, mod);
-            float gearY = renderCy + 10.75f - 3.5f;
-            boolean gearHover = hovered && mx >= gearX - 3.0f && mx <= gearX + gw + 3.0f && my >= renderCy + 4.0f && my <= renderCy + 17.5f;
-            float gearT = ((Number)this.gearHoverAnims.getOrDefault(mod.getName(), Float.valueOf(0.0f))).floatValue();
-            gearT += ((gearHover ? 1.0f : 0.0f) - gearT) * hoverFactor;
-            this.gearHoverAnims.put(mod.getName(), Float.valueOf(gearT));
-            float openT = ((Number)this.gearOpenAnims.getOrDefault(mod.getName(), Float.valueOf(0.0f))).floatValue();
-            if (interactive) {
-                openT += ((exp ? 1.0f : 0.0f) - openT) * (1.0f - (float)Math.exp(-dt * 12.0f));
-            }
-            this.gearOpenAnims.put(mod.getName(), Float.valueOf(openT));
-            int gearClr = ColorEngine.lerpColor(ModuleListRenderer.Companion.rgba(255, 255, 255, (120.0f + 105.0f * gearT) * ma), ClientAccent.accentSoftAt(235.0f * ma, gearX, gearY), openT);
-            text.setHasGear(true);
-            text.setGearX(gearX);
-            text.setGearY(gearY);
-            text.setGearColor(gearClr);
         }
-        this.drawCardShapes(g);
-        this.drawCardText(g);
-        RoundedScissor.pop();
-        Render2D.popScissor(g);
+        finally {
+            Render2D.popScissor(g);
+        }
     }
 
     private final boolean hasUnfinishedAppear() {
@@ -685,44 +698,64 @@ public final class ModuleListRenderer {
             entry = this.cardTexts.get(index);
             if (entry.getModule() == null) continue;
             ModuleListRenderer.Companion.pushCardPose(g, entry);
-            RectUtil.drawGlassCard(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, entry.getCardAlpha(), entry.getCardLift());
-            ModuleListRenderer.Companion.popCardPose(g, entry);
-        }
-        n = this.cardTextCount;
-        for (index = 0; index < n; ++index) {
-            entry = this.cardTexts.get(index);
-            if (entry.getModule() == null) continue;
-            ModuleListRenderer.Companion.pushCardPose(g, entry);
-            Render2D.rect(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, entry.getFillTop(), entry.getFillTop(), entry.getFillBottom(), entry.getFillBottom());
-            if (entry.getHasAccent()) {
-                Render2D.rect(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, entry.getAccentA(), entry.getAccentB(), entry.getAccentB(), entry.getAccentA());
+            try {
+                RectUtil.drawGlassCard(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, entry.getCardAlpha(), entry.getCardLift());
             }
-            ModuleListRenderer.Companion.popCardPose(g, entry);
+            finally {
+                ModuleListRenderer.Companion.popCardPose(g, entry);
+            }
         }
         n = this.cardTextCount;
         for (index = 0; index < n; ++index) {
             entry = this.cardTexts.get(index);
             if (entry.getModule() == null) continue;
             ModuleListRenderer.Companion.pushCardPose(g, entry);
-            Render2D.outlineClient(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, 0.6f, entry.getOutlineTop(), entry.getOutlineTop(), entry.getOutlineBottom(), entry.getOutlineBottom(), entry.getOutlineStrength());
-            ModuleListRenderer.Companion.popCardPose(g, entry);
+            try {
+                Render2D.rect(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, entry.getFillTop(), entry.getFillTop(), entry.getFillBottom(), entry.getFillBottom());
+                if (entry.getHasAccent()) {
+                    Render2D.rect(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, entry.getAccentA(), entry.getAccentB(), entry.getAccentB(), entry.getAccentA());
+                }
+            }
+            finally {
+                ModuleListRenderer.Companion.popCardPose(g, entry);
+            }
+        }
+        n = this.cardTextCount;
+        for (index = 0; index < n; ++index) {
+            entry = this.cardTexts.get(index);
+            if (entry.getModule() == null) continue;
+            ModuleListRenderer.Companion.pushCardPose(g, entry);
+            try {
+                Render2D.outlineClient(entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getCardHeight(), 6.0f, entry.getRadiusTopRight(), entry.getRadiusBottomRight(), 6.0f, 0.6f, entry.getOutlineTop(), entry.getOutlineTop(), entry.getOutlineBottom(), entry.getOutlineBottom(), entry.getOutlineStrength());
+            }
+            finally {
+                ModuleListRenderer.Companion.popCardPose(g, entry);
+            }
         }
         n = this.cardTextCount;
         for (index = 0; index < n; ++index) {
             entry = this.cardTexts.get(index);
             if (entry.getModule() == null || entry.getBadgeText() == null) continue;
             ModuleListRenderer.Companion.pushCardPose(g, entry);
-            Render2D.rect(entry.getBadgeX(), entry.getBadgeY(), entry.getBadgeWidth(), 10.0f, 3.0f, entry.getBadgeFill());
-            Render2D.outline(entry.getBadgeX(), entry.getBadgeY(), entry.getBadgeWidth(), 10.0f, 3.0f, 0.5f, entry.getBadgeOutline());
-            ModuleListRenderer.Companion.popCardPose(g, entry);
+            try {
+                Render2D.rect(entry.getBadgeX(), entry.getBadgeY(), entry.getBadgeWidth(), 10.0f, 3.0f, entry.getBadgeFill());
+                Render2D.outline(entry.getBadgeX(), entry.getBadgeY(), entry.getBadgeWidth(), 10.0f, 3.0f, 0.5f, entry.getBadgeOutline());
+            }
+            finally {
+                ModuleListRenderer.Companion.popCardPose(g, entry);
+            }
         }
         n = this.cardTextCount;
         for (index = 0; index < n; ++index) {
             entry = this.cardTexts.get(index);
             if (entry.getModule() == null || !entry.getHasCheck()) continue;
             ModuleListRenderer.Companion.pushCardPose(g, entry);
-            ModuleListRenderer.Companion.drawModuleCheck(entry.getCheckX(), entry.getCheckY(), entry.getCheckEnableT(), entry.getAlpha(), entry.getCheckHover());
-            ModuleListRenderer.Companion.popCardPose(g, entry);
+            try {
+                ModuleListRenderer.Companion.drawModuleCheck(entry.getCheckX(), entry.getCheckY(), entry.getCheckEnableT(), entry.getAlpha(), entry.getCheckHover());
+            }
+            finally {
+                ModuleListRenderer.Companion.popCardPose(g, entry);
+            }
         }
     }
 
@@ -733,15 +766,26 @@ public final class ModuleListRenderer {
             Module mod = entry.getModule();
             if (mod == null) continue;
             ModuleListRenderer.Companion.pushCardPose(g, entry);
-            if (entry.getBadgeText() != null) {
-                Fonts.MEDIUM.draw(entry.getBadgeText(), entry.getBadgeTextX(), entry.getBadgeTextY(), 5.5f, entry.getBadgeColor());
+            try {
+                if (entry.getBadgeText() != null) {
+                    Fonts.MEDIUM.draw(entry.getBadgeText(), entry.getBadgeTextX(), entry.getBadgeTextY(), 5.5f, entry.getBadgeColor());
+                }
+                float nameRight = entry.getHasGear() ? entry.getGearX() - 4.0f : (entry.getHasCheck() ? entry.getCheckX() - 4.0f : entry.getCardX() + entry.getCardWidth() - 8.0f);
+                float availNameW = Math.max(8.0f, nameRight - entry.getNameX());
+                String displayName = mod.getDisplayName();
+                if (Fonts.MEDIUM.width(displayName, 7.5f) > availNameW) {
+                    rtx.kimiko.api.ui.settings.RenderHelper.drawScrollingText(displayName, entry.getNameX(), entry.getNameY(), availNameW, 7.5f, entry.getNameColor());
+                } else {
+                    Fonts.MEDIUM.draw(displayName, entry.getNameX(), entry.getNameY(), 7.5f, entry.getNameColor());
+                }
+                this.renderDesc(mod, entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getAlpha(), entry.getEnableT());
+                if (entry.getHasGear()) {
+                    Fonts.KIMIKO.msdf(GEAR_GLYPH, entry.getGearX(), entry.getGearY(), 7.0f, entry.getGearColor());
+                }
             }
-            Fonts.MEDIUM.draw(mod.getDisplayName(), entry.getNameX(), entry.getNameY(), 7.5f, entry.getNameColor());
-            this.renderDesc(mod, entry.getCardX(), entry.getCardY(), entry.getCardWidth(), entry.getAlpha(), entry.getEnableT());
-            if (entry.getHasGear()) {
-                Fonts.KIMIKO.msdf(GEAR_GLYPH, entry.getGearX(), entry.getGearY(), 7.0f, entry.getGearColor());
+            finally {
+                ModuleListRenderer.Companion.popCardPose(g, entry);
             }
-            ModuleListRenderer.Companion.popCardPose(g, entry);
         }
         this.cardTextCount = 0;
     }

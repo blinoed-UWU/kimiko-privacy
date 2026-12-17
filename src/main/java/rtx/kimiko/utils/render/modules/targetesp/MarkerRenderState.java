@@ -200,7 +200,9 @@ implements SimpleGuiElementRenderState {
             }
             AbstractTexture texture = abstractTexture3;
             GpuTextureView gpuTextureView = texture.getGlTextureView();
-            Intrinsics.checkNotNull((Object)gpuTextureView);
+            if (gpuTextureView == null || gpuTextureView.isClosed()) {
+                return null;
+            }
             return TextureSetup.of((GpuTextureView)gpuTextureView, (GpuSampler)RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
         }
 

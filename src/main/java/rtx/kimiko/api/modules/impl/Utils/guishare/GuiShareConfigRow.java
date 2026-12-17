@@ -193,9 +193,15 @@ public final class GuiShareConfigRow
         }
 
         private final void collect(List<GuiShareConfigRow> out, List<ConfigLibrary.Entry> entries, String activeKey) {
+            if (entries == null) {
+                return;
+            }
             for (ConfigLibrary.Entry entry : entries) {
                 if (out.size() >= 24) {
                     return;
+                }
+                if (entry == null) {
+                    continue;
                 }
                 String string = entry.name();
                 if (string == null) {
@@ -225,7 +231,8 @@ public final class GuiShareConfigRow
         private final String subtitle(ConfigLibrary.Entry entry) {
             StringBuilder builder = new StringBuilder();
             if (entry.premium()) {
-                Object[] objectArray = new Object[]{entry.ownerName()};
+                String owner = entry.ownerName();
+                Object[] objectArray = new Object[]{owner != null ? owner : ""};
                 builder.append(I18n.tr("от %s", objectArray)).append(" \u00b7 ");
             }
             builder.append(this.date(entry.updatedAt()));
@@ -252,13 +259,14 @@ public final class GuiShareConfigRow
 
         private final String plural(int count) {
             boolean slavic;
+            int absCount = Math.abs(count);
             String code = ClientLanguage.code();
             boolean bl = slavic = Intrinsics.areEqual((Object)code, (Object)"ru") || Intrinsics.areEqual((Object)code, (Object)"uk") || Intrinsics.areEqual((Object)code, (Object)"pl");
             if (!slavic) {
-                return count == 1 ? I18n.tr("модуль") : I18n.tr("модулей");
+                return absCount == 1 ? I18n.tr("модуль") : I18n.tr("модулей");
             }
-            int mod100 = count % 100;
-            int mod10 = count % 10;
+            int mod100 = absCount % 100;
+            int mod10 = absCount % 10;
             boolean bl2 = 11 <= mod100 ? mod100 < 15 : false;
             if (bl2) {
                 return I18n.tr("модулей");

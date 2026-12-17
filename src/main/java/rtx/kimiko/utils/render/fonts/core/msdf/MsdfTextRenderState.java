@@ -162,6 +162,7 @@ implements SimpleGuiElementRenderState {
         this.include(blX, blY);
         this.include(brX, brY);
         this.include(trX, trY);
+        this.cachedBounds = null;
     }
 
     public final int glyphCount() {
@@ -233,7 +234,7 @@ implements SimpleGuiElementRenderState {
         if (this.wave) {
             return MsdfTextRenderer.MSDF_WAVE_PIPELINE;
         }
-        if (this.adaptiveBackground) {
+        if (this.adaptiveBackground && this.atlasView != null) {
             BlurCapture blurCapture = this.backgroundCapture;
             if ((blurCapture != null ? blurCapture.backdropView : null) != null) {
                 return MsdfTextRenderer.MSDF_ADAPTIVE_PIPELINE;

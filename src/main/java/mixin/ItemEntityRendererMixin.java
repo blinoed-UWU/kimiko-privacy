@@ -76,27 +76,32 @@ public abstract class ItemEntityRendererMixin {
 
     @Redirect(method={"render(Lnet/minecraft/client/render/entity/state/ItemEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V"}, at=@At(value="INVOKE", target="Lnet/minecraft/client/render/entity/ItemEntityRenderer;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;ILnet/minecraft/client/render/entity/state/ItemStackEntityRenderState;Lnet/minecraft/util/math/random/Random;Lnet/minecraft/util/math/Box;)V"), require=0)
     private void kimiko$renderPhysics(MatrixStack matrices, OrderedRenderCommandQueue submitNodeCollector, int light, ItemStackEntityRenderState stackState, Random random, Box box) {
-        if (ItemEntityRendererMixin.kimiko$isItemPhysicsEnabled() && this.kimiko$currentState != null) {
-            boolean scaled;
-            float age = this.kimiko$currentState.age;
-            float offset = this.kimiko$currentState.uniqueOffset;
-            boolean onGround = kimiko$groundStateMap.getOrDefault(this.kimiko$currentState, false);
-            float scale = ItemEntityRendererMixin.kimiko$groundItemScale();
-            boolean bl = scaled = Math.abs(scale - 1.0f) > 0.001f;
-            if (scaled) {
-                matrices.translate(0.0f, 0.0625f, 0.0f);
-                matrices.scale(scale, scale, scale);
-                matrices.translate(0.0f, -0.0625f, 0.0f);
+        try {
+            if (ItemEntityRendererMixin.kimiko$isItemPhysicsEnabled() && this.kimiko$currentState != null) {
+                boolean scaled;
+                float age = this.kimiko$currentState.age;
+                float offset = this.kimiko$currentState.uniqueOffset;
+                boolean onGround = kimiko$groundStateMap.getOrDefault(this.kimiko$currentState, false);
+                float scale = ItemEntityRendererMixin.kimiko$groundItemScale();
+                boolean bl = scaled = Math.abs(scale - 1.0f) > 0.001f;
+                if (scaled) {
+                    matrices.translate(0.0f, 0.0625f, 0.0f);
+                    matrices.scale(scale, scale, scale);
+                    matrices.translate(0.0f, -0.0625f, 0.0f);
+                }
+                matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_Y.rotation(-ItemEntity.getRotation((float)age, (float)offset)));
+                if (onGround) {
+                    matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_X.rotationDegrees(90.0f));
+                    matrices.translate(0.0f, -((float)box.getLengthY() / 2.0f) + 0.0625f, 0.0f);
+                } else {
+                    matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_X.rotationDegrees((age * 15.0f + offset * 360.0f) % 360.0f));
+                }
             }
-            matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_Y.rotation(-ItemEntity.getRotation((float)age, (float)offset)));
-            if (onGround) {
-                matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_X.rotationDegrees(90.0f));
-                matrices.translate(0.0f, -((float)box.getLengthY() / 2.0f) + 0.0625f, 0.0f);
-            } else {
-                matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_X.rotationDegrees((age * 15.0f + offset * 360.0f) % 360.0f));
-            }
+            ItemEntityRenderer.render((MatrixStack)matrices, (OrderedRenderCommandQueue)submitNodeCollector, (int)light, (ItemStackEntityRenderState)stackState, (Random)random, (Box)box);
         }
-        ItemEntityRenderer.render((MatrixStack)matrices, (OrderedRenderCommandQueue)submitNodeCollector, (int)light, (ItemStackEntityRenderState)stackState, (Random)random, (Box)box);
+        finally {
+            this.kimiko$currentState = null;
+        }
     }
 
     @Unique

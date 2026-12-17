@@ -71,6 +71,7 @@ public final class RenderProfiler {
     private static int openScopes;
     private static long frames;
     private static long startedNanos;
+    private static long stoppedNanos;
     @Nullable
     private static final com.sun.management.ThreadMXBean threadBean;
     private static long lastAllocBytes;
@@ -94,6 +95,7 @@ public final class RenderProfiler {
         frames = 0L;
         openScopes = 0;
         startedNanos = System.nanoTime();
+        stoppedNanos = 0L;
         allocBytes = 0L;
         lastAllocBytes = -1L;
         active = true;
@@ -101,6 +103,9 @@ public final class RenderProfiler {
 
     @JvmStatic
     public static final void stop() {
+        if (active) {
+            stoppedNanos = System.nanoTime();
+        }
         active = false;
         INSTANCE.drainAll();
     }
@@ -111,13 +116,19 @@ public final class RenderProfiler {
         if (!active) {
             return;
         }
-        INSTANCE.drain();
-        double seconds = (double)(System.nanoTime() - startedNanos) / 1.0E9;
+        INSTANCE.commitSection(name);
+    }
+
+    private final void commitSection(String name) {
+        this.drain();
+        long endNanos = stoppedNanos > 0L ? stoppedNanos : System.nanoTime();
+        double seconds = Math.max(0.0, (double)(endNanos - startedNanos) / 1.0E9);
         ((Map)sections).put(name, new Section(frames, seconds, allocBytes, new LinkedHashMap(stats)));
         stats.clear();
         frames = 0L;
         allocBytes = 0L;
         startedNanos = System.nanoTime();
+        stoppedNanos = 0L;
     }
 
     @JvmStatic
@@ -269,7 +280,7 @@ public final class RenderProfiler {
     public static final void appendReport(@NotNull List<String> out) {
         Intrinsics.checkNotNullParameter(out, (String)"out");
         if (!((Map)stats).isEmpty()) {
-            RenderProfiler.mark("итог");
+            INSTANCE.commitSection("итог");
         }
         out.add("Рендер: пассы");
         if (sections.isEmpty()) {

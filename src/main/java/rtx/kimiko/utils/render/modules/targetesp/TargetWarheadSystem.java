@@ -257,7 +257,7 @@ public final class TargetWarheadSystem {
             }
             float v = t < 0.12f ? -3.6f * params.getSize() * (float)Math.sin(Math.PI * (double)t / (double)0.12f) : params.getFlightSpeed() * TargetWarheadSystem.Companion.smoothstep((t - 0.12f) / 0.08f);
             float carry = (float)Math.exp(-t / 0.09f);
-            w.setStretch(1.0f + 0.7f * MathHelper.clamp((float)(v / params.getFlightSpeed()), (float)0.0f, (float)1.0f));
+            w.setStretch(1.0f + 0.7f * MathHelper.clamp((float)(v / Math.max(0.01f, params.getFlightSpeed())), (float)0.0f, (float)1.0f));
             float entry = TargetWarheadSystem.Companion.rayEllipsoid((float)(w.getX() - cx), (float)(w.getY() - cy), (float)(w.getZ() - cz), w.getDx(), w.getDy(), w.getDz(), semiA, semiB);
             float remaining = entry >= 0.0f ? Math.min(entry, dist) : dist;
             float advance = v * dt;

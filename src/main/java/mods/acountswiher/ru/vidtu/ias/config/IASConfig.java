@@ -86,6 +86,10 @@ public final class IASConfig {
             }
             String value = Files.readString(file);
             JsonObject json = (JsonObject)GSON.fromJson(value, JsonObject.class);
+            if (json == null) {
+                IASConfig.save(path);
+                return;
+            }
             int version = json.has("version") ? GSONUtils.getIntOrThrow(json, "version") : 1;
             Migrator migrator = Migrator.fromVersion(version);
             if (migrator != null) {

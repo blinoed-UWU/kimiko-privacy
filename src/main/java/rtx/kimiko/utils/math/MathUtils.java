@@ -47,7 +47,7 @@ public final class MathUtils {
         }
         int lo = Math.min(min, max);
         int hi = Math.max(min, max);
-        return ThreadLocalRandom.current().nextInt(lo, hi + 1);
+        return (int)ThreadLocalRandom.current().nextLong(lo, (long)hi + 1L);
     }
 
     @JvmStatic
@@ -57,6 +57,9 @@ public final class MathUtils {
 
     @JvmStatic
     public static final double getRandom(double min, double max) {
+        if (!Double.isFinite(min) || !Double.isFinite(max)) {
+            return 0.0;
+        }
         if (min == max) {
             return min;
         }

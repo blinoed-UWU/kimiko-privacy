@@ -109,13 +109,12 @@ public final class HudContextMenu {
         float h = this.height();
         float ex = target.getDrag().getRenderX();
         float ey = target.getDrag().getRenderY();
-        float ew = target.width();
+        float ew = target.scaledWidth();
         float screenW = Position.Companion.screenWidth();
-        float screenH = Position.Companion.screenHeight();
         float right = ex + ew + 6.0f;
         menuX = right + 96.0f <= screenW - 2.0f ? right : ex - 96.0f - 6.0f;
-        menuX = Math.max(2.0f, Math.min(menuX, screenW - 96.0f - 2.0f));
-        menuY = Math.max(2.0f, Math.min(ey, screenH - h - 2.0f));
+        menuX = Position.Companion.clampX(menuX, 96.0f, 2.0f);
+        menuY = Position.Companion.clampY(ey, h, 2.0f);
     }
 
     private final float height() {
@@ -135,52 +134,56 @@ public final class HudContextMenu {
             return;
         }
         INSTANCE.layout();
-        float t = Math.min(1.0f, (float)(System.currentTimeMillis() - openedAtMs) / 140.0f);
+        float t = Math.max(0.0f, Math.min(1.0f, (float)(System.currentTimeMillis() - openedAtMs) / 140.0f));
         float alpha = t * t * (3.0f - 2.0f * t);
         float h = INSTANCE.height();
         float mx = Position.Companion.mouseX();
         float my = Position.Companion.mouseY();
         Render2D.beginFrame(graphics);
-        INSTANCE.drawElementGhost(target, alpha);
-        RectUtil.drawClientRectFixedRadius(menuX, menuY, 96.0f, h, 3.0f, alpha, 0.0f);
-        float markX = menuX + 4.0f + 1.0f;
-        float titleY = menuY + 4.0f - 0.5f;
-        Render2D.rect(markX, titleY + 1.0f, 2.0f, 5.5f, 1.0f, ClientAccent.accentBrightAt((float)230 * alpha, markX, titleY));
-        Fonts.SEMIBOLD.draw(I18n.tr(target.contextTitle()), markX + 6.0f, titleY, 6.5f, INSTANCE.color(255, 255, 255, 235, alpha));
-        String hint = I18n.tr(target.contextHint());
-        if (((CharSequence)hint).length() > 0) {
-            Fonts.MEDIUM.draw(hint, menuX + 4.0f, menuY + 11.0f + 0.5f, 4.6f, INSTANCE.color(255, 255, 255, 105, alpha));
-        }
-        float rowY = menuY + 11.0f + 8.5f;
-        hovered = -1;
-        int n = ((Collection)items).size();
-        for (int i = 0; i < n; ++i) {
-            boolean isHovered;
-            Item item = items.get(i);
-            boolean isSelected = INSTANCE.safeSelected(item);
-            boolean bl = isHovered = mx >= menuX + 4.0f && mx <= menuX + 96.0f - 4.0f && my >= rowY && my <= rowY + 13.0f;
-            if (isHovered) {
-                hovered = i;
+        try {
+            INSTANCE.drawElementGhost(target, alpha);
+            RectUtil.drawClientRectFixedRadius(menuX, menuY, 96.0f, h, 3.0f, alpha, 0.0f);
+            float markX = menuX + 4.0f + 1.0f;
+            float titleY = menuY + 4.0f - 0.5f;
+            Render2D.rect(markX, titleY + 1.0f, 2.0f, 5.5f, 1.0f, ClientAccent.accentBrightAt((float)230 * alpha, markX, titleY));
+            Fonts.SEMIBOLD.draw(I18n.tr(target.contextTitle()), markX + 6.0f, titleY, 6.5f, INSTANCE.color(255, 255, 255, 235, alpha));
+            String hint = I18n.tr(target.contextHint());
+            if (((CharSequence)hint).length() > 0) {
+                Fonts.MEDIUM.draw(hint, menuX + 4.0f, menuY + 11.0f + 0.5f, 4.6f, INSTANCE.color(255, 255, 255, 105, alpha));
             }
-            float rx = menuX + 4.0f;
-            float rw = 88.0f;
-            if (isSelected) {
-                AccentGradient.fillHorizontal(rx, rowY, rw, 13.0f, 3.5f, 3.5f, 3.5f, 3.5f, (float)220 * alpha);
-            } else if (isHovered) {
-                Render2D.rect(rx, rowY, rw, 13.0f, 3.5f, INSTANCE.color(255, 255, 255, 26, alpha));
+            float rowY = menuY + 11.0f + 8.5f;
+            hovered = -1;
+            int n = ((Collection)items).size();
+            for (int i = 0; i < n; ++i) {
+                boolean isHovered;
+                Item item = items.get(i);
+                boolean isSelected = INSTANCE.safeSelected(item);
+                boolean bl = isHovered = mx >= menuX + 4.0f && mx <= menuX + 96.0f - 4.0f && my >= rowY && my <= rowY + 13.0f;
+                if (isHovered) {
+                    hovered = i;
+                }
+                float rx = menuX + 4.0f;
+                float rw = 88.0f;
+                if (isSelected) {
+                    AccentGradient.fillHorizontal(rx, rowY, rw, 13.0f, 3.5f, 3.5f, 3.5f, 3.5f, (float)220 * alpha);
+                } else if (isHovered) {
+                    Render2D.rect(rx, rowY, rw, 13.0f, 3.5f, INSTANCE.color(255, 255, 255, 26, alpha));
+                }
+                int textColor = isSelected ? INSTANCE.color(255, 255, 255, 245, alpha) : INSTANCE.color(255, 255, 255, isHovered ? 220 : 165, alpha);
+                Fonts.MEDIUM.draw(I18n.tr(item.label()), rx + 6.0f, rowY + 3.5f - 0.5f, 5.5f, textColor);
+                rowY += 14.5f;
             }
-            int textColor = isSelected ? INSTANCE.color(255, 255, 255, 245, alpha) : INSTANCE.color(255, 255, 255, isHovered ? 220 : 165, alpha);
-            Fonts.MEDIUM.draw(I18n.tr(item.label()), rx + 6.0f, rowY + 3.5f - 0.5f, 5.5f, textColor);
-            rowY += 14.5f;
         }
-        Render2D.flush();
+        finally {
+            Render2D.flush();
+        }
     }
 
     private final void drawElementGhost(Draggable target, float alpha) {
         float x = target.getDrag().getRenderX();
         float y = target.getDrag().getRenderY();
-        float w = target.width();
-        float h = target.height();
+        float w = target.scaledWidth();
+        float h = target.scaledHeight();
         if (w <= 0.0f || h <= 0.0f) {
             return;
         }
@@ -197,9 +200,22 @@ public final class HudContextMenu {
             HudContextMenu.close();
             return false;
         }
-        if (hovered >= 0 && hovered < items.size()) {
+        int clicked = -1;
+        if (mx >= menuX + 4.0f && mx <= menuX + 96.0f - 4.0f) {
+            float rowY = menuY + 11.0f + 8.5f;
+            int n = items.size();
+            for (int i = 0; i < n; ++i) {
+                if (my >= rowY && my <= rowY + 13.0f) {
+                    clicked = i;
+                    break;
+                }
+                rowY += 14.5f;
+            }
+        }
+        hovered = clicked;
+        if (clicked >= 0 && clicked < items.size()) {
             try {
-                items.get(hovered).action().run();
+                items.get(clicked).action().run();
             }
             catch (Throwable throwable) {
                 // empty catch block

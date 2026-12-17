@@ -230,14 +230,18 @@ public final class LyricParticles {
             return;
         }
         Text3D.begin(event.getPositionMatrix(), event.getProjectionMatrix(), camera.getCameraPos(), 0.66f, 0.35f, options.getGlow(), 10.88f, 12.8f);
-        for (Held piece : this.held) {
-            Vec3d vec3d2 = camera.getCameraPos();
-            this.paint(piece, time, vec3d2, options, mc);
+        try {
+            for (Held piece : this.held) {
+                Vec3d vec3d2 = camera.getCameraPos();
+                this.paint(piece, time, vec3d2, options, mc);
+            }
+            Vec3d vec3d3 = camera.getCameraPos();
+            Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"position(...)");
+            this.paintDebris(vec3d3, options);
         }
-        Vec3d vec3d3 = camera.getCameraPos();
-        Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"position(...)");
-        this.paintDebris(vec3d3, options);
-        Text3D.end(options.getThroughWalls());
+        finally {
+            Text3D.end(options.getThroughWalls());
+        }
     }
 
     public final void reset() {
@@ -361,6 +365,9 @@ public final class LyricParticles {
             return;
         }
         float lineHeight = layout.height();
+        if (lineHeight <= 1.0E-4f) {
+            return;
+        }
         float lineWidth = Math.max(1.0f, layout.width());
         float fade = LyricParticles.Companion.clamp((float)(((double)cull - range) / (double)(cull * 0.2f)), 0.0f, 1.0f);
         float alpha = options.getOpacity() * fade * this.presence;
@@ -552,7 +559,7 @@ public final class LyricParticles {
             } else {
                 object = value$iv;
             }
-            if ((layout = (MsdfTextGeometry.Layout)object).empty()) continue;
+            if ((layout = (MsdfTextGeometry.Layout)object).empty() || layout.quads().isEmpty()) continue;
             MsdfTextGeometry.Quad quad = layout.quads().get(0);
             float cos = (float)Math.cos(piece.getSpin());
             float sin = (float)Math.sin(piece.getSpin());
@@ -589,7 +596,7 @@ public final class LyricParticles {
             return 0.0f;
         }
         MsdfTextGeometry.Layout layout = MsdfTextGeometry.layout(options.getFontName(), text, 32.0f);
-        if (layout.empty()) {
+        if (layout.empty() || layout.height() <= 1.0E-4f) {
             return 0.0f;
         }
         float worldWidth = layout.width() * (options.getSize() / layout.height());
@@ -687,12 +694,16 @@ public final class LyricParticles {
                     take = index + 1 < source.size() && source.get(index).text().length() <= 4 ? 2 : 1;
                     LyricWord first = source.get(index);
                     LyricWord last = source.get(index + take - 1);
+                    int chunkStart = MathHelper.clamp(first.begin(), 0, text.length());
+                    int chunkEnd = MathHelper.clamp(last.end(), chunkStart, text.length());
                     ArrayList<LyricWord> chunk = new ArrayList<LyricWord>(take);
                     for (int offset = 0; offset < take; ++offset) {
                         LyricWord word = source.get(index + offset);
-                        chunk.add(new LyricWord(word.startMillis(), word.endMillis(), word.text(), word.begin() - first.begin(), word.end() - first.begin()));
+                        int wBegin = MathHelper.clamp(word.begin() - chunkStart, 0, chunkEnd - chunkStart);
+                        int wEnd = MathHelper.clamp(word.end() - chunkStart, wBegin, chunkEnd - chunkStart);
+                        chunk.add(new LyricWord(word.startMillis(), word.endMillis(), word.text(), wBegin, wEnd));
                     }
-                    String string = text.substring(first.begin(), last.end());
+                    String string = text.substring(chunkStart, chunkEnd);
                     Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
                     List<LyricWord> list = List.copyOf((Collection)chunk);
                     Intrinsics.checkNotNullExpressionValue(list, (String)"copyOf(...)");
@@ -1168,10 +1179,12 @@ public final class LyricParticles {
             String text = this.fragment.getText();
             for (int index = 0; index < count; ++index) {
                 LyricWord word = words.get(index);
-                String string = text.substring(0, word.begin());
+                int wBegin = MathHelper.clamp(word.begin(), 0, text.length());
+                int wEnd = MathHelper.clamp(word.end(), wBegin, text.length());
+                String string = text.substring(0, wBegin);
                 Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
                 startArr[index] = MsdfTextGeometry.width(fontName, string, 32.0f);
-                String string2 = text.substring(0, word.end());
+                String string2 = text.substring(0, wEnd);
                 Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"substring(...)");
                 endArr[index] = MsdfTextGeometry.width(fontName, string2, 32.0f);
                 float span = Math.max(1.0f, (float)word.durationMillis());

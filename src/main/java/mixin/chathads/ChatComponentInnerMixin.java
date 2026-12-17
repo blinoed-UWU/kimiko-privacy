@@ -34,36 +34,43 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 public abstract class ChatComponentInnerMixin {
     @ModifyArgs(method={"accept"}, at=@At(value="INVOKE", target="Lnet/minecraft/client/gui/hud/ChatHud$Backend;text(IFLnet/minecraft/text/OrderedText;)Z"))
     private void chatheads$renderChatHeadAndOffsetChatMessage(Args args, @Local(argsOnly=true) ChatHudLine.Visible line, @Share(value="chatOffset") LocalIntRef chatOffset) {
-        if (ChatHeads.CONFIG.renderPosition() == RenderPosition.BEFORE_LINE) {
+        chatOffset.set(0);
+        if (ChatHeads.CONFIG != null && ChatHeads.CONFIG.renderPosition() == RenderPosition.BEFORE_LINE) {
             int y = (Integer)args.get(0);
             float opacity = ((Float)args.get(1)).floatValue();
             HeadData headData = ChatHeads.getHeadData(line);
-            chatOffset.set(ChatHeads.getChatOffset(headData));
+            int offset = ChatHeads.getChatOffset(headData);
             if (ChatHeads.guiGraphics != null && headData != HeadData.EMPTY) {
                 ChatHeads.renderChatHead(ChatHeads.guiGraphics, 0, y, headData.playerInfo, opacity);
             }
-            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)chatOffset.get(), 0.0f));
+            if (ChatHeads.chatGraphicsAccess != null && offset != 0) {
+                chatOffset.set(offset);
+                ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)offset, 0.0f));
+            }
         }
     }
 
     @Inject(method={"accept"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/hud/ChatHud$Backend;text(IFLnet/minecraft/text/OrderedText;)Z", shift=At.Shift.AFTER)})
     private void chatheads$undoChatMessageOffset(CallbackInfo ci, @Share(value="chatOffset") LocalIntRef chatOffset) {
-        if (ChatHeads.CONFIG.renderPosition() == RenderPosition.BEFORE_LINE) {
-            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)(-chatOffset.get()), 0.0f));
+        int offset = chatOffset.get();
+        if (offset != 0 && ChatHeads.chatGraphicsAccess != null) {
+            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)(-offset), 0.0f));
         }
     }
 
     @Inject(method={"accept"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/hud/ChatHud$Backend;indicatorIcon(IIZLnet/minecraft/client/gui/hud/MessageIndicator;Lnet/minecraft/client/gui/hud/MessageIndicator$Icon;)V")})
     private void chatheads$offsetTagIcon(CallbackInfo ci, @Share(value="chatOffset") LocalIntRef chatOffset) {
-        if (ChatHeads.CONFIG.renderPosition() == RenderPosition.BEFORE_LINE) {
-            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)chatOffset.get(), 0.0f));
+        int offset = chatOffset.get();
+        if (offset != 0 && ChatHeads.chatGraphicsAccess != null) {
+            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)offset, 0.0f));
         }
     }
 
     @Inject(method={"accept"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/hud/ChatHud$Backend;indicatorIcon(IIZLnet/minecraft/client/gui/hud/MessageIndicator;Lnet/minecraft/client/gui/hud/MessageIndicator$Icon;)V", shift=At.Shift.AFTER)})
     private void chatheads$undoTagIconOffset(CallbackInfo ci, @Share(value="chatOffset") LocalIntRef chatOffset) {
-        if (ChatHeads.CONFIG.renderPosition() == RenderPosition.BEFORE_LINE) {
-            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)(-chatOffset.get()), 0.0f));
+        int offset = chatOffset.get();
+        if (offset != 0 && ChatHeads.chatGraphicsAccess != null) {
+            ChatHeads.chatGraphicsAccess.updatePose(matrix3x2f -> matrix3x2f.translate((float)(-offset), 0.0f));
         }
     }
 }

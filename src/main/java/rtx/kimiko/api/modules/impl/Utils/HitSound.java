@@ -130,7 +130,7 @@ extends Module {
             return null;
         }
         String selected = this.file.getSelected();
-        if (Intrinsics.areEqual((Object)selected, (Object)RANDOM) || Intrinsics.areEqual((Object)selected, (Object)EMPTY) || !this.files.contains(selected)) {
+        if (selected == null || Intrinsics.areEqual((Object)selected, (Object)RANDOM) || Intrinsics.areEqual((Object)selected, (Object)EMPTY) || !this.files.contains(selected)) {
             return this.folder.resolve(this.files.get(ThreadLocalRandom.current().nextInt(this.files.size())));
         }
         return this.folder.resolve(selected);

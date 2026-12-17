@@ -180,6 +180,8 @@ public final class MicCapture {
     private static final class Session
     implements Runnable {
         private volatile boolean stopped;
+        @Nullable
+        private volatile TargetDataLine activeLine;
         @NotNull
         private final Thread thread = new Thread((Runnable)this, "kimiko-mic-capture");
 
@@ -190,6 +192,17 @@ public final class MicCapture {
 
         public final void stop() {
             this.stopped = true;
+            TargetDataLine l = this.activeLine;
+            if (l != null) {
+                try {
+                    l.stop();
+                }
+                catch (Throwable ignored) {}
+                try {
+                    l.close();
+                }
+                catch (Throwable ignored) {}
+            }
             this.thread.interrupt();
         }
 
@@ -219,19 +232,42 @@ public final class MicCapture {
             }
             try {
                 line = INSTANCE.openLine(info);
+                this.activeLine = line;
+                if (this.stopped) {
+                    return;
+                }
                 line.open(FORMAT, FRAME_BYTES * 4);
+                if (this.stopped) {
+                    return;
+                }
                 line.start();
                 byte[] buf = new byte[FRAME_BYTES];
+                int emptyReads = 0;
                 while (!this.stopped) {
-                    Iterator iterator;
-                    int read;
-                    int r;
-                    for (read = 0; read < FRAME_BYTES && !this.stopped && (r = line.read(buf, read, FRAME_BYTES - read)) > 0; read += r) {
+                    int read = 0;
+                    int r = 0;
+                    while (read < FRAME_BYTES && !this.stopped) {
+                        r = line.read(buf, read, FRAME_BYTES - read);
+                        if (r <= 0) break;
+                        read += r;
                     }
                     if (this.stopped) {
                         break;
                     }
-                    if (read < FRAME_BYTES) continue;
+                    if (read < FRAME_BYTES) {
+                        if (!line.isOpen() || !line.isRunning() || ++emptyReads >= 25) {
+                            break;
+                        }
+                        try {
+                            Thread.sleep(10L);
+                        }
+                        catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                        continue;
+                    }
+                    emptyReads = 0;
                     short[] samples = AudioUtils.bytesToShorts(buf);
                     Iterator<Listener> it = LISTENERS.iterator();
                     while (it.hasNext()) {
@@ -244,15 +280,21 @@ public final class MicCapture {
                 }
             }
             catch (Throwable t) {
-                lastError = String.valueOf(t.getMessage());
+                if (!this.stopped) {
+                    lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+                }
             }
             finally {
+                this.activeLine = null;
                 if (line != null) {
                     try {
                         line.stop();
+                    }
+                    catch (Throwable ignored) {}
+                    try {
                         line.close();
                     }
-                    catch (Throwable info2) {}
+                    catch (Throwable ignored) {}
                 }
                 Class<MicCapture> clazz = MicCapture.class;
                 synchronized (clazz) {

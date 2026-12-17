@@ -1,6 +1,8 @@
 package rtx.kimiko.utils.media;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -58,8 +60,12 @@ public final class PulseVocalEngine {
         try {
             Process p = new ProcessBuilder("parec", "-d", "@DEFAULT_MONITOR@",
                     "--format=s16le", "--channels=1", "--rate=" + RATE)
-                    .redirectErrorStream(false)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
+            try {
+                p.getOutputStream().close();
+            } catch (Throwable ignored) {
+            }
             capture = p;
             running = true;
             everRan = true;
@@ -112,7 +118,7 @@ public final class PulseVocalEngine {
         byte[] buf = new byte[FFT * 2];
         int filled = 0;
         try (InputStream in = p.getInputStream()) {
-            while (running && !Thread.currentThread().isInterrupted()) {
+            while (running && capture == p && !Thread.currentThread().isInterrupted()) {
                 int n = in.read(buf, filled, buf.length - filled);
                 if (n < 0) {
                     break;
@@ -125,13 +131,16 @@ public final class PulseVocalEngine {
             }
         } catch (Throwable ignored) {
         } finally {
-            running = false;
-            level = 0.0f;
-            rawPeak = 0.0f;
-            lastFailMs = System.currentTimeMillis();
             p.destroyForcibly();
-            if (capture == p) {
-                capture = null;
+            synchronized (PulseVocalEngine.class) {
+                if (capture == p) {
+                    running = false;
+                    capture = null;
+                    worker = null;
+                    level = 0.0f;
+                    rawPeak = 0.0f;
+                    lastFailMs = System.currentTimeMillis();
+                }
             }
         }
     }
@@ -359,16 +368,26 @@ public final class PulseVocalEngine {
     // =====================================================================
 
     private static String exec(long timeoutMs, String... cmd) {
+        Process p = null;
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            StringBuilder sb = new StringBuilder();
+            ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
+            pb.environment().put("LC_MESSAGES", "C");
+            pb.environment().put("LANGUAGE", "C");
+            p = pb.start();
+            try {
+                p.getOutputStream().close();
+            } catch (Throwable ignored) {
+            }
+            final Process proc = p;
+            final ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
             Thread pump = new Thread(() -> {
-                try (InputStream in = p.getInputStream()) {
+                try (InputStream in = proc.getInputStream()) {
                     byte[] b = new byte[4096];
                     int n;
                     while ((n = in.read(b)) > 0) {
-                        if (sb.length() < 1 << 20) {
-                            sb.append(new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+                        int remaining = (1 << 20) - outBuf.size();
+                        if (remaining > 0) {
+                            outBuf.write(b, 0, Math.min(n, remaining));
                         }
                     }
                 } catch (Throwable ignored) {
@@ -381,9 +400,19 @@ public final class PulseVocalEngine {
                 return null;
             }
             pump.join(500L);
-            return p.exitValue() == 0 ? sb.toString() : null;
+            return p.exitValue() == 0 ? outBuf.toString(StandardCharsets.UTF_8) : null;
         } catch (Throwable t) {
             return null;
+        } finally {
+            if (p != null) {
+                try {
+                    p.getInputStream().close();
+                } catch (Throwable ignored) {
+                }
+                if (p.isAlive()) {
+                    p.destroyForcibly();
+                }
+            }
         }
     }
 }

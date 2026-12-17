@@ -190,9 +190,12 @@ extends Draggable {
     @Override
     public void readState(@NotNull JsonObject state) {
         Intrinsics.checkNotNullParameter((Object)state, (String)"state");
-        if (state.has("size")) {
-            this.sizeIndex = RangesKt.coerceIn((int)state.get("size").getAsInt(), (int)0, (int)(SIZE_LABELS.length - 1));
-            this.sizeSetting.label(SIZE_LABELS[this.sizeIndex]);
+        if (state.has("size") && state.get("size") != null && state.get("size").isJsonPrimitive()) {
+            try {
+                this.sizeIndex = RangesKt.coerceIn((int)state.get("size").getAsInt(), (int)0, (int)(SIZE_LABELS.length - 1));
+                this.sizeSetting.label(SIZE_LABELS[this.sizeIndex]);
+            }
+            catch (Exception exception) {}
         }
     }
 

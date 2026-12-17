@@ -83,10 +83,10 @@ public final class Network {
     private static final long PVP_SCAN_INTERVAL_MS = 250L;
     @NotNull
     private static final MinecraftClient MC;
-    private static long lastPvpMs;
-    private static long lastPvpScanMs;
+    private static volatile long lastPvpMs;
+    private static volatile long lastPvpScanMs;
     private static volatile long lastTpsPacketNs;
-    private static long lastServerDetectMs;
+    private static volatile long lastServerDetectMs;
     private static volatile boolean singleplayerWorld;
     private static volatile float tps;
     @NotNull
@@ -447,6 +447,7 @@ public final class Network {
         Intrinsics.checkNotNullExpressionValue(map, (String)"kimiko$getEvents(...)");
         Map<UUID, ClientBossBar> events = map;
         for (ClientBossBar event : events.values()) {
+            if (event == null || event.getName() == null) continue;
             String name = this.safeLower(event.getName().getString());
             if (!String.valueOf(name).contains("pvp") && !String.valueOf(name).contains("пвп")) continue;
             lastPvpMs = nowMs;

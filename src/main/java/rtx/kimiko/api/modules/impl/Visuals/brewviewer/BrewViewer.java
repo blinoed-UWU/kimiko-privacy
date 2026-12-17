@@ -191,6 +191,9 @@ extends Module {
             }
             ClientWorld clientWorld3 = this.mc.world;
             if (clientWorld3 == null) {
+                this.resetSync();
+                this.target = null;
+                BrewStandCache.clear();
                 return;
             }
             ClientWorld level = clientWorld3;
@@ -596,7 +599,7 @@ extends Module {
                 if (!slot.getUnknown()) continue;
                 float qs = 8.0f * slot.getScale();
                 float qw = Fonts.MEDIUM.width("?", qs);
-                Fonts.MEDIUM.draw("?", slot.getX() - qw * 0.5f, slot.getY() - qs * 0.55f, qs, ColorEngine.multAlpha(-1, 0.65f * slot.getScale()));
+                Fonts.MEDIUM.draw("?", slot.getX() - qw * 0.5f, slot.getY() - qs * 0.55f, qs, ColorEngine.multAlpha(-1, 0.65f * slot.getAlpha()));
             }
             for (TextDraw text : this.texts) {
                 float tw = Fonts.MEDIUM.width(text.getText(), text.getSize());
@@ -614,11 +617,15 @@ extends Module {
         private final void drawItem(DrawContext graphics, ItemStack stack, float cx, float cy, float sizePx) {
             float conv = Render2DCoordinateSpace.guiIndependentScale();
             graphics.getMatrices().pushMatrix();
-            graphics.getMatrices().translate(cx * conv, cy * conv);
-            float s = sizePx * conv / 16.0f;
-            graphics.getMatrices().scale(s, s);
-            graphics.drawItem(stack, -8, -8);
-            graphics.getMatrices().popMatrix();
+            try {
+                graphics.getMatrices().translate(cx * conv, cy * conv);
+                float s = sizePx * conv / 16.0f;
+                graphics.getMatrices().scale(s, s);
+                graphics.drawItem(stack, -8, -8);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
 
         private final void clearScene() {

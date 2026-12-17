@@ -390,6 +390,9 @@ public final class KillEffectModelCapture {
                 }
                 return this.surfaces.get(this.surfaces.size() - 1).sample(random);
             }
+            if (this.vertices.isEmpty()) {
+                return this.center;
+            }
             Vec3d vertex = this.vertices.get(random.nextInt(this.vertices.size()));
             Vec3d vec3d2 = vertex.add((random.nextDouble() - 0.5) * 0.025, (random.nextDouble() - 0.5) * 0.025, (random.nextDouble() - 0.5) * 0.025);
             Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"add(...)");

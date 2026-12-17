@@ -78,11 +78,16 @@ extends Module {
         if (!event.isPre()) {
             return;
         }
-        this.sequence.tick();
         if (this.mc.player == null || this.mc.world == null || this.mc.getWindow() == null) {
+            if (this.sequence.isRunning()) {
+                this.sequence.cancel();
+            }
+            this.weOpened = false;
+            this.targetSlot = -1;
             this.lastDown = false;
             return;
         }
+        this.sequence.tick();
         boolean down = this.swapKey.isBound() && this.swapKey.getValue().isDown(this.mc.getWindow().getHandle());
         boolean bl = canStart = !this.sequence.isRunning() && this.mc.currentScreen == null && this.cooldown.finished(350.0);
         if (down && !this.lastDown && canStart) {
@@ -125,11 +130,13 @@ extends Module {
     }
 
     private final void clickInInventory(int slotId) {
-        if (!(this.mc.currentScreen instanceof InventoryScreen)) {
+        if (slotId < 0 || !(this.mc.currentScreen instanceof InventoryScreen)) {
             this.sequence.cancel();
             this.weOpened = false;
             this.targetSlot = -1;
-            ChatMessage.brandmessage(I18n.tr("Свап прерван — инвентарь закрылся."));
+            if (slotId >= 0) {
+                ChatMessage.brandmessage(I18n.tr("Свап прерван — инвентарь закрылся."));
+            }
             return;
         }
         InventoryClicks.pickup(slotId);

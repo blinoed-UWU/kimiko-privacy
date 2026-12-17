@@ -219,6 +219,10 @@ extends Module {
     private volatile float cachedServerThunderLevel;
     @Nullable
     private ClientWorld weatherSnapshotLevel;
+    @Nullable
+    private ClientWorld lastRainfallWorld;
+    @Nullable
+    private ClientWorld lastFireflyWorld;
     private long lastShaderScanMs;
     private static final float FOG_LAYERS = 1.0f;
     @NotNull
@@ -652,8 +656,12 @@ extends Module {
 
     public final void renderRainfall(@NotNull WorldRenderEvent event) {
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
+        if (event.isPortalPass()) {
+            return;
+        }
         if (!this.isEnabled() || !this.customRain.getValue()) {
             this.lastRainfallNanos = 0L;
+            this.lastRainfallWorld = null;
             this.rainfall.clear();
             return;
         }
@@ -664,7 +672,16 @@ extends Module {
         }
         if (level == null || camera == null || this.weather.is("Снег")) {
             this.lastRainfallNanos = 0L;
+            if (level == null) {
+                this.lastRainfallWorld = null;
+                this.rainfall.clear();
+            }
             return;
+        }
+        if (this.lastRainfallWorld != level) {
+            this.rainfall.clear();
+            this.lastRainfallNanos = 0L;
+            this.lastRainfallWorld = level;
         }
         float rainLevel = level.getRainGradient(1.0f);
         float wetVis = rainLevel;
@@ -690,8 +707,12 @@ extends Module {
 
     public final void renderFireflies(@NotNull WorldRenderEvent event) {
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
+        if (event.isPortalPass()) {
+            return;
+        }
         if (!this.isVisuallyActive() || !this.fireflies.getValue()) {
             this.lastFireflyNanos = 0L;
+            this.lastFireflyWorld = null;
             this.fireflyField.clear();
             return;
         }
@@ -702,7 +723,16 @@ extends Module {
         }
         if (level == null || camera == null) {
             this.lastFireflyNanos = 0L;
+            if (level == null) {
+                this.lastFireflyWorld = null;
+                this.fireflyField.clear();
+            }
             return;
+        }
+        if (this.lastFireflyWorld != level) {
+            this.fireflyField.clear();
+            this.lastFireflyNanos = 0L;
+            this.lastFireflyWorld = level;
         }
         long now = System.nanoTime();
         float dt = this.lastFireflyNanos == 0L ? 0.016f : Math.min(0.1f, (float)(now - this.lastFireflyNanos) / 1.0E9f);
@@ -736,7 +766,7 @@ extends Module {
             return presence;
         }
         long time = (level.getTimeOfDay() % 24000L + 24000L) % 24000L;
-        float night = time < 23800L ? 1.0f - MathHelper.clamp((float)((float)(time - 22500L) / 1300.0f), (float)0.0f, (float)1.0f) : (time < 11800L ? 0.0f : (time < 13200L ? (float)(time - 11800L) / 1400.0f : 1.0f));
+        float night = time >= 22500L ? 1.0f - MathHelper.clamp((float)((float)(time - 22500L) / 1300.0f), (float)0.0f, (float)1.0f) : (time < 11800L ? 0.0f : (time < 13200L ? (float)(time - 11800L) / 1400.0f : 1.0f));
         return presence *= level.getDimension().hasSkyLight() ? night : 1.0f;
     }
 
@@ -748,8 +778,10 @@ extends Module {
     @Protect(value=Level.CROWN)
     protected void onDisable() {
         this.lastRainfallNanos = 0L;
+        this.lastRainfallWorld = null;
         this.rainfall.clear();
         this.lastFireflyNanos = 0L;
+        this.lastFireflyWorld = null;
         this.fireflyField.clear();
         AmbienceFogRenderer.clear();
         GroundReflectRenderer.clear();
@@ -795,6 +827,10 @@ extends Module {
 
     private final void restoreWeather(ClientWorld level, ClientWorld.Properties levelData) {
         if (!this.weatherOverrideActive) {
+            return;
+        }
+        if (this.weatherSnapshotLevel != null && !Intrinsics.areEqual((Object)this.weatherSnapshotLevel, (Object)level)) {
+            this.clearWeatherSnapshot();
             return;
         }
         levelData.setRaining(this.cachedServerRaining);

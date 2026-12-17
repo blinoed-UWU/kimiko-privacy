@@ -221,32 +221,32 @@ public final class BuiltGlow {
 
     @NotNull
     public final BuiltGlow withSecondColor(int secondColor, float colorOffset) {
-        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, secondColor, colorOffset, this.spans, this.spanCount, this.leftAligned, this.bottomAnchored, this.splitIndex, this.palette, 0.0f, 0.0f, false, 0x700000, null);
+        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, secondColor, colorOffset, this.spans, this.spanCount, this.leftAligned, this.bottomAnchored, this.splitIndex, this.palette, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltGlow withSpans(@Nullable float[] spans, int count) {
-        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, spans, count, this.leftAligned, this.bottomAnchored, this.splitIndex, this.palette, 0.0f, 0.0f, false, 0x700000, null);
+        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, spans, count, this.leftAligned, this.bottomAnchored, this.splitIndex, this.palette, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltGlow withAlignment(boolean isLeftAligned, boolean isBottomAnchored) {
-        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, isLeftAligned ? 1.0f : 0.0f, isBottomAnchored ? 1.0f : 0.0f, this.splitIndex, this.palette, 0.0f, 0.0f, false, 0x700000, null);
+        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, isLeftAligned ? 1.0f : 0.0f, isBottomAnchored ? 1.0f : 0.0f, this.splitIndex, this.palette, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltGlow withBoxesMode() {
-        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, -1.0f, this.bottomAnchored, this.splitIndex, this.palette, 0.0f, 0.0f, false, 0x700000, null);
+        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, -1.0f, this.bottomAnchored, this.splitIndex, this.palette, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltGlow withSplitIndex(int splitIndex) {
-        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, this.leftAligned, this.bottomAnchored, splitIndex, this.palette, 0.0f, 0.0f, false, 0x700000, null);
+        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, this.leftAligned, this.bottomAnchored, splitIndex, this.palette, this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     @NotNull
     public final BuiltGlow withPalette(@Nullable int[] colors, float phase, float styleId, float closed) {
-        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, this.leftAligned, this.bottomAnchored, this.splitIndex, colors == null || colors.length == 0 ? null : new GlowPalette(colors, phase, styleId, closed), 0.0f, 0.0f, false, 0x700000, null);
+        return new BuiltGlow(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.intensity, this.blurRadius, this.alpha, this.secondColor, this.colorOffset, this.spans, this.spanCount, this.leftAligned, this.bottomAnchored, this.splitIndex, colors == null || colors.length == 0 ? null : new GlowPalette(colors, phase, styleId, closed), this.waveFreq, this.wavePhase, this.waveEnabled);
     }
 
     public final void render(@Nullable DrawContext graphics) {

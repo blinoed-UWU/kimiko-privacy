@@ -203,7 +203,11 @@ extends Module {
             return;
         }
         ClientPlayerInteractionManager gameMode = clientPlayerInteractionManager2;
-        gameMode.clickSlot(player.currentScreenHandler.syncId, slot, 0, SlotActionType.PICKUP, (PlayerEntity)player);
+        ScreenHandler handler = player.currentScreenHandler;
+        if (handler == null || handler.syncId == 0 || slot < 0 || slot >= handler.slots.size()) {
+            return;
+        }
+        gameMode.clickSlot(handler.syncId, slot, 0, SlotActionType.PICKUP, (PlayerEntity)player);
     }
 
     private final void endCycle() {

@@ -111,7 +111,12 @@ public final class DragSystem {
         Intrinsics.checkNotNullParameter((Object)element, (String)"element");
         this.elements.remove(element);
         if (this.activeDrag == element) {
+            element.getDrag().release();
             this.activeDrag = null;
+        }
+        ResizeHandles.forget(element);
+        if (HudContextMenu.owner() == element) {
+            HudContextMenu.close();
         }
     }
 
@@ -155,25 +160,40 @@ public final class DragSystem {
             if (entry == null || !entry.isJsonObject()) continue;
             JsonObject pos = entry.getAsJsonObject();
             try {
-                if (pos.has("x")) {
-                    element.getDrag().setTargetX(pos.get("x").getAsFloat());
+                JsonElement xEl = pos.get("x");
+                if (xEl != null && xEl.isJsonPrimitive()) {
+                    float vx = xEl.getAsFloat();
+                    if (Float.isFinite(vx)) {
+                        element.getDrag().setTargetX(vx);
+                    }
                 }
-                if (pos.has("y")) {
-                    element.getDrag().setTargetY(pos.get("y").getAsFloat());
+                JsonElement yEl = pos.get("y");
+                if (yEl != null && yEl.isJsonPrimitive()) {
+                    float vy = yEl.getAsFloat();
+                    if (Float.isFinite(vy)) {
+                        element.getDrag().setTargetY(vy);
+                    }
                 }
-                if (pos.has("scale")) {
-                    element.setScale(pos.get("scale").getAsFloat());
+                JsonElement sEl = pos.get("scale");
+                if (sEl != null && sEl.isJsonPrimitive()) {
+                    float vs = sEl.getAsFloat();
+                    if (Float.isFinite(vs)) {
+                        element.setScale(vs);
+                    }
                 }
-                Intrinsics.checkNotNull((Object)pos);
-                element.readState(pos);
-                element.getDrag().syncToTarget();
             }
             catch (Exception exception) {}
+            try {
+                element.readState(pos);
+            }
+            catch (Exception exception) {}
+            element.getDrag().syncToTarget();
         }
     }
 
     public final boolean isDragModeActive() {
-        return MinecraftClient.getInstance().currentScreen instanceof ChatScreen;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return mc != null && mc.currentScreen instanceof ChatScreen;
     }
 
     public final void applyDragDistortion(@Nullable Framebuffer target) {
@@ -203,8 +223,8 @@ public final class DragSystem {
         for (Draggable element : this.elements) {
             if (count >= 16) break;
             if (!element.getDrag().isDragging()) continue;
-            float w = element.width();
-            float h = element.height();
+            float w = element.scaledWidth();
+            float h = element.scaledHeight();
             float cx = element.getDrag().getRenderX() + w * 0.5f;
             float cy = element.getDrag().getRenderY() + h * 0.5f;
             float u = cx / guiW;
@@ -258,6 +278,9 @@ public final class DragSystem {
         ResizeHandles.beginFrame(dragMode);
         if (dragMode) {
             ResizeHandles.tick(mx, my);
+        } else if (ResizeHandles.isResizing()) {
+            ResizeHandles.release();
+            ConfigManager.Companion.markDirty();
         } else {
             ResizeHandles.release();
         }
@@ -310,6 +333,7 @@ public final class DragSystem {
             for (Draggable element : this.elements) {
                 if (!element.isInteractive() || mitosis.isSplitting(element)) continue;
                 try {
+                    Render2D.beginFrame(graphics);
                     element.getDrag().renderOverlay(graphics, element.scaledWidth(), element.scaledHeight(), element.overlayWidth(), element.overlayHeight());
                 }
                 catch (Throwable throwable) {
@@ -322,6 +346,7 @@ public final class DragSystem {
         for (Draggable element : this.elements) {
             if (!element.isInteractive() || mitosis.isSplitting(element)) continue;
             try {
+                Render2D.beginFrame(graphics);
                 ResizeHandles.render(graphics, element, mx, my, 1.0f);
             }
             catch (Throwable throwable) {
@@ -365,10 +390,19 @@ public final class DragSystem {
         if (!(event.getScreen() instanceof ChatScreen)) {
             return;
         }
+        boolean dirty = false;
         Draggable current = this.activeDrag;
         if (current != null) {
             current.getDrag().release();
             this.activeDrag = null;
+            dirty = true;
+        }
+        if (ResizeHandles.isResizing()) {
+            ResizeHandles.release();
+            dirty = true;
+        }
+        HudContextMenu.close();
+        if (dirty) {
             ConfigManager.Companion.markDirty();
         }
     }

@@ -68,6 +68,9 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        if (this.state == State.WAIT_BEFORE_RESTORE && this.previousSlot != -1) {
+            this.selectHotbarSlot(this.previousSlot);
+        }
         this.lastBindDown = false;
         this.resetState();
     }
@@ -79,15 +82,12 @@ extends Module {
             return;
         }
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
-        if (clientPlayerEntity2 == null) {
-            return;
-        }
-        ClientPlayerEntity player = clientPlayerEntity2;
-        if (this.mc.world == null) {
+        if (clientPlayerEntity2 == null || this.mc.world == null) {
             this.resetState();
             this.lastBindDown = false;
             return;
         }
+        ClientPlayerEntity player = clientPlayerEntity2;
         if (this.state != State.IDLE) {
             this.processThrow();
             return;
@@ -128,6 +128,10 @@ extends Module {
                 if (System.currentTimeMillis() - this.actionTimer < 50L) {
                     return;
                 }
+                if (this.pearlSlot < 0 || this.pearlSlot > 8 || !Intrinsics.areEqual((Object)player.getInventory().getStack(this.pearlSlot).getItem(), (Object)Items.ENDER_PEARL)) {
+                    this.resetState();
+                    return;
+                }
                 this.selectHotbarSlot(this.pearlSlot);
                 gameMode.interactItem((PlayerEntity)player, Hand.MAIN_HAND);
                 player.swingHand(Hand.MAIN_HAND);
@@ -154,12 +158,11 @@ extends Module {
 
     private final boolean bindJustPressed() {
         Window window2 = this.mc.getWindow();
-        Intrinsics.checkNotNullExpressionValue((Object)window2, (String)"getWindow(...)");
-        Window window = window2;
-        if (this.mc.currentScreen != null) {
+        if (window2 == null || this.mc.currentScreen != null || !this.keySetting.isBound()) {
             this.lastBindDown = false;
             return false;
         }
+        Window window = window2;
         boolean down = this.keySetting.getValue().isDown(window.getHandle());
         boolean pressed = down && !this.lastBindDown;
         this.lastBindDown = down;

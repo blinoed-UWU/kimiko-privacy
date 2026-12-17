@@ -209,6 +209,9 @@ extends Module {
                 return true;
             }
             MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null) {
+                return true;
+            }
             GameRenderer gr = mc.gameRenderer;
             if (gr == null) {
                 return true;
@@ -218,6 +221,9 @@ extends Module {
                 return true;
             }
             Vec3d pos = camera.getCameraPos();
+            if (pos == null) {
+                return true;
+            }
             double dx = x - pos.x;
             double dy = y - pos.y;
             double dz = z - pos.z;

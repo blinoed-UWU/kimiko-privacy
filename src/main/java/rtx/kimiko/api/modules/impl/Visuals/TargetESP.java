@@ -53,6 +53,7 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.network.ClientPlayerEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -177,6 +178,8 @@ extends Module {
     private long lastFrameMillis;
     private float spinAngle;
     private float spinSpeedCurrent;
+    @Nullable
+    private ClientWorld lastWorld;
     private static final int CLIENT_COLOR_FIRST = ColorEngine.rgba(127, 242, 255, 255);
     private static final int CLIENT_COLOR_SECOND = ColorEngine.rgba(255, 50, 150, 255);
     private static final int DARK_SECOND_COLOR = new Color(16, 16, 16, 75).getRGB();
@@ -248,6 +251,7 @@ extends Module {
     @Override
     protected void onDisable() {
         this.clearRenderState();
+        this.lastWorld = null;
         TargetCircleBloomRenderer.clear();
     }
 
@@ -263,6 +267,16 @@ extends Module {
         LivingEntity livingEntity2;
         if (event.isPortalPass()) {
             return;
+        }
+        ClientWorld currentWorld = this.mc.world;
+        if (currentWorld == null || this.mc.player == null) {
+            this.clearRenderState();
+            this.lastWorld = null;
+            return;
+        }
+        if (this.lastWorld != currentWorld) {
+            this.clearRenderState();
+            this.lastWorld = currentWorld;
         }
         this.moduleFade = this.visualAlpha();
         if (this.moduleFade <= 0.001f) {
@@ -290,7 +304,7 @@ extends Module {
             }
             this.lastHurtTime = hitEntity.hurtTime;
         }
-        boolean valid = (target = this.renderedTarget) != null && target.isAlive() && target.getHealth() > 0.0f && !EntityVisibility.isHidden((Entity)target);
+        boolean valid = (target = this.renderedTarget) != null && target.isAlive() && !target.isRemoved() && target.getEntityWorld() == currentWorld && target.getHealth() > 0.0f && !EntityVisibility.isHidden((Entity)target);
         boolean hitGate = !this.onlyOnHit.getValue() || this.targetHit;
         boolean keepVisible = valid && hitGate && (liveTarget != null || now - this.lastSeenMs <= 500L);
         float alphaTarget = keepVisible ? 1.0f : 0.0f;
@@ -365,11 +379,15 @@ extends Module {
         Intrinsics.checkNotNullExpressionValue((Object)immediate2, (String)"bufferSource(...)");
         VertexConsumerProvider.Immediate provider = immediate2;
         stack.push();
-        stack.translate(sPos.x - cameraPos.x, sPos.y - cameraPos.y, sPos.z - cameraPos.z);
-        TargetEspRenderContext context = new TargetEspRenderContext(target, this.alpha, partialTicks, now, -1, -1, this.hurtProgress, this.chainImpactProgress, this.circleHeight.getFloat(), this.brightness.getFloat(), this.throughWalls.getValue());
-        AuraGlowTargetEspRenderer.render(stack, provider, context, (arg_0, arg_1) -> TargetESP.onWorldRender$lambda$0(this, arg_0, arg_1));
-        AuraGlowTargetEspRenderer.endBatch(provider, this.throughWalls.getValue());
-        stack.pop();
+        try {
+            stack.translate(sPos.x - cameraPos.x, sPos.y - cameraPos.y, sPos.z - cameraPos.z);
+            TargetEspRenderContext context = new TargetEspRenderContext(target, this.alpha, partialTicks, now, -1, -1, this.hurtProgress, this.chainImpactProgress, this.circleHeight.getFloat(), this.brightness.getFloat(), this.throughWalls.getValue());
+            AuraGlowTargetEspRenderer.render(stack, provider, context, (arg_0, arg_1) -> TargetESP.onWorldRender$lambda$0(this, arg_0, arg_1));
+            AuraGlowTargetEspRenderer.endBatch(provider, this.throughWalls.getValue());
+        }
+        finally {
+            stack.pop();
+        }
     }
 
     @EventHandler
@@ -439,6 +457,9 @@ extends Module {
             return;
         }
         DrawContext graphics = event.getGraphics();
+        if (graphics == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
         double wave = (Math.sin((double)now / 500.0) + 1.0) / 2.0;
         float angle = MathHelper.clamp((float)((float)(wave * 90.0)), (float)0.0f, (float)90.0f);
@@ -522,15 +543,19 @@ extends Module {
         Intrinsics.checkNotNullExpressionValue((Object)immediate2, (String)"bufferSource(...)");
         VertexConsumerProvider.Immediate provider = immediate2;
         stack.push();
-        stack.translate(sPos.x - cameraPos.x, sPos.y - cameraPos.y, sPos.z - cameraPos.z);
-        TargetEspColorProvider tubeColors = (arg_0, arg_1) -> TargetESP.renderCircle$lambda$0(this, arg_0, arg_1);
-        TargetEspColorProvider bloomColors = (arg_0, arg_1) -> TargetESP.renderCircle$lambda$1(this, arg_0, arg_1);
-        TargetCircleRenderer.render(provider, stack, ringRadius, centerY, tiltRad, spinRad, thickness, effAlpha, tw, tubeColors);
-        float strength = this.circleGlow.getFloat() * this.moduleFade;
-        if (strength > 0.001f && !TargetCircleBloomRenderer.isDisabledAfterError()) {
-            TargetCircleBloomRenderer.apply((Framebuffer)this.mc.getFramebuffer(), (float)0.0f, (float)strength, (boolean)tw, arg_0 -> TargetESP.renderCircle$lambda$2(stack, ringRadius, centerY, tiltRad, spinRad, thickness, effAlpha, tw, bloomColors, arg_0));
+        try {
+            stack.translate(sPos.x - cameraPos.x, sPos.y - cameraPos.y, sPos.z - cameraPos.z);
+            TargetEspColorProvider tubeColors = (arg_0, arg_1) -> TargetESP.renderCircle$lambda$0(this, arg_0, arg_1);
+            TargetEspColorProvider bloomColors = (arg_0, arg_1) -> TargetESP.renderCircle$lambda$1(this, arg_0, arg_1);
+            TargetCircleRenderer.render(provider, stack, ringRadius, centerY, tiltRad, spinRad, thickness, effAlpha, tw, tubeColors);
+            float strength = this.circleGlow.getFloat() * this.moduleFade;
+            if (strength > 0.001f && !TargetCircleBloomRenderer.isDisabledAfterError()) {
+                TargetCircleBloomRenderer.apply((Framebuffer)this.mc.getFramebuffer(), (float)0.0f, (float)strength, (boolean)tw, arg_0 -> TargetESP.renderCircle$lambda$2(stack, ringRadius, centerY, tiltRad, spinRad, thickness, effAlpha, tw, bloomColors, arg_0));
+            }
         }
-        stack.pop();
+        finally {
+            stack.pop();
+        }
     }
 
     private final LivingEntity hoveredTarget() {
@@ -596,6 +621,9 @@ extends Module {
         this.transitionStartPos = null;
         this.switching = false;
         this.currentTargetId = Integer.MIN_VALUE;
+        this.hitTrackedId = Integer.MIN_VALUE;
+        this.lastHurtTime = 0;
+        this.targetHit = false;
         this.alpha = 0.0f;
         this.hurtProgress = 0.0f;
         this.chainImpactProgress = 0.0f;

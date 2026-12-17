@@ -44,7 +44,9 @@ public final class Sounds {
     public static final void register(@NotNull String name, @NotNull SoundEvent event, float volume, float pitch) {
         Intrinsics.checkNotNullParameter((Object)name, (String)"name");
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
-        ((Map)REG).put(name, new Entry(event, volume, pitch));
+        synchronized (INSTANCE) {
+            ((Map)REG).put(name, new Entry(event, volume, pitch));
+        }
     }
 
     @JvmStatic
@@ -54,19 +56,22 @@ public final class Sounds {
         if (!ClientSounds.Companion.isAllowed(name)) {
             return;
         }
-        Entry entry = REG.get(name);
-        if (entry == null) {
-            return;
-        }
-        Entry e = entry;
-        Long cooldown = COOLDOWN_MS.get(name);
-        if (cooldown != null) {
-            long now = System.currentTimeMillis();
-            Long last = LAST_PLAY_MS.get(name);
-            if (last != null && now - last < cooldown) {
+        Entry e;
+        synchronized (INSTANCE) {
+            Entry entry = REG.get(name);
+            if (entry == null) {
                 return;
             }
-            ((Map)LAST_PLAY_MS).put(name, now);
+            e = entry;
+            Long cooldown = COOLDOWN_MS.get(name);
+            if (cooldown != null) {
+                long now = System.currentTimeMillis();
+                Long last = LAST_PLAY_MS.get(name);
+                if (last != null && now - last < cooldown) {
+                    return;
+                }
+                ((Map)LAST_PLAY_MS).put(name, now);
+            }
         }
         ClientSounds clientSounds = sounds = ClientSounds.Companion.getInstance();
         float volumeScale = clientSounds != null ? clientSounds.getVolumeFor(name) : 1.0f;

@@ -82,6 +82,7 @@ extends Screen {
 
     protected void init() {
         assert (this.client != null);
+        IasService.ensureInitialized();
         if (IAS.disabled()) {
             this.client.setScreen((Screen)new NoticeScreen(this::close, (Text)Text.translatable((String)"ias.disabled.title").copy().formatted(Formatting.RED), (Text)Text.translatable((String)"ias.disabled.text"), ScreenTexts.BACK, true));
             return;
@@ -136,6 +137,9 @@ extends Screen {
 
     public boolean keyPressed(KeyInput event) {
         AccountEntry selected;
+        if (this.list == null) {
+            return super.keyPressed(event);
+        }
         int keyCode = event.key();
         int scanCode = event.scancode();
         int modifiers = event.modifiers();
@@ -186,7 +190,9 @@ extends Screen {
     }
 
     void refresh() {
-        this.list.update(this.search != null ? this.search.getText() : "");
+        if (this.list != null) {
+            this.list.update(this.search != null ? this.search.getText() : "");
+        }
         this.updateSelected();
     }
 
@@ -288,7 +294,7 @@ extends Screen {
     }
 
     private Identifier textureId(String icon) {
-        return Identifier.of((String)"ias", (String)("textures/gui/server_shortcuts/" + icon + ".png"));
+        return Identifier.tryParse((String)("ias:textures/gui/server_shortcuts/" + icon + ".png"));
     }
 
     private void connectToShortcut(ServerShortcut shortcut) {

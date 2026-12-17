@@ -243,71 +243,79 @@ public final class ConfigsRenderer {
         float areaY = this.listY + HEADER_H;
         float areaH = this.listH - HEADER_H;
         Render2D.pushScissor(g, this.listX, areaY - (float)4, this.listW, areaH + (float)4);
-        RoundedScissor.push(g, this.listX, areaY - (float)4, this.listW - (float)4, areaH + (float)4, 0.0f, 0.0f, 5.0f, 0.0f);
-        float mx = Position.Companion.mouseX();
-        float my = Position.Companion.mouseY();
-        boolean interactive = UI.Companion.isOpen() && this.modal == Modal.NONE;
-        boolean inList = interactive && mx >= this.listX && mx <= this.listX + this.listW && my >= areaY && my <= areaY + areaH;
-        float hoverFactor = interactive ? 1.0f - (float)Math.exp(-dt * 16.0f) : 0.0f;
-        float reflow = 1.0f - (float)Math.exp(-dt * 16.0f);
-        int cardIndex = 0;
-        for (Row row : this.rows) {
-            float ry = 0.0f;
-            if (row.getHeader() || row.getEntry() == null) {
-                ry = areaY + 2.0f + row.getY() - this.scroll;
-            } else {
-                ConfigLibrary.Entry entry = row.getEntry();
-                Intrinsics.checkNotNull((Object)entry);
-                key = entry.key();
-                float cur = ((Number)this.rowY.getOrDefault(key, Float.valueOf(row.getY()))).floatValue();
-                cur += (row.getY() - cur) * reflow;
-                if (Math.abs(row.getY() - cur) < 0.05f) {
-                    cur = row.getY();
+        try {
+            RoundedScissor.push(g, this.listX, areaY - (float)4, this.listW - (float)4, areaH + (float)4, 0.0f, 0.0f, 5.0f, 0.0f);
+            try {
+                float mx = Position.Companion.mouseX();
+                float my = Position.Companion.mouseY();
+                boolean interactive = UI.Companion.isOpen() && this.modal == Modal.NONE;
+                boolean inList = interactive && mx >= this.listX && mx <= this.listX + this.listW && my >= areaY && my <= areaY + areaH;
+                float hoverFactor = interactive ? 1.0f - (float)Math.exp(-dt * 16.0f) : 0.0f;
+                float reflow = 1.0f - (float)Math.exp(-dt * 16.0f);
+                int cardIndex = 0;
+                for (Row row : this.rows) {
+                    float ry = 0.0f;
+                    if (row.getHeader() || row.getEntry() == null) {
+                        ry = areaY + 2.0f + row.getY() - this.scroll;
+                    } else {
+                        ConfigLibrary.Entry entry = row.getEntry();
+                        Intrinsics.checkNotNull((Object)entry);
+                        key = entry.key();
+                        float cur = ((Number)this.rowY.getOrDefault(key, Float.valueOf(row.getY()))).floatValue();
+                        cur += (row.getY() - cur) * reflow;
+                        if (Math.abs(row.getY() - cur) < 0.05f) {
+                            cur = row.getY();
+                        }
+                        this.rowY.put(key, Float.valueOf(cur));
+                        ry = areaY + 2.0f + cur - this.scroll;
+                    }
+                    if (ry + row.getH() < areaY - 6.0f || ry > areaY + areaH + 6.0f) continue;
+                    if (row.getHeader()) {
+                        String string = row.getSection();
+                        if (string == null) {
+                            string = "";
+                        }
+                        this.renderSection(string, this.listX + 4.0f + 2.0f, ry, alpha);
+                        continue;
+                    }
+                    ConfigLibrary.Entry entry = row.getEntry();
+                    Intrinsics.checkNotNull((Object)entry);
+                    this.renderCard(g, entry, this.listX + 4.0f, ry, this.listW - 8.0f, alpha, inList, mx, my, hoverFactor, library, cardIndex++);
                 }
-                this.rowY.put(key, Float.valueOf(cur));
-                ry = areaY + 2.0f + cur - this.scroll;
+                int n = ((Collection)this.exiting).size() + -1;
+                if (0 <= n) {
+                    do {
+                        int i = n--;
+                        Row row = this.exiting.get(i);
+                        ConfigLibrary.Entry entry = row.getEntry();
+                        Intrinsics.checkNotNull((Object)entry);
+                        key = entry.key();
+                        float t = ((Number)this.exitT.getOrDefault(key, Float.valueOf(0.0f))).floatValue() - dt * 9.0f;
+                        if (t <= 0.0f) {
+                            this.exiting.remove(i);
+                            this.exitT.remove(key);
+                            this.rowY.remove(key);
+                            continue;
+                        }
+                        this.exitT.put(key, Float.valueOf(t));
+                        float ry = areaY + 2.0f + row.getY() - this.scroll;
+                        if (ry + row.getH() < areaY - 6.0f || ry > areaY + areaH + 6.0f) continue;
+                        ConfigLibrary.Entry entry2 = row.getEntry();
+                        Intrinsics.checkNotNull((Object)entry2);
+                        this.renderCard(g, entry2, this.listX + 4.0f, ry, this.listW - 8.0f, alpha * ConfigsRenderer.Companion.cubicOut(t), false, -1.0f, -1.0f, 0.0f, library, -1);
+                    } while (0 <= n);
+                }
+                if (this.rows.isEmpty() && this.exiting.isEmpty()) {
+                    this.renderEmpty(alpha, areaY, areaH, library);
+                }
             }
-            if (ry + row.getH() < areaY - 6.0f || ry > areaY + areaH + 6.0f) continue;
-            if (row.getHeader()) {
-                String string = row.getSection();
-                if (string == null) {
-                    string = "";
-                }
-                this.renderSection(string, this.listX + 4.0f + 2.0f, ry, alpha);
-                continue;
+            finally {
+                RoundedScissor.pop();
             }
-            ConfigLibrary.Entry entry = row.getEntry();
-            Intrinsics.checkNotNull((Object)entry);
-            this.renderCard(g, entry, this.listX + 4.0f, ry, this.listW - 8.0f, alpha, inList, mx, my, hoverFactor, library, cardIndex++);
         }
-        int n = ((Collection)this.exiting).size() + -1;
-        if (0 <= n) {
-            do {
-                int i = n--;
-                Row row = this.exiting.get(i);
-                ConfigLibrary.Entry entry = row.getEntry();
-                Intrinsics.checkNotNull((Object)entry);
-                key = entry.key();
-                float t = ((Number)this.exitT.getOrDefault(key, Float.valueOf(0.0f))).floatValue() - dt * 9.0f;
-                if (t <= 0.0f) {
-                    this.exiting.remove(i);
-                    this.exitT.remove(key);
-                    this.rowY.remove(key);
-                    continue;
-                }
-                this.exitT.put(key, Float.valueOf(t));
-                float ry = areaY + 2.0f + row.getY() - this.scroll;
-                if (ry + row.getH() < areaY - 6.0f || ry > areaY + areaH + 6.0f) continue;
-                ConfigLibrary.Entry entry2 = row.getEntry();
-                Intrinsics.checkNotNull((Object)entry2);
-                this.renderCard(g, entry2, this.listX + 4.0f, ry, this.listW - 8.0f, alpha * ConfigsRenderer.Companion.cubicOut(t), false, -1.0f, -1.0f, 0.0f, library, -1);
-            } while (0 <= n);
+        finally {
+            Render2D.popScissor(g);
         }
-        if (this.rows.isEmpty() && this.exiting.isEmpty()) {
-            this.renderEmpty(alpha, areaY, areaH, library);
-        }
-        RoundedScissor.pop();
-        Render2D.popScissor(g);
         float maxScroll = Math.max(0.0f, this.contentH - (areaH - 4.0f));
         this.scrollTarget = RangesKt.coerceIn((float)this.scrollTarget, (float)0.0f, (float)maxScroll);
         this.scroll = RangesKt.coerceIn((float)this.scroll, (float)0.0f, (float)maxScroll);
@@ -503,9 +511,14 @@ public final class ConfigsRenderer {
         float ea = enabled ? 1.0f : 0.5f;
         RenderHelper.drawPanelBg(x, y, w, h, 3.0f, alpha * (1.0f + 0.5f * hoverT));
         float size = 6.0f;
+        float maxTextW = Math.max(8.0f, w - 6.0f);
         float tw = Fonts.MEDIUM.width(label, size);
+        while (tw > maxTextW && size > 4.2f) {
+            size -= 0.3f;
+            tw = Fonts.MEDIUM.width(label, size);
+        }
         float tx = x + (w - tw) * 0.5f;
-        float ty = y + (h - 7.0f) * 0.5f;
+        float ty = y + (h - size * 1.15f) * 0.5f;
         if (accent) {
             Fonts.MEDIUM.draw(label, tx, ty, size, ClientAccent.accentSoftAt(((float)200 + (float)55 * hoverT) * alpha * ea, x + w * 0.5f, y + h * 0.5f));
         } else {
@@ -552,66 +565,70 @@ public final class ConfigsRenderer {
             g.getMatrices().scale(cardScale, cardScale);
             g.getMatrices().translate(-ox, -oy);
         }
-        boolean active = Intrinsics.areEqual((Object)library.activeKey(), (Object)key);
-        boolean premium = entry.premium();
-        boolean readOnly = entry.kind() != ConfigLibrary.Kind.LOCAL;
-        float rbr = radius = 6.0f;
-        float contentBottom = this.listY + this.listH;
-        if (renderCy + 34.0f > contentBottom - 16.0f) {
-            float t = RangesKt.coerceIn((float)((renderCy + 34.0f - (contentBottom - 16.0f)) / 16.0f), (float)0.0f, (float)1.0f);
-            rbr = radius + (12.0f - radius) * t;
+        try {
+            boolean active = Intrinsics.areEqual((Object)library.activeKey(), (Object)key);
+            boolean premium = entry.premium();
+            boolean readOnly = entry.kind() != ConfigLibrary.Kind.LOCAL;
+            float rbr = radius = 6.0f;
+            float contentBottom = this.listY + this.listH;
+            if (renderCy + 34.0f > contentBottom - 16.0f) {
+                float t = RangesKt.coerceIn((float)((renderCy + 34.0f - (contentBottom - 16.0f)) / 16.0f), (float)0.0f, (float)1.0f);
+                rbr = radius + (12.0f - radius) * t;
+            }
+            float overlayRadius = radius + 1.5f;
+            float overlayRbr = rbr + 1.5f;
+            float activeT = ((Number)this.hoverAnims.getOrDefault(key + ":active", Float.valueOf(active ? 1.0f : 0.0f))).floatValue();
+            this.hoverAnims.put(key + ":active", Float.valueOf(activeT += ((active ? 1.0f : 0.0f) - activeT) * (hoverFactor > 0.0f ? hoverFactor : 1.0f)));
+            float tint = Math.max(activeT, premium ? 0.5f : 0.0f);
+            float lift = Math.max(hoverT, activeT * 0.65f);
+            RectUtil.drawGlassCard(cx, renderCy, cw, 34.0f, radius, radius, rbr, radius, ma, lift);
+            Render2D.rect(cx, renderCy, cw, 34.0f, overlayRadius, overlayRadius, overlayRbr, overlayRadius, ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma));
+            float sampleX = cx + cw * 0.5f;
+            float sampleY = renderCy + 17.0f;
+            if (tint > 0.01f) {
+                int ga = ClientAccent.gradientAAt(22.0f * tint * ma, sampleX, sampleY);
+                int gb = ClientAccent.gradientBAt(22.0f * tint * ma, sampleX, sampleY);
+                Render2D.rect(cx, renderCy, cw, 34.0f, overlayRadius, overlayRadius, overlayRbr, overlayRadius, ga, gb, gb, ga);
+            }
+            int idleTop = ThemeManager.rgba(0xFFFFFF, (30.0f + 22.0f * hoverT) * ma);
+            int idleBottom = ThemeManager.rgba(0xFFFFFF, (10.0f + 8.0f * hoverT) * ma);
+            int accentTop = ClientAccent.gradientAAt(78.0f * ma, sampleX, sampleY);
+            int accentBottom = ClientAccent.gradientBAt(52.0f * ma, sampleX, sampleY);
+            int outTop = ColorEngine.lerpColor(idleTop, accentTop, tint);
+            int outBottom = ColorEngine.lerpColor(idleBottom, accentBottom, tint);
+            Render2D.outline(cx, renderCy, cw, 34.0f, overlayRadius, overlayRadius, overlayRbr, overlayRadius, 0.6f, outTop, outTop, outBottom, outBottom);
+            float avatarX = cx + 8.0f;
+            float avatarY = renderCy + 8.0f;
+            this.renderAvatar(entry, avatarX, avatarY, 18.0f, ma);
+            float textX = avatarX + 18.0f + 7.0f;
+            float nameSize = 7.0f;
+            float nameY = renderCy + 7.5f;
+            int nameColor = premium ? ClientAccent.accentBrightAt(((float)235 + (float)20 * hoverT) * ma, textX, nameY) : ConfigsRenderer.Companion.col(255, 255, 255, ((float)215 + (float)35 * hoverT) * ma);
+            boolean cloud = entry.cloud();
+            String string = entry.name();
+            if (string == null) {
+                string = "";
+            }
+            if ((nameW = Fonts.MEDIUM.width(entryName = string, nameSize)) > (nameLimit = cx + cw - (readOnly ? 12.0f : 59.0f) - textX - (cloud ? 15.0f : 0.0f))) {
+                RenderHelper.drawScrollingText(entryName, textX, nameY, nameLimit, nameSize, nameColor);
+                nameW = nameLimit;
+            } else {
+                Fonts.MEDIUM.draw(entryName, textX, nameY, nameSize, nameColor);
+            }
+            if (cloud) {
+                this.renderBadge(textX + nameW + 5.0f, nameY - 1.0f, ma);
+            }
+            String subtitleText = ConfigsRenderer.Companion.subtitle(entry);
+            float subLimit = cx + cw - (readOnly ? 12.0f : 59.0f) - textX;
+            RenderHelper.drawScrollingText(subtitleText, textX, renderCy + 19.0f, subLimit, 5.5f, ConfigsRenderer.Companion.col(255, 255, 255, (float)108 * ma));
+            if (!readOnly) {
+                this.renderActions(entry, cx, renderCy, cw, ma, hoverT, inList, mx, my, library);
+            }
         }
-        float overlayRadius = radius + 1.5f;
-        float overlayRbr = rbr + 1.5f;
-        float activeT = ((Number)this.hoverAnims.getOrDefault(key + ":active", Float.valueOf(active ? 1.0f : 0.0f))).floatValue();
-        this.hoverAnims.put(key + ":active", Float.valueOf(activeT += ((active ? 1.0f : 0.0f) - activeT) * (hoverFactor > 0.0f ? hoverFactor : 1.0f)));
-        float tint = Math.max(activeT, premium ? 0.5f : 0.0f);
-        float lift = Math.max(hoverT, activeT * 0.65f);
-        RectUtil.drawGlassCard(cx, renderCy, cw, 34.0f, radius, radius, rbr, radius, ma, lift);
-        Render2D.rect(cx, renderCy, cw, 34.0f, overlayRadius, overlayRadius, overlayRbr, overlayRadius, ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, (7.0f + 5.0f * hoverT) * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma), ThemeManager.rgba(0xFFFFFF, 1.5f * ma));
-        float sampleX = cx + cw * 0.5f;
-        float sampleY = renderCy + 17.0f;
-        if (tint > 0.01f) {
-            int ga = ClientAccent.gradientAAt(22.0f * tint * ma, sampleX, sampleY);
-            int gb = ClientAccent.gradientBAt(22.0f * tint * ma, sampleX, sampleY);
-            Render2D.rect(cx, renderCy, cw, 34.0f, overlayRadius, overlayRadius, overlayRbr, overlayRadius, ga, gb, gb, ga);
-        }
-        int idleTop = ThemeManager.rgba(0xFFFFFF, (30.0f + 22.0f * hoverT) * ma);
-        int idleBottom = ThemeManager.rgba(0xFFFFFF, (10.0f + 8.0f * hoverT) * ma);
-        int accentTop = ClientAccent.gradientAAt(78.0f * ma, sampleX, sampleY);
-        int accentBottom = ClientAccent.gradientBAt(52.0f * ma, sampleX, sampleY);
-        int outTop = ColorEngine.lerpColor(idleTop, accentTop, tint);
-        int outBottom = ColorEngine.lerpColor(idleBottom, accentBottom, tint);
-        Render2D.outline(cx, renderCy, cw, 34.0f, overlayRadius, overlayRadius, overlayRbr, overlayRadius, 0.6f, outTop, outTop, outBottom, outBottom);
-        float avatarX = cx + 8.0f;
-        float avatarY = renderCy + 8.0f;
-        this.renderAvatar(entry, avatarX, avatarY, 18.0f, ma);
-        float textX = avatarX + 18.0f + 7.0f;
-        float nameSize = 7.0f;
-        float nameY = renderCy + 7.5f;
-        int nameColor = premium ? ClientAccent.accentBrightAt(((float)235 + (float)20 * hoverT) * ma, textX, nameY) : ConfigsRenderer.Companion.col(255, 255, 255, ((float)215 + (float)35 * hoverT) * ma);
-        boolean cloud = entry.cloud();
-        String string = entry.name();
-        if (string == null) {
-            string = "";
-        }
-        if ((nameW = Fonts.MEDIUM.width(entryName = string, nameSize)) > (nameLimit = cx + cw - (readOnly ? 12.0f : 59.0f) - textX - (cloud ? 15.0f : 0.0f))) {
-            RenderHelper.drawScrollingText(entryName, textX, nameY, nameLimit, nameSize, nameColor);
-            nameW = nameLimit;
-        } else {
-            Fonts.MEDIUM.draw(entryName, textX, nameY, nameSize, nameColor);
-        }
-        if (cloud) {
-            this.renderBadge(textX + nameW + 5.0f, nameY - 1.0f, ma);
-        }
-        String subtitleText = ConfigsRenderer.Companion.subtitle(entry);
-        float subLimit = cx + cw - (readOnly ? 12.0f : 59.0f) - textX;
-        RenderHelper.drawScrollingText(subtitleText, textX, renderCy + 19.0f, subLimit, 5.5f, ConfigsRenderer.Companion.col(255, 255, 255, (float)108 * ma));
-        if (!readOnly) {
-            this.renderActions(entry, cx, renderCy, cw, ma, hoverT, inList, mx, my, library);
-        }
-        if (appearing) {
-            g.getMatrices().popMatrix();
+        finally {
+            if (appearing) {
+                g.getMatrices().popMatrix();
+            }
         }
     }
 
@@ -724,8 +741,8 @@ public final class ConfigsRenderer {
         float bw = tw + 13.0f * scale;
         float bh = 14.0f * scale;
         float drop = 5.0f * scale;
-        float bx = centerX - bw * 0.5f;
-        float by = anchorY - drop - bh;
+        float bx = Math.max(4.0f, Math.min(Position.Companion.screenWidth() - bw - 4.0f, centerX - bw * 0.5f));
+        float by = Math.max(4.0f, anchorY - drop - bh);
         RectUtil.drawClientRectWithTail(bx, by, bw, bh, 5.0f * scale, alpha, centerX, 6.0f * scale, drop, 1.5f * scale, 3.0f * scale);
         Fonts.MEDIUM.draw(text, bx + (bw - tw) * 0.5f, by + (bh - size) * 0.5f, size, ConfigsRenderer.Companion.col(255, 255, 255, (float)235 * alpha));
     }
@@ -824,7 +841,7 @@ public final class ConfigsRenderer {
             float ry;
             float cx;
             if (row.getHeader() || row.getEntry() == null || !ConfigsRenderer.Companion.hit(mx, my, cx = this.listX + 4.0f, ry = areaY + 2.0f + row.getY() - this.scroll, cw = this.listW - 8.0f, 34.0f)) continue;
-            float bx = cx + cw - 7.0f - 15.0f;
+            float bx = cx + cw - 5.0f - 15.0f;
             float iy = ry + 9.5f;
             ConfigLibrary.Entry entry = row.getEntry();
             Intrinsics.checkNotNull((Object)entry);
@@ -886,6 +903,10 @@ public final class ConfigsRenderer {
             return true;
         }
         float areaY = this.listY + HEADER_H;
+        float areaH = this.listH - HEADER_H;
+        if (mx < this.listX || mx > this.listX + this.listW || my < areaY || my > areaY + areaH) {
+            return false;
+        }
         for (Row row : this.rows) {
             float ry;
             if (row.getHeader() || row.getEntry() == null) continue;

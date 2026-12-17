@@ -83,21 +83,26 @@ public final class GifRenderer {
     @JvmStatic
     public static final void preload(@NotNull String path) {
         Intrinsics.checkNotNullParameter((Object)path, (String)"path");
-        CACHE.computeIfAbsent(path, p -> {
-            GifAnimation anim = new GifAnimation();
-            anim.startLoad(p);
-            return anim;
-        });
+        synchronized (CACHE) {
+            CACHE.computeIfAbsent(path, p -> {
+                GifAnimation anim = new GifAnimation();
+                anim.startLoad(p);
+                return anim;
+            });
+        }
     }
 
     @JvmStatic
     public static final void draw(@Nullable DrawContext graphics, float x, float y, float w, float h, float radius, @NotNull String path, float alpha) {
+        GifAnimation anim;
         Intrinsics.checkNotNullParameter((Object)path, (String)"path");
-        GifAnimation anim = CACHE.computeIfAbsent(path, p -> {
-            GifAnimation a = new GifAnimation();
-            a.startLoad(p);
-            return a;
-        });
+        synchronized (CACHE) {
+            anim = CACHE.computeIfAbsent(path, p -> {
+                GifAnimation a = new GifAnimation();
+                a.startLoad(p);
+                return a;
+            });
+        }
         if (anim.getState() != GifAnimation.State.GPU_READY) {
             return;
         }
@@ -112,12 +117,14 @@ public final class GifRenderer {
     @JvmStatic
     public static final void shutdown() {
         LOADER.shutdownNow();
-        Iterator<GifAnimation> iterator = CACHE.values().iterator();
-        while (iterator.hasNext()) {
-            GifAnimation anim = (GifAnimation) (iterator.next());
+        ArrayList<GifAnimation> toDispose;
+        synchronized (CACHE) {
+            toDispose = new ArrayList<GifAnimation>(CACHE.values());
+            CACHE.clear();
+        }
+        for (GifAnimation anim : toDispose) {
             anim.dispose();
         }
-        CACHE.clear();
     }
 
     private final BufferedImage copyImage(BufferedImage src) {
@@ -125,8 +132,12 @@ public final class GifRenderer {
         Graphics2D graphics2D = copy.createGraphics();
         Intrinsics.checkNotNullExpressionValue((Object)graphics2D, (String)"createGraphics(...)");
         Graphics2D g = graphics2D;
-        g.drawImage((Image)src, 0, 0, null);
-        g.dispose();
+        try {
+            g.drawImage((Image)src, 0, 0, null);
+        }
+        finally {
+            g.dispose();
+        }
         return copy;
     }
 
@@ -209,6 +220,7 @@ public final class GifRenderer {
         @NotNull
         private final ArrayList<GpuTextureView> gpuViews = new ArrayList();
         private int totalDuration;
+        private volatile boolean disposed;
 
         @NotNull
         public final State getState() {
@@ -260,11 +272,24 @@ public final class GifRenderer {
 
         public final void startLoad(@NotNull String path) {
             Intrinsics.checkNotNullParameter((Object)path, (String)"path");
+            if (this.disposed || LOADER.isShutdown()) {
+                this.state = State.IDLE;
+                return;
+            }
             this.state = State.LOADING;
-            LOADER.submit(() -> GifAnimation.startLoad$lambda$0(this, path));
+            try {
+                LOADER.submit(() -> GifAnimation.startLoad$lambda$0(this, path));
+            }
+            catch (RuntimeException e) {
+                this.state = State.IDLE;
+            }
         }
 
         private final void decodeGif(String path) throws Exception {
+            if (this.disposed) {
+                this.state = State.IDLE;
+                return;
+            }
             String string;
             if (path != null && path.contains(":")) {
                 String[] parts = path.split(":", 2);
@@ -273,72 +298,105 @@ public final class GifRenderer {
                 string = "/assets/kimiko/" + path;
             }
             String resourcePath = string;
-            InputStream is = GifRenderer.class.getResourceAsStream(resourcePath);
-            if (is == null) {
+            try (InputStream is = GifRenderer.class.getResourceAsStream(resourcePath)) {
+                if (is == null) {
+                    this.state = State.IDLE;
+                    return;
+                }
+                try (ImageInputStream iis = ImageIO.createImageInputStream(is)) {
+                    Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("gif");
+                    if (iis == null || !readers.hasNext()) {
+                        this.state = State.IDLE;
+                        return;
+                    }
+                    ImageReader reader = readers.next();
+                    try {
+                        reader.setInput(iis, false, false);
+                        int count = reader.getNumImages(true);
+                        if (count <= 0) {
+                            this.state = State.IDLE;
+                            return;
+                        }
+                        int gifW = reader.getWidth(0);
+                        int gifH = reader.getHeight(0);
+                        if (gifW <= 0 || gifH <= 0) {
+                            this.state = State.IDLE;
+                            return;
+                        }
+                        BufferedImage canvas = new BufferedImage(gifW, gifH, 2);
+                        Graphics2D g = canvas.createGraphics();
+                        try {
+                            g.setBackground(new Color(0, 0, 0, 0));
+                            BufferedImage saved = null;
+                            for (int i = 0; i < count; ++i) {
+                                if (this.disposed) {
+                                    return;
+                                }
+                                int fy;
+                                IIOMetadata meta = reader.getImageMetadata(i);
+                                IIOMetadataNode gce = null;
+                                IIOMetadataNode desc = null;
+                                if (meta != null && meta.getNativeMetadataFormatName() != null) {
+                                    Node node = meta.getAsTree(meta.getNativeMetadataFormatName());
+                                    if (node instanceof IIOMetadataNode) {
+                                        IIOMetadataNode root = (IIOMetadataNode)node;
+                                        gce = INSTANCE.findNode(root, "GraphicControlExtension");
+                                        desc = INSTANCE.findNode(root, "ImageDescriptor");
+                                    }
+                                }
+                                Object object = gce;
+                                if (object == null || (object = ((IIOMetadataNode)object).getAttribute("disposalMethod")) == null) {
+                                    object = "none";
+                                }
+                                Object disposal = object;
+                                int delay = 100;
+                                if (gce != null) {
+                                    try {
+                                        String string2 = (String)(gce.getAttribute("delayTime"));
+                                        delay = Integer.parseInt(string2) * 10;
+                                    }
+                                    catch (Exception exception) {
+                                        // empty catch block
+                                    }
+                                }
+                                if (delay <= 0) {
+                                    delay = 100;
+                                }
+                                int fx = desc != null ? INSTANCE.parseInt(desc.getAttribute("imageLeftPosition"), 0) : 0;
+                                fy = desc != null ? INSTANCE.parseInt(desc.getAttribute("imageTopPosition"), 0) : 0;
+                                if (Intrinsics.areEqual((Object)"restoreToPrevious", (Object)disposal)) {
+                                    saved = INSTANCE.copyImage(canvas);
+                                }
+                                BufferedImage frame = reader.read(i);
+                                g.setComposite(AlphaComposite.SrcOver);
+                                g.drawImage((Image)frame, fx, fy, null);
+                                this.rawFrames.add(INSTANCE.copyImage(canvas));
+                                this.rawDelays.add(delay);
+                                if (Intrinsics.areEqual((Object)"restoreToBackgroundColor", (Object)disposal)) {
+                                    g.setComposite(AlphaComposite.Clear);
+                                    g.fillRect(fx, fy, frame.getWidth(), frame.getHeight());
+                                    continue;
+                                }
+                                if (!Intrinsics.areEqual((Object)"restoreToPrevious", (Object)disposal) || saved == null) continue;
+                                g.setComposite(AlphaComposite.Src);
+                                g.drawImage((Image)saved, 0, 0, null);
+                            }
+                        }
+                        finally {
+                            g.dispose();
+                        }
+                    }
+                    finally {
+                        reader.dispose();
+                    }
+                }
+            }
+            if (this.disposed || this.rawFrames.isEmpty()) {
+                this.rawFrames.clear();
+                this.rawDelays.clear();
                 this.state = State.IDLE;
                 return;
             }
-            ImageInputStream iis = ImageIO.createImageInputStream(is);
-            ImageReader reader = ImageIO.getImageReadersByFormatName("gif").next();
-            reader.setInput(iis, false, false);
-            int gifW = reader.getWidth(0);
-            int gifH = reader.getHeight(0);
-            int count = reader.getNumImages(true);
-            BufferedImage canvas = new BufferedImage(gifW, gifH, 2);
-            Graphics2D g = canvas.createGraphics();
-            g.setBackground(new Color(0, 0, 0, 0));
-            BufferedImage saved = null;
-            for (int i = 0; i < count; ++i) {
-                int fy;
-                IIOMetadata meta = reader.getImageMetadata(i);
-                Node node = meta.getAsTree(meta.getNativeMetadataFormatName());
-                Intrinsics.checkNotNull((Object)node, (String)"null cannot be cast to non-null type javax.imageio.metadata.IIOMetadataNode");
-                IIOMetadataNode root = (IIOMetadataNode)node;
-                IIOMetadataNode gce = INSTANCE.findNode(root, "GraphicControlExtension");
-                IIOMetadataNode desc = INSTANCE.findNode(root, "ImageDescriptor");
-                Object object = gce;
-                if (object == null || (object = ((IIOMetadataNode)object).getAttribute("disposalMethod")) == null) {
-                    object = "none";
-                }
-                Object disposal = object;
-                int delay = 100;
-                if (gce != null) {
-                    try {
-                        String string2 = (String) (gce.getAttribute("delayTime"));
-                        delay = Integer.parseInt(string2) * 10;
-                    }
-                    catch (Exception exception) {
-                        // empty catch block
-                    }
-                }
-                if (delay <= 0) {
-                    delay = 100;
-                }
-                IIOMetadataNode iIOMetadataNode = desc;
-                int fx = iIOMetadataNode != null ? INSTANCE.parseInt(iIOMetadataNode.getAttribute("imageLeftPosition"), 0) : 0;
-                IIOMetadataNode iIOMetadataNode2 = desc;
-                int n = fy = iIOMetadataNode2 != null ? INSTANCE.parseInt(iIOMetadataNode2.getAttribute("imageTopPosition"), 0) : 0;
-                if (Intrinsics.areEqual((Object)"restoreToPrevious", (Object)disposal)) {
-                    saved = INSTANCE.copyImage(canvas);
-                }
-                BufferedImage frame = reader.read(i);
-                g.setComposite(AlphaComposite.SrcOver);
-                g.drawImage((Image)frame, fx, fy, null);
-                this.rawFrames.add(INSTANCE.copyImage(canvas));
-                this.rawDelays.add(delay);
-                if (Intrinsics.areEqual((Object)"restoreToBackgroundColor", (Object)disposal)) {
-                    g.setComposite(AlphaComposite.Clear);
-                    g.fillRect(fx, fy, frame.getWidth(), frame.getHeight());
-                    continue;
-                }
-                if (!Intrinsics.areEqual((Object)"restoreToPrevious", (Object)disposal) || saved == null) continue;
-                g.setComposite(AlphaComposite.Src);
-                g.drawImage((Image)saved, 0, 0, null);
-            }
-            g.dispose();
-            reader.dispose();
-            iis.close();
-            is.close();
             this.state = State.FRAMES_READY;
             this.scheduleGpuUploads();
         }
@@ -359,44 +417,76 @@ public final class GifRenderer {
         }
 
         private final void uploadSingleFrame(int idx) {
+            if (this.disposed) {
+                return;
+            }
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null || mc.getTextureManager() == null) {
+                return;
+            }
+            NativeImage ni = null;
+            GpuTexture gpuTex = null;
+            GpuTextureView view = null;
+            boolean registered = false;
             try {
-                if (idx >= this.rawFrames.size()) {
+                if (idx >= this.rawFrames.size() || idx >= this.rawDelays.size()) {
                     return;
                 }
-                BufferedImage bufferedImage = this.rawFrames.get(idx);
-                Intrinsics.checkNotNullExpressionValue((Object)bufferedImage, (String)"get(...)");
-                BufferedImage img = bufferedImage;
+                BufferedImage img = this.rawFrames.get(idx);
+                if (img == null) {
+                    return;
+                }
                 int fw = img.getWidth();
                 int fh = img.getHeight();
-                NativeImage ni = new NativeImage(fw, fh, false);
+                if (fw <= 0 || fh <= 0) {
+                    return;
+                }
+                ni = new NativeImage(fw, fh, false);
                 for (int py = 0; py < fh; ++py) {
                     for (int px = 0; px < fw; ++px) {
                         ni.setColorArgb(px, py, img.getRGB(px, py));
                     }
                 }
                 int uid = ID_COUNTER.getAndIncrement();
-                GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> GifAnimation.uploadSingleFrame$lambda$0(uid), 5, TextureFormat.RGBA8, fw, fh, 1, 1);
-                Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
-                GpuTexture gpuTex = gpuTexture;
+                gpuTex = RenderSystem.getDevice().createTexture(() -> GifAnimation.uploadSingleFrame$lambda$0(uid), 5, TextureFormat.RGBA8, fw, fh, 1, 1);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTex, (String)"createTexture(...)");
                 RenderSystem.getDevice().createCommandEncoder().writeToTexture(gpuTex, ni);
-                GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(gpuTex);
-                Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
-                GpuTextureView view = gpuTextureView;
+                view = RenderSystem.getDevice().createTextureView(gpuTex);
+                Intrinsics.checkNotNullExpressionValue((Object)view, (String)"createTextureView(...)");
                 ni.close();
-                Identifier identifier2 = Identifier.of((String)"kimiko", (String)("gif/frame_" + uid));
-                Intrinsics.checkNotNullExpressionValue((Object)identifier2, (String)"fromNamespaceAndPath(...)");
-                Identifier texId = identifier2;
-                MinecraftClient.getInstance().getTextureManager().registerTexture(texId, (AbstractTexture)new GifFrameTexture(gpuTex, view, fw, fh));
+                ni = null;
+                Identifier texId = Identifier.of((String)"kimiko", (String)("gif/frame_" + uid));
+                Intrinsics.checkNotNullExpressionValue((Object)texId, (String)"fromNamespaceAndPath(...)");
+                mc.getTextureManager().registerTexture(texId, (AbstractTexture)new GifFrameTexture(gpuTex, view, fw, fh));
+                registered = true;
                 this.frames.add(texId.toString());
-                this.frameDelays.add(this.rawDelays.get(idx));
+                Integer delay = this.rawDelays.get(idx);
+                this.frameDelays.add(delay);
                 this.gpuTextures.add(gpuTex);
                 this.gpuViews.add(view);
-                Integer n = this.rawDelays.get(idx);
-                Intrinsics.checkNotNullExpressionValue((Object)n, (String)"get(...)");
-                this.totalDuration += ((Number)n).intValue();
+                this.totalDuration += delay != null ? delay : 100;
             }
             catch (Exception exception) {
                 // empty catch block
+            }
+            finally {
+                if (ni != null) {
+                    try {
+                        ni.close();
+                    } catch (Throwable ignored) {}
+                }
+                if (!registered) {
+                    if (view != null) {
+                        try {
+                            view.close();
+                        } catch (Throwable ignored) {}
+                    }
+                    if (gpuTex != null) {
+                        try {
+                            gpuTex.close();
+                        } catch (Throwable ignored) {}
+                    }
+                }
             }
         }
 
@@ -421,20 +511,30 @@ public final class GifRenderer {
         }
 
         public final void dispose() {
+            this.disposed = true;
+            this.state = State.IDLE;
             MinecraftClient mc = MinecraftClient.getInstance();
             for (String id : this.frames) {
                 try {
                     Identifier rid = Identifier.tryParse(id);
-                    if (rid != null) {
+                    if (rid != null && mc != null && mc.getTextureManager() != null) {
                         mc.getTextureManager().destroyTexture(rid);
                     }
                 } catch (Exception ignored) {}
             }
             for (GpuTextureView view : this.gpuViews) {
-                view.close();
+                try {
+                    if (view != null && !view.isClosed()) {
+                        view.close();
+                    }
+                } catch (Throwable ignored) {}
             }
             for (GpuTexture tex : this.gpuTextures) {
-                tex.close();
+                try {
+                    if (tex != null && !tex.isClosed()) {
+                        tex.close();
+                    }
+                } catch (Throwable ignored) {}
             }
             this.frames.clear();
             this.frameDelays.clear();
@@ -442,6 +542,7 @@ public final class GifRenderer {
             this.gpuViews.clear();
             this.rawFrames.clear();
             this.rawDelays.clear();
+            this.totalDuration = 0;
         }
 
         private static final void startLoad$lambda$0(GifAnimation this$0, String $path) {
@@ -449,6 +550,8 @@ public final class GifRenderer {
                 this$0.decodeGif($path);
             }
             catch (Exception e) {
+                this$0.rawFrames.clear();
+                this$0.rawDelays.clear();
                 this$0.state = State.IDLE;
             }
         }
@@ -459,7 +562,10 @@ public final class GifRenderer {
 
         private static final void scheduleGpuUploads$lambda$1(GifAnimation this$0) {
             this$0.rawFrames.clear();
-            this$0.state = State.GPU_READY;
+            this$0.rawDelays.clear();
+            if (!this$0.disposed) {
+                this$0.state = this$0.frames.isEmpty() ? State.IDLE : State.GPU_READY;
+            }
         }
 
         private static final String uploadSingleFrame$lambda$0(int $uid) {

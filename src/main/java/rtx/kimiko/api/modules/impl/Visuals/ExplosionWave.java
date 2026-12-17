@@ -99,6 +99,8 @@ extends Module {
     private final Vector4f projScratch = new Vector4f();
     @NotNull
     private final float[] uniformScratch = new float[120];
+    @Nullable
+    private ClientWorld lastWorld;
     @NotNull
     private final SeparatorSetting generalSeparator = (SeparatorSetting)this.register((Setting)new SeparatorSetting("Основное"));
     @NotNull
@@ -148,6 +150,7 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        this.lastWorld = null;
         this.pending.clear();
         this.waves.clear();
         this.recentBlasts.clear();
@@ -158,11 +161,17 @@ extends Module {
 
     @EventHandler
     private final void onPacketReceive(PacketReceiveEvent event) {
+        if (!this.isEnabled() || this.mc.world == null) {
+            return;
+        }
         ExplosionS2CPacket explode = event.getPacketAs(ExplosionS2CPacket.class);
         if (explode != null) {
             if (!ExplosionWave.Companion.isWindBurst(explode)) {
                 Vec3d vec3d2 = explode.center();
                 Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"center(...)");
+                if (this.pending.size() >= 64) {
+                    this.pending.poll();
+                }
                 this.pending.add(new PendingBlast(vec3d2, explode.radius()));
             }
             return;
@@ -170,6 +179,9 @@ extends Module {
         PlaySoundS2CPacket sound = event.getPacketAs(PlaySoundS2CPacket.class);
         if (sound != null) {
             if (sound.getSound() != null && sound.getSound().value() == SoundEvents.ENTITY_GENERIC_EXPLODE.value()) {
+                if (this.pending.size() >= 64) {
+                    this.pending.poll();
+                }
                 this.pending.add(new PendingBlast(new Vec3d(sound.getX(), sound.getY(), sound.getZ()), 4.0f));
             }
             return;
@@ -180,8 +192,14 @@ extends Module {
             Intrinsics.checkNotNullExpressionValue((Object)particleType2, (String)"getType(...)");
             ParticleType type = particleType2;
             if (type == ParticleTypes.EXPLOSION_EMITTER) {
+                if (this.pending.size() >= 64) {
+                    this.pending.poll();
+                }
                 this.pending.add(new PendingBlast(new Vec3d(particles.getX(), particles.getY(), particles.getZ()), 4.0f));
             } else if (type == ParticleTypes.EXPLOSION) {
+                if (this.pending.size() >= 64) {
+                    this.pending.poll();
+                }
                 this.pending.add(new PendingBlast(new Vec3d(particles.getX(), particles.getY(), particles.getZ()), 2.0f));
             }
         }
@@ -190,6 +208,25 @@ extends Module {
     @EventHandler
     @Protect(value=Level.STD)
     private final void onWorldRender(WorldRenderEvent event) {
+        if (event.isPortalPass()) {
+            return;
+        }
+        ClientWorld level = this.mc.world;
+        if (level == null || this.mc.player == null) {
+            this.lastWorld = null;
+            this.pending.clear();
+            this.waves.clear();
+            this.recentBlasts.clear();
+            this.crystalTracks.clear();
+            return;
+        }
+        if (this.lastWorld != level) {
+            this.lastWorld = level;
+            this.pending.clear();
+            this.waves.clear();
+            this.recentBlasts.clear();
+            this.crystalTracks.clear();
+        }
         this.trackCrystals();
         this.drainPending();
         float life = Math.max(1.0f, this.waveTime.getFloat());
@@ -242,7 +279,7 @@ extends Module {
         while ((currentBlast = this.pending.poll()) != null) {
             float maxDist;
             double dist;
-            if (!ExplosionWave.Companion.isFiniteAndSafe(currentBlast.getCenter().x, currentBlast.getCenter().y, currentBlast.getCenter().z) || (dist = player.getEntityPos().distanceTo(currentBlast.getCenter())) > (double)(maxDist = this.maxDistance.getFloat())) continue;
+            if (!ExplosionWave.Companion.isFiniteAndSafe(currentBlast.getCenter().x, currentBlast.getCenter().y, currentBlast.getCenter().z) || (maxDist = this.maxDistance.getFloat()) <= 1.0E-4f || (dist = player.getEntityPos().distanceTo(currentBlast.getCenter())) > (double)maxDist) continue;
             boolean duplicate = false;
             for (RecentBlast recent : this.recentBlasts) {
                 if (!(recent.getPos().squaredDistanceTo(currentBlast.getCenter()) < 12.25)) continue;
@@ -265,7 +302,7 @@ extends Module {
 
     @Protect(value=Level.MAX)
     public final void onAfterWorld(@Nullable Framebuffer renderTarget, @Nullable Matrix4f positionMatrix, @Nullable Matrix4f projectionMatrix, @Nullable Camera camera) {
-        if (!this.isEnabled() || renderTarget == null || camera == null || this.waves.isEmpty()) {
+        if (!this.isEnabled() || renderTarget == null || positionMatrix == null || projectionMatrix == null || camera == null || this.waves.isEmpty()) {
             return;
         }
         if (renderTarget.textureWidth <= 0 || renderTarget.textureHeight <= 0) {

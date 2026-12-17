@@ -42,6 +42,9 @@ public interface CapeHolder {
     }
 
     default public boolean incorrectSimulation(BasicSimulation sim) {
+        if (ModBase.config == null) {
+            return false;
+        }
         CapeMovement style = ModBase.config.capeMovement;
         if (style == CapeMovement.BASIC_SIMULATION && sim.getClass() != StickSimulation.class) {
             return true;
@@ -53,6 +56,9 @@ public interface CapeHolder {
     }
 
     default public BasicSimulation createSimulation() {
+        if (ModBase.config == null) {
+            return null;
+        }
         CapeMovement style = ModBase.config.capeMovement;
         if (style == CapeMovement.BASIC_SIMULATION) {
             return new StickSimulation();
@@ -68,7 +74,7 @@ public interface CapeHolder {
 
     default public void simulate(MinecraftPlayer abstractClientPlayer) {
         BasicSimulation simulation = this.getSimulation();
-        if (simulation == null || simulation.empty()) {
+        if (simulation == null || simulation.empty() || ModBase.config == null) {
             return;
         }
         double d = abstractClientPlayer.getXCloak() - abstractClientPlayer.getX();
@@ -101,7 +107,10 @@ public interface CapeHolder {
             change.rotateDegrees(rotation);
         }
         simulation.setGravityDirection(gravity);
-        change = ModBase.getINSTANCE().applyModAnimations(abstractClientPlayer, change);
+        ModBase modInstance = ModBase.getINSTANCE();
+        if (modInstance != null) {
+            change = modInstance.applyModAnimations(abstractClientPlayer, change);
+        }
         simulation.applyMovement(change);
         simulation.simulate();
     }

@@ -107,7 +107,7 @@ extends Module {
     private final HashMap<Integer, Integer> ownTotalSteps = new HashMap();
     @NotNull
     private final HashMap<Integer, Mark> pearlMarks = new HashMap();
-    private final ExecutorService pitchPool = Executors.newSingleThreadExecutor(TrowPearlHelper::pitchPool$lambda$0);
+    private volatile ExecutorService pitchPool;
     private volatile long pitchCloudDownUntil;
     @NotNull
     private static final Identifier MARK_TEXTURE;
@@ -146,6 +146,20 @@ extends Module {
         this.ownTotalSteps.clear();
         this.pearlMarks.clear();
         this.pitchCloudDownUntil = 0L;
+        ExecutorService pool = this.pitchPool;
+        this.pitchPool = null;
+        if (pool != null) {
+            pool.shutdownNow();
+        }
+    }
+
+    private synchronized ExecutorService ensurePitchPool() {
+        ExecutorService pool = this.pitchPool;
+        if (pool == null || pool.isShutdown()) {
+            pool = Executors.newSingleThreadExecutor(TrowPearlHelper::pitchPool$lambda$0);
+            this.pitchPool = pool;
+        }
+        return pool;
     }
 
     @EventHandler
@@ -187,16 +201,23 @@ extends Module {
         Vec3d vec3d2 = player.getCameraPosVec(1.0f);
         Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"getEyePosition(...)");
         Vec3d eye = vec3d2;
+        HashSet<Integer> presentPearls = new HashSet<Integer>();
         HashSet<Integer> ownPresent = new HashSet<Integer>();
         for (Entity entity : level.getEntities()) {
             boolean validLanding;
             if (!(entity instanceof EnderPearlEntity)) continue;
+            int id = ((EnderPearlEntity)entity).getId();
+            presentPearls.add(id);
             boolean mine = Intrinsics.areEqual((Object)((EnderPearlEntity)entity).getOwner(), (Object)player);
             Flight flight = this.simulateFlight(entity);
             Vec3d landing = flight != null ? flight.getLanding() : null;
             boolean bl = validLanding = landing != null && eye.distanceTo(landing) >= 7.0;
-            if (!mine) continue;
-            int id = ((EnderPearlEntity)entity).getId();
+            if (!mine) {
+                if (validLanding && landing != null) {
+                    this.trackMark(id, landing, now);
+                }
+                continue;
+            }
             ownPresent.add(id);
             if (this.seenOwnPearls.add(id)) {
                 if (this.thrownAtExistingMark(entity, eye, landing)) {
@@ -222,7 +243,7 @@ extends Module {
         this.seenOwnPearls.retainAll((Collection)ownPresent);
         this.aimedOwnPearls.retainAll((Collection)ownPresent);
         this.ownTotalSteps.keySet().retainAll((Collection)ownPresent);
-        this.pearlMarks.keySet().retainAll((Collection)ownPresent);
+        this.pearlMarks.keySet().retainAll((Collection)presentPearls);
     }
 
     private final void trackMark(int pearlId, Vec3d landing, long now) {
@@ -343,7 +364,7 @@ extends Module {
             float yaw = look[0];
             float pitch = (float)(-Math.toDegrees(this.launchPitch(mark, eye)));
             markPos = eye.add(this.viewVector(pitch, yaw).multiply(15.0));
-            if (!this.inFront(markPos) || !TrowPearlHelper.Companion.isFinite(markPos)) continue;
+            if (!TrowPearlHelper.Companion.isFinite(markPos) || !this.inFront(markPos)) continue;
             Vector3f viewOffset = new Quaternionf((Quaternionfc)cameraRotation).conjugate().transform(new Vector3f((float)(markPos.x - cameraPos.x), (float)(markPos.y - cameraPos.y), (float)(markPos.z - cameraPos.z)));
             if (!mark.getViewInit()) {
                 mark.getView()[0] = viewOffset.x;
@@ -417,10 +438,10 @@ extends Module {
         Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"getDeltaMovement(...)");
         Vec3d velocity = vec3d3;
         for (int i = 0; i < 160; ++i) {
-            boolean inWater = level.getBlockState(BlockPos.ofFloored((Position)((Position)pos))).isOf(Blocks.WATER);
+            boolean inWater = level.getFluidState(BlockPos.ofFloored((Position)((Position)pos))).isIn(net.minecraft.registry.tag.FluidTags.WATER);
             velocity = velocity.subtract(0.0, 0.03, 0.0).multiply(inWater ? 0.8 : 0.99);
             Vec3d next = pos.add(velocity);
-            BlockHitResult hit = level.raycast(new RaycastContext(pos, next, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, pearl));
+            BlockHitResult hit = level.raycast(new RaycastContext(pos, next, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, pearl));
             if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
                 return new Flight(hit.getPos(), i + 1);
             }
@@ -453,7 +474,12 @@ extends Module {
             double ex = eye.x;
             double ey = eye.y;
             double ez = eye.z;
-            this.pitchPool.execute(() -> TrowPearlHelper.launchPitch$lambda$0(bx, by, bz, ex, ey, ez, mark, this));
+            try {
+                this.ensurePitchPool().execute(() -> TrowPearlHelper.launchPitch$lambda$0(bx, by, bz, ex, ey, ez, mark, this));
+            }
+            catch (Throwable t) {
+                mark.getPitchInFlight().set(false);
+            }
         }
         return mark.getCloudPitch();
     }
@@ -488,7 +514,11 @@ extends Module {
         Vec3d vec3d2 = player.getRotationVector();
         Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"getLookAngle(...)");
         Vec3d look = vec3d2;
-        Vec3d vec3d3 = pos.subtract(player.getEntityPos()).normalize();
+        Vec3d diff = pos.subtract(player.getCameraPosVec(1.0f));
+        if (diff.lengthSquared() < 1.0E-6) {
+            return false;
+        }
+        Vec3d vec3d3 = diff.normalize();
         Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"normalize(...)");
         Vec3d toPos = vec3d3;
         return look.dotProduct(toPos) > 0.1;
@@ -547,17 +577,18 @@ extends Module {
             if (dx < 1.0E-4) {
                 return dy >= 0.0 ? Math.PI * 0.5 : -Math.PI * 0.5;
             }
-            // Exact discrete Ender Pearl air-drag ballistics:
+            // Exact discrete MC 1.21.11 ThrownEntity.tick() air-drag ballistics:
+            // Each tick applies gravity (vy -= g), then drag (v *= k), then moves (pos += v).
             // v0 = 1.5 blocks/tick, drag k = 0.99, gravity g = 0.03.
             // Position after t ticks:
-            //   S(t) = (1 - k^t) / (1 - k)
-            //   x(t) = v0 * cos(theta) * S(t)
-            //   y(t) = v0 * sin(theta) * S(t) - (g / (1 - k)) * (t - S(t))
-            // Valid t satisfies f(t) = dx^2 + (dy + (g/(1-k))*(t - S(t)))^2 - (v0 * S(t))^2 = 0.
+            //   S1(t) = k * (1 - k^t) / (1 - k)
+            //   x(t) = v0 * cos(theta) * S1(t)
+            //   y(t) = v0 * sin(theta) * S1(t) - ((g * k) / (1 - k)) * (t - S1(t))
+            // Valid t satisfies f(t) = dx^2 + (dy + ((g*k)/(1-k))*(t - S1(t)))^2 - (v0 * S1(t))^2 = 0.
             double v0 = 1.5;
             double drag = DRAG_AIR;
             double oneMinusDrag = 1.0 - drag;
-            double gravityOverDrag = GRAVITY / oneMinusDrag;
+            double gravityOverDrag = (GRAVITY * drag) / oneMinusDrag;
             double dxSq = dx * dx;
 
             double prevT = 0.0;
@@ -570,7 +601,7 @@ extends Module {
 
             for (int t = 1; t <= 200; ++t) {
                 powK *= drag;
-                double s = (1.0 - powK) / oneMinusDrag;
+                double s = drag * (1.0 - powK) / oneMinusDrag;
                 double yReq = dy + gravityOverDrag * ((double)t - s);
                 double maxR = v0 * s;
                 double f = dxSq + yReq * yReq - maxR * maxR;
@@ -594,10 +625,10 @@ extends Module {
                 for (int i = 0; i < 20; ++i) {
                     double m1 = a + (b - a) / 3.0;
                     double m2 = b - (b - a) / 3.0;
-                    double s1 = (1.0 - Math.pow(drag, m1)) / oneMinusDrag;
+                    double s1 = drag * (1.0 - Math.pow(drag, m1)) / oneMinusDrag;
                     double y1 = dy + gravityOverDrag * (m1 - s1);
                     double f1 = dxSq + y1 * y1 - (v0 * s1) * (v0 * s1);
-                    double s2 = (1.0 - Math.pow(drag, m2)) / oneMinusDrag;
+                    double s2 = drag * (1.0 - Math.pow(drag, m2)) / oneMinusDrag;
                     double y2 = dy + gravityOverDrag * (m2 - s2);
                     double f2 = dxSq + y2 * y2 - (v0 * s2) * (v0 * s2);
                     if (f1 < f2) {
@@ -607,7 +638,7 @@ extends Module {
                     }
                 }
                 double mid = (a + b) * 0.5;
-                double sMid = (1.0 - Math.pow(drag, mid)) / oneMinusDrag;
+                double sMid = drag * (1.0 - Math.pow(drag, mid)) / oneMinusDrag;
                 double yMid = dy + gravityOverDrag * (mid - sMid);
                 double fMid = dxSq + yMid * yMid - (v0 * sMid) * (v0 * sMid);
                 if (fMid > 0.0) {
@@ -623,7 +654,7 @@ extends Module {
             // Refine exact low-arc flight time via bisection
             for (int i = 0; i < 24; ++i) {
                 double mid = (lo + hi) * 0.5;
-                double s = (1.0 - Math.pow(drag, mid)) / oneMinusDrag;
+                double s = drag * (1.0 - Math.pow(drag, mid)) / oneMinusDrag;
                 double yReq = dy + gravityOverDrag * (mid - s);
                 double maxR = v0 * s;
                 double f = dxSq + yReq * yReq - maxR * maxR;
@@ -635,7 +666,7 @@ extends Module {
             }
 
             double tSol = (lo + hi) * 0.5;
-            double sSol = (1.0 - Math.pow(drag, tSol)) / oneMinusDrag;
+            double sSol = drag * (1.0 - Math.pow(drag, tSol)) / oneMinusDrag;
             double ySol = dy + gravityOverDrag * (tSol - sSol);
             return Math.atan2(ySol, dx);
         }

@@ -123,6 +123,8 @@ extends Module {
     @Override
     protected void onDisable() {
         this.lyrics.reset();
+        this.vocalRunning = false;
+        this.vocalProcess = null;
         MediaPlayer.stopVocalDetect();
     }
 

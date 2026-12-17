@@ -113,6 +113,7 @@ extends Module {
     private final Random random;
     @NotNull
     private final ParticleRenderer renderer;
+    private ClientWorld lastWorld;
     private static final int MAX_PARTICLES = 1000;
     private static final int DARK_SECOND_COLOR = new Color(16, 16, 16, 75).getRGB();
     private static final double TWIST_TURN_PER_TICK = 0.09;
@@ -159,6 +160,7 @@ extends Module {
     @Override
     protected void onEnable() {
         this.particles.clear();
+        this.lastWorld = null;
     }
 
     @Override
@@ -169,6 +171,7 @@ extends Module {
     @Override
     protected void onDisable() {
         this.particles.clear();
+        this.lastWorld = null;
     }
 
     @EventHandler
@@ -286,7 +289,12 @@ extends Module {
         }
         if (this.mc.world == null || this.mc.player == null) {
             this.particles.clear();
+            this.lastWorld = null;
             return;
+        }
+        if (this.lastWorld != this.mc.world) {
+            this.particles.clear();
+            this.lastWorld = this.mc.world;
         }
         long now = System.currentTimeMillis();
         this.particles.removeIf(p -> p.isDead(now));
@@ -324,10 +332,8 @@ extends Module {
     private final void onWorldRender(WorldRenderEvent event) {
         ClientWorld level = this.mc.world;
         ClientPlayerEntity player = this.mc.player;
-        GameRenderer gameRenderer2 = this.mc.gameRenderer;
-        Intrinsics.checkNotNullExpressionValue((Object)gameRenderer2, (String)"gameRenderer");
-        GameRenderer gameRenderer = gameRenderer2;
-        if (!this.isVisuallyActive() || this.particles.isEmpty() || level == null || player == null) {
+        GameRenderer gameRenderer = this.mc.gameRenderer;
+        if (!this.isVisuallyActive() || this.particles.isEmpty() || level == null || player == null || gameRenderer == null) {
             return;
         }
         float moduleFade = this.visualAlpha();

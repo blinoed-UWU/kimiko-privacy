@@ -33,12 +33,12 @@ public class LivingEntityRendererMixin<S extends LivingEntity, T extends LivingE
     @Inject(method={"addFeature"}, at={@At(value="HEAD")}, cancellable=true)
     private void addLayer(FeatureRenderer<T, M> renderLayer, CallbackInfoReturnable<Boolean> info) {
         if (renderLayer instanceof CapeFeatureRenderer) {
-            info.cancel();
+            info.setReturnValue(false);
             return;
         }
         for (ModSupport support : SupportManager.getSupportedMods()) {
             if (!support.blockFeatureRenderer(renderLayer)) continue;
-            info.cancel();
+            info.setReturnValue(false);
             return;
         }
     }

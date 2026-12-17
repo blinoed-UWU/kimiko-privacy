@@ -33,6 +33,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.world.World;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.util.Window;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.NotNull;
 import rtx.kimiko.api.events.EventHandler;
@@ -44,6 +45,7 @@ import rtx.kimiko.api.modules.Module;
 import rtx.kimiko.api.modules.ModuleManager;
 import rtx.kimiko.utils.color.ColorEngine;
 import rtx.kimiko.utils.render.render2d.Render2D;
+import rtx.kimiko.utils.render.render2d.Render2DCoordinateSpace;
 import rtx.kimiko.utils.render.util.renderitem.BuiltRenderItem;
 import rtx.kimiko.utils.render.util.renderitem.CustomItemRenderer;
 
@@ -100,9 +102,13 @@ extends Module {
             return;
         }
         DrawContext graphics = drawContext2;
+        Window window = this.mc.getWindow();
+        if (window == null || this.mc.mouse == null) {
+            return;
+        }
         List<ItemStack> items = ShulkerPreviewHelper.getItems(frozen);
-        float mouseX = (float)this.mc.mouse.getX() * (float)this.mc.getWindow().getScaleFactor() / (float)this.mc.getWindow().getWidth() * (float)this.mc.getWindow().getScaledWidth();
-        float mouseY = (float)this.mc.mouse.getY() * (float)this.mc.getWindow().getScaleFactor() / (float)this.mc.getWindow().getHeight() * (float)this.mc.getWindow().getScaledHeight();
+        float mouseX = (float)this.mc.mouse.getScaledX(window);
+        float mouseY = (float)this.mc.mouse.getScaledY(window);
         float ox = this.clampX(ShulkerPreviewHelper.getFrozenOverlayX(), 178.0f);
         float oy = this.clampY(ShulkerPreviewHelper.getFrozenOverlayY(), 70.0f);
         int shulkerAccent = ShulkerPreviewHelper.shulkerColor(frozen);
@@ -112,44 +118,59 @@ extends Module {
         int bgColor = ColorEngine.rgba(Math.max(8, r / 6), Math.max(8, g / 6), Math.max(8, b / 6), 230);
         int borderColor = ColorEngine.rgba(Math.min(255, r + 60), Math.min(255, g + 60), Math.min(255, b + 60), 180);
         int borderInner = ColorEngine.rgba(Math.min(255, r + 30), Math.min(255, g + 30), Math.min(255, b + 30), 100);
-        Render2D.beginFrame(graphics);
-        Render2D.blur(ox, oy, 178.0f, 70.0f, 5.0f, 14.0f, 1.0f, bgColor);
-        Render2D.rect(ox, oy, 178.0f, 70.0f, 5.0f, bgColor);
-        Render2D.outline(ox, oy, 178.0f, 70.0f, 5.0f, 1.0f, borderColor);
-        Render2D.outline(ox + 1.0f, oy + 1.0f, 176.0f, 68.0f, 4.0f, 0.5f, borderInner);
         ItemStack hoveredItem = null;
-        int n = ((Collection)items).size();
-        for (int i2 = 0; i2 < n; ++i2) {
-            boolean hovered;
-            float sx = ox + 8.0f + (float)(i2 % 9) * 18.0f;
-            float sy = oy + 8.0f + (float)(i2 / 9) * 18.0f;
-            boolean bl = hovered = mouseX >= sx - 1.0f && mouseX < sx + (float)17 && mouseY >= sy - 1.0f && mouseY < sy + (float)17;
-            if (!hovered) continue;
-            Render2D.rect(sx - 2.0f, sy - 2.0f, 20.0f, 20.0f, 3.0f, ColorEngine.rgba(255, 255, 255, 50));
-            Render2D.outline(sx - 2.0f, sy - 2.0f, 20.0f, 20.0f, 3.0f, 0.75f, ColorEngine.rgba(255, 255, 255, 120));
-            if (items.get(i2).isEmpty()) continue;
-            hoveredItem = items.get(i2);
+        float designScale = Render2DCoordinateSpace.designGuiScale();
+        float nativeScale = designScale > 0.0f ? (float)Render2DCoordinateSpace.guiScale() / designScale : 1.0f;
+        graphics.getMatrices().pushMatrix();
+        try {
+            graphics.getMatrices().scale(nativeScale);
+            Render2D.beginFrame(graphics);
+            try {
+                Render2D.blur(ox, oy, 178.0f, 70.0f, 5.0f, 14.0f, 1.0f, bgColor);
+                Render2D.rect(ox, oy, 178.0f, 70.0f, 5.0f, bgColor);
+                Render2D.outline(ox, oy, 178.0f, 70.0f, 5.0f, 1.0f, borderColor);
+                Render2D.outline(ox + 1.0f, oy + 1.0f, 176.0f, 68.0f, 4.0f, 0.5f, borderInner);
+                int n = ((Collection)items).size();
+                for (int i2 = 0; i2 < n; ++i2) {
+                    boolean hovered;
+                    float sx = ox + 8.0f + (float)(i2 % 9) * 18.0f;
+                    float sy = oy + 8.0f + (float)(i2 / 9) * 18.0f;
+                    boolean bl = hovered = mouseX >= sx - 1.0f && mouseX < sx + (float)17 && mouseY >= sy - 1.0f && mouseY < sy + (float)17;
+                    if (!hovered) continue;
+                    Render2D.rect(sx - 2.0f, sy - 2.0f, 20.0f, 20.0f, 3.0f, ColorEngine.rgba(255, 255, 255, 50));
+                    Render2D.outline(sx - 2.0f, sy - 2.0f, 20.0f, 20.0f, 3.0f, 0.75f, ColorEngine.rgba(255, 255, 255, 120));
+                    if (items.get(i2).isEmpty()) continue;
+                    hoveredItem = items.get(i2);
+                }
+            } finally {
+                Render2D.flush();
+            }
+            CustomItemRenderer itemRenderer = CustomItemRenderer.Companion.getInstance();
+            itemRenderer.beginFrame(graphics);
+            try {
+                int sx = ((Collection)items).size();
+                for (i = 0; i < sx; ++i) {
+                    ItemStack stack = items.get(i);
+                    if (stack.isEmpty()) continue;
+                    float sx2 = ox + 8.0f + (float)(i % 9) * 18.0f;
+                    float sy = oy + 8.0f + (float)(i / 9) * 18.0f;
+                    itemRenderer.enqueue(new BuiltRenderItem(stack, sx2, sy, 16.0f, null, 0, 48, null));
+                }
+            } finally {
+                itemRenderer.flush();
+            }
+        } finally {
+            graphics.getMatrices().popMatrix();
         }
-        Render2D.flush();
-        CustomItemRenderer itemRenderer = CustomItemRenderer.Companion.getInstance();
-        itemRenderer.beginFrame(graphics);
         int sx = ((Collection)items).size();
         for (i = 0; i < sx; ++i) {
             ItemStack stack = items.get(i);
-            if (stack.isEmpty()) continue;
-            float sx2 = ox + 8.0f + (float)(i % 9) * 18.0f;
-            float sy = oy + 8.0f + (float)(i / 9) * 18.0f;
-            itemRenderer.enqueue(new BuiltRenderItem(stack, sx2, sy, 16.0f, null, 0, 48, null));
-        }
-        sx = ((Collection)items).size();
-        for (i = 0; i < sx; ++i) {
-            ItemStack stack = items.get(i);
-            if (stack.isEmpty() || stack.getCount() <= 1) continue;
+            if (stack.isEmpty() || stack.getCount() <= 1 || this.mc.textRenderer == null) continue;
             int sx3 = MathKt.roundToInt((float)(ox + 8.0f + (float)(i % 9) * 18.0f));
             int sy = MathKt.roundToInt((float)(oy + 8.0f + (float)(i / 9) * 18.0f));
             graphics.drawStackOverlay(this.mc.textRenderer, stack, sx3, sy);
         }
-        if (hoveredItem != null && ShulkerPreviewHelper.previewKeyPressed()) {
+        if (hoveredItem != null && ShulkerPreviewHelper.previewKeyPressed() && this.mc.options != null && this.mc.textRenderer != null) {
             List list = hoveredItem.getTooltip(Item.TooltipContext.create((World)((World)this.mc.world)), (PlayerEntity)this.mc.player, (TooltipType)(this.mc.options.advancedItemTooltips ? TooltipType.ADVANCED : TooltipType.BASIC));
             Intrinsics.checkNotNullExpressionValue((Object)list, (String)"getTooltipLines(...)");
             List lines = list;
@@ -161,13 +182,21 @@ extends Module {
     }
 
     private final float clampX(float x, float w) {
-        float sw = this.mc.getWindow().getScaledWidth();
-        return MathHelper.clamp((float)x, (float)4.0f, (float)(sw - w - 4.0f));
+        Window window = this.mc.getWindow();
+        if (window == null) {
+            return x;
+        }
+        float sw = window.getScaledWidth();
+        return MathHelper.clamp((float)x, (float)4.0f, (float)Math.max(4.0f, sw - w - 4.0f));
     }
 
     private final float clampY(float y, float h) {
-        float sh = this.mc.getWindow().getScaledHeight();
-        return MathHelper.clamp((float)y, (float)4.0f, (float)(sh - h - 4.0f));
+        Window window = this.mc.getWindow();
+        if (window == null) {
+            return y;
+        }
+        float sh = window.getScaledHeight();
+        return MathHelper.clamp((float)y, (float)4.0f, (float)Math.max(4.0f, sh - h - 4.0f));
     }
 
     @JvmStatic

@@ -231,51 +231,55 @@ extends Draggable {
         float originX = this.getX() + this.width() * 0.5f;
         float originY = this.getY() + this.height() * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        Render2D.beginFrame(graphics);
-        float btnX = this.getX() + 3.0f;
-        float btnY = this.getY() + 3.0f;
-        float rectRadius = RectUtil.clientWindowRadius(7.0f, this.boxWidth, 26.0f);
-        RectUtil.drawClientRect(btnX, btnY, this.boxWidth, 26.0f, rectRadius, alpha);
-        BlurFramebuffer.Companion.getInstance().requestBackdropSample(graphics, new BuiltBlur(btnX, btnY, this.boxWidth, 26.0f, rectRadius, 1.0f, 18.0f).withColor(-1), this.textBackdropCapture);
-        Matrix3x2f slotPose = Render2DCoordinateSpace.pose(graphics);
-        float activeAlpha = alpha * this.faceProgress;
-        if (activeAlpha > 0.003921569f) {
-            ScissorUtil.push(slotPose, btnX, btnY, this.boxWidth, 26.0f);
-            graphics.getMatrices().pushMatrix();
-            try {
-                this.scaleVerticallyFrom(graphics, btnY + 26.0f, this.faceProgress);
-                int payload = this.activePayload();
-                float phase = (float)(System.currentTimeMillis() % 4000L) / 4000.0f;
-                if (payload == 2) {
-                    this.drawMediaFace(btnX, btnY, this.boxWidth, phase, activeAlpha);
-                } else {
-                    this.drawMarquee(this.activePayloadText(payload), btnX, btnY, this.boxWidth, phase, activeAlpha);
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            Render2D.beginFrame(graphics);
+            float btnX = this.getX() + 3.0f;
+            float btnY = this.getY() + 3.0f;
+            float rectRadius = RectUtil.clientWindowRadius(7.0f, this.boxWidth, 26.0f);
+            RectUtil.drawClientRect(btnX, btnY, this.boxWidth, 26.0f, rectRadius, alpha);
+            BlurFramebuffer.Companion.getInstance().requestBackdropSample(graphics, new BuiltBlur(btnX, btnY, this.boxWidth, 26.0f, rectRadius, 1.0f, 18.0f).withColor(-1), this.textBackdropCapture);
+            Matrix3x2f slotPose = Render2DCoordinateSpace.pose(graphics);
+            float activeAlpha = alpha * this.faceProgress;
+            if (activeAlpha > 0.003921569f) {
+                ScissorUtil.push(slotPose, btnX, btnY, this.boxWidth, 26.0f);
+                graphics.getMatrices().pushMatrix();
+                try {
+                    this.scaleVerticallyFrom(graphics, btnY + 26.0f, this.faceProgress);
+                    int payload = this.activePayload();
+                    float phase = (float)(System.currentTimeMillis() % 4000L) / 4000.0f;
+                    if (payload == 2) {
+                        this.drawMediaFace(btnX, btnY, this.boxWidth, phase, activeAlpha);
+                    } else {
+                        this.drawMarquee(this.activePayloadText(payload), btnX, btnY, this.boxWidth, phase, activeAlpha);
+                    }
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                    ScissorUtil.pop();
                 }
             }
-            finally {
-                graphics.getMatrices().popMatrix();
-                ScissorUtil.pop();
+            if ((staticAlpha = alpha * (1.0f - this.faceProgress)) > 0.003921569f) {
+                Render2D.flush();
+                Render2D.beginFrame(graphics);
+                ScissorUtil.push(slotPose, btnX, btnY, this.boxWidth, 26.0f);
+                graphics.getMatrices().pushMatrix();
+                try {
+                    this.scaleVerticallyFrom(graphics, btnY, 1.0f - this.faceProgress);
+                    this.drawLoaderBrand(slotPose, btnX, btnY, staticAlpha);
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                    ScissorUtil.pop();
+                }
             }
         }
-        if ((staticAlpha = alpha * (1.0f - this.faceProgress)) > 0.003921569f) {
+        finally {
             Render2D.flush();
-            Render2D.beginFrame(graphics);
-            ScissorUtil.push(slotPose, btnX, btnY, this.boxWidth, 26.0f);
-            graphics.getMatrices().pushMatrix();
-            try {
-                this.scaleVerticallyFrom(graphics, btnY, 1.0f - this.faceProgress);
-                this.drawLoaderBrand(slotPose, btnX, btnY, staticAlpha);
-            }
-            finally {
-                graphics.getMatrices().popMatrix();
-                ScissorUtil.pop();
-            }
+            graphics.getMatrices().popMatrix();
         }
-        Render2D.flush();
-        graphics.getMatrices().popMatrix();
     }
 
     private final void scaleVerticallyFrom(DrawContext graphics, float anchorY, float scaleY) {
@@ -413,7 +417,7 @@ extends Draggable {
 
     private final void drawMediaFace(float x, float y, float width, float phase, float alpha) {
         MediaTrack track = MediaPlayer.getTrack();
-        if (track.isEmpty()) {
+        if (track == null || track.isEmpty()) {
             this.drawMarquee(this.activePayloadText(0), x, y, width, phase, alpha);
             return;
         }
@@ -459,16 +463,26 @@ extends Draggable {
         boolean active;
         long elapsed = now - this.cycleStartedAt;
         long total = 16500L;
+        if (elapsed < 0L) {
+            this.cycleStartedAt = now;
+            elapsed = 0L;
+        }
         if (elapsed >= total) {
             long jumps = elapsed / total;
             this.cycleStartedAt += jumps * total;
             int payloadCount = RangesKt.coerceAtLeast((int)this.payloads.size(), (int)1);
-            this.cycleIndex = ((this.cycleIndex + (int)jumps) % payloadCount + payloadCount) % payloadCount;
+            int step = (int)(jumps % (long)payloadCount);
+            this.cycleIndex = ((this.cycleIndex + step) % payloadCount + payloadCount) % payloadCount;
             this.payloadChangePending = true;
             elapsed = now - this.cycleStartedAt;
         }
         boolean bl = active = elapsed >= 10000L;
-        if (active && this.payloadChangePending) {
+        if (!this.payloads.isEmpty() && !this.payloads.contains(this.marqueePayload)) {
+            this.cycleIndex = Math.floorMod(this.cycleIndex, this.payloads.size());
+            Integer n2 = this.payloads.get(this.cycleIndex);
+            this.marqueePayload = n2 != null ? n2.intValue() : 0;
+            this.payloadChangePending = false;
+        } else if (active && this.payloadChangePending) {
             int n;
             if (this.payloads.isEmpty()) {
                 n = 0;
@@ -505,7 +519,10 @@ extends Draggable {
                 yield "USER  " + name;
             }
             case 1 -> "TIME  " + this.timeText;
-            case 2 -> MediaPlayer.getTrack().display();
+            case 2 -> {
+                MediaTrack track = MediaPlayer.getTrack();
+                yield track != null && !track.isEmpty() ? track.display() : "USER  " + (this.cachedName.length() == 0 ? FALLBACK_NAME : this.cachedName);
+            }
             default -> {
                 CharSequence name = this.cachedName.length() == 0 ? FALLBACK_NAME : this.cachedName;
                 yield "USER  " + name;
@@ -588,7 +605,8 @@ extends Draggable {
             return this.mediaReadyCached;
         }
         this.mediaReadyAt = now;
-        this.mediaReadyCached = MediaPlayer.isAvailable() && !MediaPlayer.isAdvertisement() && MediaPlayer.isPlaying() && !MediaPlayer.getTrack().isEmpty();
+        MediaTrack track = MediaPlayer.getTrack();
+        this.mediaReadyCached = MediaPlayer.isAvailable() && !MediaPlayer.isAdvertisement() && MediaPlayer.isPlaying() && track != null && !track.isEmpty();
         return this.mediaReadyCached;
     }
 
@@ -706,18 +724,14 @@ extends Draggable {
 
         private final String gameName() {
             String name;
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
-            Session session2 = mc.getSession();
-            Intrinsics.checkNotNullExpressionValue((Object)session2, (String)"getUser(...)");
-            Session user = session2;
-            String string = user.getUsername();
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getName(...)");
-            if (!StringsKt.isBlank((CharSequence)string)) {
-                String string2 = user.getUsername();
-                Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"getName(...)");
-                return string2;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null) {
+                return WatermarkComp.FALLBACK_NAME;
+            }
+            Session user = mc.getSession();
+            String sessionName = user != null ? user.getUsername() : null;
+            if (sessionName != null && !StringsKt.isBlank((CharSequence)sessionName)) {
+                return sessionName;
             }
             ClientPlayerEntity player = mc.player;
             if (player != null && player.getGameProfile() != null && (name = player.getGameProfile().name()) != null && !StringsKt.isBlank((CharSequence)name)) {

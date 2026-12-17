@@ -53,6 +53,9 @@ public final class BrewStandCache {
     private static final long WARMUP_MS = 400L;
     @NotNull
     private static final HashMap<BlockPos, Entry> entries = new HashMap();
+    private static final int MAX_ENTRIES = 512;
+    @Nullable
+    private static ClientWorld lastWorld;
     @Nullable
     private static BlockPos openPos;
     private static long openedAtMs;
@@ -63,8 +66,15 @@ public final class BrewStandCache {
     @JvmStatic
     public static final void tick(@Nullable MinecraftClient mc) {
         if (mc == null || mc.world == null) {
+            entries.clear();
+            lastWorld = null;
             openPos = null;
             return;
+        }
+        if (lastWorld != mc.world) {
+            entries.clear();
+            lastWorld = mc.world;
+            openPos = null;
         }
         Screen screen = mc.currentScreen;
         if (screen instanceof BrewingStandScreen) {
@@ -95,6 +105,9 @@ public final class BrewStandCache {
     }
 
     private final void capture(BlockPos pos, BrewingStandScreenHandler menu) {
+        if (entries.size() >= MAX_ENTRIES && !entries.containsKey(pos)) {
+            entries.clear();
+        }
         Entry entry2 = entries.computeIfAbsent(pos, k -> new Entry());
         boolean incomingEmpty = menu.getBrewTime() <= 0;
         if (incomingEmpty) {
@@ -187,7 +200,7 @@ public final class BrewStandCache {
     @JvmStatic
     @NotNull
     public static final ItemStack previewResult(@Nullable MinecraftClient mc, @Nullable Entry entry, int slot) {
-        if (entry == null || mc == null || mc.world == null) {
+        if (entry == null || mc == null || mc.world == null || slot < 0 || slot >= entry.bottles.length) {
             return ItemStack.EMPTY;
         }
         ItemStack bottle = entry.bottles[slot];
@@ -204,6 +217,7 @@ public final class BrewStandCache {
     @JvmStatic
     public static final void clear() {
         entries.clear();
+        lastWorld = null;
         openPos = null;
     }
 

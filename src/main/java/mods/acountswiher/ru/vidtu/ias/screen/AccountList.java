@@ -111,35 +111,45 @@ extends AlwaysSelectedEntryListWidget<AccountEntry> {
     }
 
     void swapUp(AccountEntry entry) {
+        if (entry == null) {
+            return;
+        }
         int index = this.children().indexOf((Object)entry);
-        if (index < 0 || index >= IASStorage.ACCOUNTS.size()) {
-            return;
-        }
         int upIndex = index - 1;
-        if (upIndex < 0) {
+        if (upIndex < 0 || index >= this.children().size()) {
             return;
         }
-        IASStorage.ACCOUNTS.set(index, IASStorage.ACCOUNTS.get(upIndex));
-        IASStorage.ACCOUNTS.set(upIndex, entry.account());
-        this.saveStorage();
-        this.children().set(index, (AccountEntry)((Object)this.children().get(upIndex)));
+        AccountEntry target = (AccountEntry)((Object)this.children().get(upIndex));
+        int storageIndex = IASStorage.ACCOUNTS.indexOf(entry.account());
+        int storageUpIndex = IASStorage.ACCOUNTS.indexOf(target.account());
+        if (storageIndex >= 0 && storageUpIndex >= 0) {
+            IASStorage.ACCOUNTS.set(storageIndex, target.account());
+            IASStorage.ACCOUNTS.set(storageUpIndex, entry.account());
+            this.saveStorage();
+        }
+        this.children().set(index, target);
         this.children().set(upIndex, entry);
         this.setSelected(entry);
     }
 
     void swapDown(AccountEntry entry) {
+        if (entry == null) {
+            return;
+        }
         int index = this.children().indexOf((Object)entry);
-        if (index < 0 || index >= IASStorage.ACCOUNTS.size()) {
-            return;
-        }
         int downIndex = index + 1;
-        if (downIndex >= this.children().size() || downIndex >= IASStorage.ACCOUNTS.size()) {
+        if (index < 0 || downIndex >= this.children().size()) {
             return;
         }
-        IASStorage.ACCOUNTS.set(index, IASStorage.ACCOUNTS.get(downIndex));
-        IASStorage.ACCOUNTS.set(downIndex, entry.account());
-        this.saveStorage();
-        this.children().set(index, (AccountEntry)((Object)this.children().get(downIndex)));
+        AccountEntry target = (AccountEntry)((Object)this.children().get(downIndex));
+        int storageIndex = IASStorage.ACCOUNTS.indexOf(entry.account());
+        int storageDownIndex = IASStorage.ACCOUNTS.indexOf(target.account());
+        if (storageIndex >= 0 && storageDownIndex >= 0) {
+            IASStorage.ACCOUNTS.set(storageIndex, target.account());
+            IASStorage.ACCOUNTS.set(storageDownIndex, entry.account());
+            this.saveStorage();
+        }
+        this.children().set(index, target);
         this.children().set(downIndex, entry);
         this.setSelected(entry);
     }

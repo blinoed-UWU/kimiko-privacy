@@ -105,7 +105,8 @@ public final class GroundReflectRenderer {
         INSTANCE.init();
         RenderPipeline currentPipeline = pipeline;
         GpuBuffer currentUniform = uniformBuffer;
-        if (currentPipeline == null || currentUniform == null || !INSTANCE.ensureSceneCopy(renderTarget.textureWidth, renderTarget.textureHeight)) {
+        GpuTexture srcDepth = renderTarget.getDepthAttachment();
+        if (currentPipeline == null || currentUniform == null || srcDepth == null || !INSTANCE.ensureSceneCopy(renderTarget.textureWidth, renderTarget.textureHeight, srcDepth.getFormat())) {
             return;
         }
         try {
@@ -168,6 +169,7 @@ public final class GroundReflectRenderer {
         catch (Throwable throwable) {
             disabledAfterError = true;
             INSTANCE.closeTargets();
+            INSTANCE.closeUniform();
         }
     }
 
@@ -187,30 +189,40 @@ public final class GroundReflectRenderer {
         }
         catch (Throwable throwable) {
             disabledAfterError = true;
-            pipeline = null;
             this.closeUniform();
         }
     }
 
     private final boolean ensureSceneCopy(int width, int height) {
+        return this.ensureSceneCopy(width, height, TextureFormat.DEPTH32);
+    }
+
+    private final boolean ensureSceneCopy(int width, int height, TextureFormat depthFormat) {
         GpuDevice gpuDevice = RenderSystem.tryGetDevice();
         if (gpuDevice == null) {
             return false;
         }
         GpuDevice device = gpuDevice;
-        if (sceneCopyTexture != null && sceneWidth == width && sceneHeight == height) {
+        TextureFormat targetDepthFormat = depthFormat != null ? depthFormat : TextureFormat.DEPTH32;
+        if (sceneCopyTexture != null && !sceneCopyTexture.isClosed() && sceneCopyTextureView != null && !sceneCopyTextureView.isClosed() && depthCopyTexture != null && !depthCopyTexture.isClosed() && depthCopyTextureView != null && !depthCopyTextureView.isClosed() && depthCopyTexture.getFormat() == targetDepthFormat && sceneWidth == width && sceneHeight == height) {
             return true;
         }
         this.closeTargets();
-        GpuTexture gpuTexture = sceneCopyTexture = device.createTexture(GroundReflectRenderer::ensureSceneCopy$lambda$0, 5, TextureFormat.RGBA8, width, height, 1, 1);
-        Intrinsics.checkNotNull((Object)gpuTexture);
-        sceneCopyTextureView = device.createTextureView(gpuTexture);
-        GpuTexture gpuTexture2 = depthCopyTexture = device.createTexture(GroundReflectRenderer::ensureSceneCopy$lambda$1, 5, TextureFormat.DEPTH32, width, height, 1, 1);
-        Intrinsics.checkNotNull((Object)gpuTexture2);
-        depthCopyTextureView = device.createTextureView(gpuTexture2);
-        sceneWidth = width;
-        sceneHeight = height;
-        return true;
+        try {
+            GpuTexture gpuTexture = sceneCopyTexture = device.createTexture(GroundReflectRenderer::ensureSceneCopy$lambda$0, 5, TextureFormat.RGBA8, width, height, 1, 1);
+            Intrinsics.checkNotNull((Object)gpuTexture);
+            sceneCopyTextureView = device.createTextureView(gpuTexture);
+            GpuTexture gpuTexture2 = depthCopyTexture = device.createTexture(GroundReflectRenderer::ensureSceneCopy$lambda$1, 5, targetDepthFormat, width, height, 1, 1);
+            Intrinsics.checkNotNull((Object)gpuTexture2);
+            depthCopyTextureView = device.createTextureView(gpuTexture2);
+            sceneWidth = width;
+            sceneHeight = height;
+            return true;
+        }
+        catch (Throwable throwable) {
+            this.closeTargets();
+            return false;
+        }
     }
 
     @JvmStatic

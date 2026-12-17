@@ -43,6 +43,8 @@ implements SimpleGuiElementRenderState {
     private final TextureSetup textureSetup;
     @NotNull
     private final Matrix3x2f pose;
+    @Nullable
+    private final ScreenRect scissorArea;
     @NotNull
     private final ArrayList<PatternBatch> batches;
     private float minX;
@@ -51,10 +53,15 @@ implements SimpleGuiElementRenderState {
     private float maxY;
 
     public HalfIconRectangleRenderState(@NotNull Matrix3x2f pose, @NotNull TextureSetup textureSetup) {
+        this(pose, textureSetup, null);
+    }
+
+    public HalfIconRectangleRenderState(@NotNull Matrix3x2f pose, @NotNull TextureSetup textureSetup, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
         Intrinsics.checkNotNullParameter((Object)textureSetup, (String)"textureSetup");
         this.textureSetup = textureSetup;
         this.pose = PoseCache.snapshot(pose);
+        this.scissorArea = scissorArea;
         this.batches = new ArrayList(8);
         this.minX = Float.MAX_VALUE;
         this.minY = Float.MAX_VALUE;
@@ -113,15 +120,17 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect scissorArea() {
-        return null;
+        return this.scissorArea;
     }
 
     @Nullable
     public ScreenRect bounds() {
         if (this.batches.isEmpty()) {
-            return new ScreenRect(0, 0, 1, 1);
+            ScreenRect emptyRect = new ScreenRect(0, 0, 1, 1);
+            return this.scissorArea != null ? this.scissorArea.intersection(emptyRect) : emptyRect;
         }
-        return new ScreenRect((int)Math.floor(this.minX), (int)Math.floor(this.minY), Math.max(1, (int)Math.ceil(this.maxX - this.minX)), Math.max(1, (int)Math.ceil(this.maxY - this.minY))).transformEachVertex((Matrix3x2fc)this.pose);
+        ScreenRect raw = new ScreenRect((int)Math.floor(this.minX), (int)Math.floor(this.minY), Math.max(1, (int)Math.ceil(this.maxX - this.minX)), Math.max(1, (int)Math.ceil(this.maxY - this.minY))).transformEachVertex((Matrix3x2fc)this.pose);
+        return this.scissorArea != null ? this.scissorArea.intersection(raw) : raw;
     }
 
     @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u00000\n\u0002\u0018\u0002\n\u0002\u0010\u0000\n\u0002\u0010\u0007\n\u0002\b\u0010\n\u0002\u0010\b\n\u0002\b\u0019\n\u0002\u0010\u000b\n\u0002\b\u0003\n\u0002\u0010\u000e\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\b\u0004\b\u0086\b\u0018\u00002\u00020\u0001B\u008f\u0001\u0012\u0006\u0010\u0003\u001a\u00020\u0002\u0012\u0006\u0010\u0004\u001a\u00020\u0002\u0012\u0006\u0010\u0005\u001a\u00020\u0002\u0012\u0006\u0010\u0006\u001a\u00020\u0002\u0012\u0006\u0010\u0007\u001a\u00020\u0002\u0012\u0006\u0010\b\u001a\u00020\u0002\u0012\u0006\u0010\t\u001a\u00020\u0002\u0012\u0006\u0010\n\u001a\u00020\u0002\u0012\u0006\u0010\u000b\u001a\u00020\u0002\u0012\u0006\u0010\f\u001a\u00020\u0002\u0012\u0006\u0010\r\u001a\u00020\u0002\u0012\u0006\u0010\u000e\u001a\u00020\u0002\u0012\u0006\u0010\u000f\u001a\u00020\u0002\u0012\u0006\u0010\u0010\u001a\u00020\u0002\u0012\u0006\u0010\u0011\u001a\u00020\u0002\u0012\u0006\u0010\u0012\u001a\u00020\u0002\u0012\u0006\u0010\u0014\u001a\u00020\u0013\u00a2\u0006\u0004\b\u0015\u0010\u0016J\u0010\u0010\u0017\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u0017\u0010\u0018J\u0010\u0010\u0019\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u0019\u0010\u0018J\u0010\u0010\u001a\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u001a\u0010\u0018J\u0010\u0010\u001b\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u001b\u0010\u0018J\u0010\u0010\u001c\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u001c\u0010\u0018J\u0010\u0010\u001d\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u001d\u0010\u0018J\u0010\u0010\u001e\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u001e\u0010\u0018J\u0010\u0010\u001f\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\u001f\u0010\u0018J\u0010\u0010 \u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b \u0010\u0018J\u0010\u0010!\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b!\u0010\u0018J\u0010\u0010\"\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b\"\u0010\u0018J\u0010\u0010#\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b#\u0010\u0018J\u0010\u0010$\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b$\u0010\u0018J\u0010\u0010%\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b%\u0010\u0018J\u0010\u0010&\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b&\u0010\u0018J\u0010\u0010'\u001a\u00020\u0002H\u00c6\u0003\u00a2\u0006\u0004\b'\u0010\u0018J\u0010\u0010(\u001a\u00020\u0013H\u00c6\u0003\u00a2\u0006\u0004\b(\u0010)J\u00ba\u0001\u0010*\u001a\u00020\u00002\b\b\u0002\u0010\u0003\u001a\u00020\u00022\b\b\u0002\u0010\u0004\u001a\u00020\u00022\b\b\u0002\u0010\u0005\u001a\u00020\u00022\b\b\u0002\u0010\u0006\u001a\u00020\u00022\b\b\u0002\u0010\u0007\u001a\u00020\u00022\b\b\u0002\u0010\b\u001a\u00020\u00022\b\b\u0002\u0010\t\u001a\u00020\u00022\b\b\u0002\u0010\n\u001a\u00020\u00022\b\b\u0002\u0010\u000b\u001a\u00020\u00022\b\b\u0002\u0010\f\u001a\u00020\u00022\b\b\u0002\u0010\r\u001a\u00020\u00022\b\b\u0002\u0010\u000e\u001a\u00020\u00022\b\b\u0002\u0010\u000f\u001a\u00020\u00022\b\b\u0002\u0010\u0010\u001a\u00020\u00022\b\b\u0002\u0010\u0011\u001a\u00020\u00022\b\b\u0002\u0010\u0012\u001a\u00020\u00022\b\b\u0002\u0010\u0014\u001a\u00020\u0013H\u00c6\u0001\u00a2\u0006\u0004\b*\u0010+J\u001b\u0010.\u001a\u00020-2\b\u0010,\u001a\u0004\u0018\u00010\u0001H\u00d6\u0083\u0004\u00a2\u0006\u0004\b.\u0010/J\u0011\u00100\u001a\u00020\u0013H\u00d6\u0081\u0004\u00a2\u0006\u0004\b0\u0010)J\u0011\u00102\u001a\u000201H\u00d6\u0081\u0004\u00a2\u0006\u0004\b2\u00103R%\u0010\u0003\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0003\u00a2\u0006\f\n\u0004\b\u0003\u00106\u001a\u0004\b\u0003\u0010\u0018R%\u0010\u0004\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0004\u00a2\u0006\f\n\u0004\b\u0004\u00106\u001a\u0004\b\u0004\u0010\u0018R%\u0010\u0005\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0005\u00a2\u0006\f\n\u0004\b\u0005\u00106\u001a\u0004\b\u0005\u0010\u0018R%\u0010\u0006\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0006\u00a2\u0006\f\n\u0004\b\u0006\u00106\u001a\u0004\b\u0006\u0010\u0018R%\u0010\u0007\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0007\u00a2\u0006\f\n\u0004\b\u0007\u00106\u001a\u0004\b\u0007\u0010\u0018R%\u0010\b\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\b\u00a2\u0006\f\n\u0004\b\b\u00106\u001a\u0004\b\b\u0010\u0018R%\u0010\t\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\t\u00a2\u0006\f\n\u0004\b\t\u00106\u001a\u0004\b\t\u0010\u0018R%\u0010\n\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\n\u00a2\u0006\f\n\u0004\b\n\u00106\u001a\u0004\b\n\u0010\u0018R%\u0010\u000b\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u000b\u00a2\u0006\f\n\u0004\b\u000b\u00106\u001a\u0004\b\u000b\u0010\u0018R%\u0010\f\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\f\u00a2\u0006\f\n\u0004\b\f\u00106\u001a\u0004\b\f\u0010\u0018R%\u0010\r\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\r\u00a2\u0006\f\n\u0004\b\r\u00106\u001a\u0004\b\r\u0010\u0018R%\u0010\u000e\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u000e\u00a2\u0006\f\n\u0004\b\u000e\u00106\u001a\u0004\b\u000e\u0010\u0018R%\u0010\u000f\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u000f\u00a2\u0006\f\n\u0004\b\u000f\u00106\u001a\u0004\b\u000f\u0010\u0018R%\u0010\u0010\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0010\u00a2\u0006\f\n\u0004\b\u0010\u00106\u001a\u0004\b\u0010\u0010\u0018R%\u0010\u0011\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0011\u00a2\u0006\f\n\u0004\b\u0011\u00106\u001a\u0004\b\u0011\u0010\u0018R%\u0010\u0012\u001a\u00020\u00028\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0012\u00a2\u0006\f\n\u0004\b\u0012\u00106\u001a\u0004\b\u0012\u0010\u0018R%\u0010\u0014\u001a\u00020\u00138\u0007z\f\b4\u0012\b\b5\u0012\u0004\b\b(\u0014\u00a2\u0006\f\n\u0004\b\u0014\u00107\u001a\u0004\b\u0014\u0010)\u00a8\u00068"}, d2={"Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/HalfIconRectangleRenderState$IconQuad;", "", "", "x0", "y0", "u0", "v0", "x1", "y1", "u1", "v1", "x2", "y2", "u2", "v2", "x3", "y3", "u3", "v3", "", "color", "<init>", "(FFFFFFFFFFFFFFFFI)V", "component1", "()F", "component2", "component3", "component4", "component5", "component6", "component7", "component8", "component9", "component10", "component11", "component12", "component13", "component14", "component15", "component16", "component17", "()I", "copy", "(FFFFFFFFFFFFFFFFI)Lrtx/kimiko/utils/render/render2d/rectangle/recthalficon/HalfIconRectangleRenderState$IconQuad;", "other", "", "equals", "(Ljava/lang/Object;)Z", "hashCode", "", "toString", "()Ljava/lang/String;", "Lkotlin/jvm/JvmName;", "name", "F", "I", "rtx.kimiko:kimiko"})

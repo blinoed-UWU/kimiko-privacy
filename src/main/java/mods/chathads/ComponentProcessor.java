@@ -27,7 +27,6 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -193,17 +192,20 @@ public class ComponentProcessor {
     @Nullable
     public static <T> T processTranslatableArguments(Text translatable, TranslatableTextContent contents, Function<ArrayList<Text>, @Nullable T> processSplitArg, Consumer<Text> processedCallback) {
         Object[] args = contents.getArgs();
-        int argsLength = Objects.equals(contents.getKey(), "chat.type.text") ? 1 : args.length;
+        int argsLength = Objects.equals(contents.getKey(), "chat.type.text") ? Math.min(1, args.length) : args.length;
         for (int i = 0; i < argsLength; ++i) {
             Text argComponent;
-            ArrayList<Text> splitArg;
-            T returnValue;
             Object object = args[i];
-            if (object instanceof String) {
-                String text = (String)object;
-                args[i] = Text.literal((String)text);
+            if (object instanceof String text) {
+                argComponent = Text.literal((String)text);
+            } else if (object instanceof Text text) {
+                argComponent = text;
+            } else {
+                continue;
             }
-            if (!((object = args[i]) instanceof Text) || (returnValue = processSplitArg.apply(splitArg = ComponentProcessor.split(argComponent = (Text)object))) == null) continue;
+            ArrayList<Text> splitArg = ComponentProcessor.split(argComponent);
+            T returnValue = processSplitArg.apply(splitArg);
+            if (returnValue == null) continue;
             Text processedArg = ComponentProcessor.join(splitArg);
             Object[] processedArgs = Arrays.copyOf(args, args.length);
             processedArgs[i] = processedArg;
@@ -260,53 +262,28 @@ public class ComponentProcessor {
         return returnValue[0];
     }
 
-    /*
-     * Enabled aggressive block sorting
-     * Enabled unnecessary exception pruning
-     * Enabled aggressive exception aggregation
-     */
     public static boolean containsPlayerSprite(ArrayList<Text> components) {
-        Iterator<Text> iterator = components.iterator();
-        while (true) {
-            if (!iterator.hasNext()) {
-                return false;
-            }
-            Text c = iterator.next();
+        for (Text c : components) {
             TextContent textContent2 = c.getContent();
-            if (!(textContent2 instanceof ObjectTextContent)) continue;
-            ObjectTextContent objectTextContent2 = (ObjectTextContent)textContent2;
-            try {
-                // empty try
+            if (textContent2 instanceof ObjectTextContent objectTextContent2
+                    && objectTextContent2.contents() instanceof PlayerTextObjectContents) {
+                return true;
             }
-            catch (Throwable throwable) {
-                throw new MatchException(throwable.toString(), throwable);
-            }
-            TextObjectContents textObjectContents2 = objectTextContent2.contents();
-            TextObjectContents objectInfo = textObjectContents2;
-            if (objectInfo instanceof PlayerTextObjectContents) break;
         }
-        return true;
+        return false;
     }
 
-    /*
-     * Enabled force condition propagation
-     * Lifted jumps to return sites
-     */
     @Nullable
     public static String getTellReceiver(Text component) {
         ClickEvent clickEvent2 = component.getStyle().getClickEvent();
-        if (!(clickEvent2 instanceof ClickEvent.SuggestCommand)) return null;
-        ClickEvent.SuggestCommand suggestCommand2 = (ClickEvent.SuggestCommand)clickEvent2;
-        try {
-            String string;
-            String command = string = suggestCommand2.command();
-            if (command == null) return null;
-            if (!command.startsWith("/tell ")) return null;
-            return command.substring("/tell ".length()).trim();
+        if (!(clickEvent2 instanceof ClickEvent.SuggestCommand suggestCommand2)) {
+            return null;
         }
-        catch (Throwable throwable) {
-            throw new MatchException(throwable.toString(), throwable);
+        String command = suggestCommand2.command();
+        if (command == null || !command.startsWith("/tell ")) {
+            return null;
         }
+        return command.substring("/tell ".length()).trim();
     }
 
     public static MutableText createChatHeadComponent(PlayerListEntry playerInfo) {

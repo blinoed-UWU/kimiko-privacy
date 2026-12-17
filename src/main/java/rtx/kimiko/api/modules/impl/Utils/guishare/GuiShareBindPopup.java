@@ -213,7 +213,13 @@ public final class GuiShareBindPopup
             if (module2.getBindType() == Module.BindType.VOICE) {
                 key = popup.voiceDisplay();
             }
+            if (key == null) {
+                key = "None";
+            }
             String action = module2.getBindType() == Module.BindType.VOICE ? popup.voiceActionText() : "";
+            if (action == null) {
+                action = "";
+            }
             return new GuiShareBindPopup(true, key, action, module2.getBindType() == Module.BindType.VOICE, module2.getBindMode() == Module.BindMode.HOLD, popup.isListening(), (popup.x() - panelX) / panelW, (popup.y() - panelY) / panelH);
         }
 

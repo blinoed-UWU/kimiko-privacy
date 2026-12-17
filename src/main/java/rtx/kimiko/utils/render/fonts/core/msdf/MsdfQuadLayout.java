@@ -35,7 +35,7 @@ public final class MsdfQuadLayout {
     }
 
     private final float unitRange(MsdfFont font) {
-        return font == null || font.atlasWidth() <= 0 ? 0.0f : 4.0f / (float)font.atlasWidth();
+        return font == null || font.atlasWidth() <= 0 || font.atlasHeight() <= 0 || font.atlasWidth() != font.atlasHeight() ? 0.0f : 4.0f / (float)font.atlasWidth();
     }
 
     @JvmStatic
@@ -51,6 +51,9 @@ public final class MsdfQuadLayout {
         while (i < text.length()) {
             int cp = text.codePointAt(i);
             i += Character.charCount(cp);
+            if (cp == 13) {
+                continue;
+            }
             if (cp == 10) {
                 penX = x;
                 baseline += font.lineHeight(size);

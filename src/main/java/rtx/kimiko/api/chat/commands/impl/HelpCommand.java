@@ -122,7 +122,7 @@ extends Command {
         Intrinsics.checkNotNullParameter((Object)label, (String)"label");
         Intrinsics.checkNotNullParameter((Object)args, (String)"args");
         if (args.length == 1) {
-            return new TabCompleteHelper().filterPrefix(args[0]).addCommands(CommandManager.Companion.getInstance()).stream();
+            return new TabCompleteHelper().addCommands(CommandManager.Companion.getInstance()).filterPrefix(args[0]).sortAlphabetically().stream();
         }
         Stream<String> stream = Stream.empty();
         Intrinsics.checkNotNullExpressionValue(stream, (String)"empty(...)");

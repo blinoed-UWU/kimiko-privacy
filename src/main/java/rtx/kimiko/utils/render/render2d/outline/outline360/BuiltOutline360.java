@@ -173,7 +173,18 @@ public final class BuiltOutline360 {
     }
 
     public final boolean visible() {
-        return this.width > 0.0f && this.height > 0.0f && this.thickness > 0.0f && this.defaultColor >>> 24 != 0;
+        if (this.width <= 0.0f || this.height <= 0.0f || this.thickness <= 0.0f) {
+            return false;
+        }
+        if (this.defaultColor >>> 24 != 0) {
+            return true;
+        }
+        for (Outline360Range range : this.ranges) {
+            if (range.color() >>> 24 != 0 || range.colorEnd() >>> 24 != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u0000\u001c\n\u0002\u0018\u0002\n\u0002\u0010\u0000\n\u0002\b\u0002\n\u0002\u0010\u0007\n\u0002\b\u0003\n\u0002\u0010\b\n\u0002\b\u0003\b\u0086\u0003\u0018\u00002\u00020\u0001B\t\b\u0002\u00a2\u0006\u0004\b\u0002\u0010\u0003R\u0014\u0010\u0005\u001a\u00020\u00048\u0006X\u0086T\u00a2\u0006\u0006\n\u0004\b\u0005\u0010\u0006R\u0014\u0010\u0007\u001a\u00020\u00048\u0006X\u0086T\u00a2\u0006\u0006\n\u0004\b\u0007\u0010\u0006R\u0014\u0010\t\u001a\u00020\b8\u0006X\u0086T\u00a2\u0006\u0006\n\u0004\b\t\u0010\n\u00a8\u0006\u000b"}, d2={"Lrtx/kimiko/utils/render/render2d/outline/outline360/BuiltOutline360.Companion;", "", "<init>", "()V", "", "DEFAULT_SMOOTHNESS", "F", "DEFAULT_BLEND_DEGREES", "", "DEFAULT_COLOR", "I", "rtx.kimiko:kimiko"})

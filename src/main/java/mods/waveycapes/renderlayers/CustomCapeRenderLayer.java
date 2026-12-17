@@ -57,18 +57,22 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
             return;
         }
         poseStack.push();
-        ((PlayerEntityModel)this.getContextModel()).getRootPart().applyTransform(poseStack);
-        ((PlayerEntityModel)this.getContextModel()).body.applyTransform(poseStack);
-        if (capeRenderInfo.hasChestplateEquipped()) {
-            poseStack.translate(0.0f, -0.053125f, 0.06875f);
+        try {
+            ((PlayerEntityModel)this.getContextModel()).getRootPart().applyTransform(poseStack);
+            ((PlayerEntityModel)this.getContextModel()).body.applyTransform(poseStack);
+            if (capeRenderInfo.hasChestplateEquipped()) {
+                poseStack.translate(0.0f, -0.053125f, 0.06875f);
+            }
+            if (WaveyCapesBase.INSTANCE == null) {
+                WaveyCapesMod.INSTANCE.init();
+            }
+            if (WaveyCapesBase.INSTANCE != null) {
+                WaveyCapesBase.INSTANCE.getRenderer().render(capeRenderInfo, poseStack, submitNodeCollector, packedLight, delta);
+            }
         }
-        if (WaveyCapesBase.INSTANCE == null) {
-            WaveyCapesMod.INSTANCE.init();
+        finally {
+            poseStack.pop();
         }
-        if (WaveyCapesBase.INSTANCE != null) {
-            WaveyCapesBase.INSTANCE.getRenderer().render(capeRenderInfo, poseStack, submitNodeCollector, packedLight, delta);
-        }
-        poseStack.pop();
     }
 }
 

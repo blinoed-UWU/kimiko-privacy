@@ -21,12 +21,14 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import kotlin.Metadata;
@@ -37,6 +39,7 @@ import kotlin.jvm.internal.Intrinsics;
 import kotlin.text.StringsKt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import recovery.privacy.NetworkPolicy;
 import rtx.kimiko.api.modules.impl.Visuals.emotions.Emotion;
 import rtx.kimiko.api.modules.impl.Visuals.emotions.EmotionRemoteState;
 
@@ -55,6 +58,11 @@ public final class EmotionSyncClient {
     @Nullable
     private volatile WebSocket socket;
     private volatile boolean connecting;
+    private volatile boolean manualClose;
+    private final Object sendLock = new Object();
+    @Nullable
+    private CompletableFuture<WebSocket> pendingSend;
+    private static final int MAX_BUFFER_CHARS = 262144;
     @NotNull
     private volatile String identity;
     @NotNull
@@ -89,30 +97,48 @@ public final class EmotionSyncClient {
         this.looping = looping;
     }
 
-    public final void connect(@NotNull String string, int n) {
+    public final synchronized void connect(@NotNull String string, int n) {
         // Recode by ShadowTLS: body was lost in decompilation — reconstructed from the
         // surviving Listener / connect$lambda$0 pieces below (plain volatile fields here).
+        Intrinsics.checkNotNullParameter((Object)string, (String)"host");
         if (this.connecting || this.socket != null) {
             return;
         }
+        this.manualClose = false;
         this.connecting = true;
-        java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
-        this.http.newWebSocketBuilder()
-                .buildAsync(uri, (WebSocket.Listener)new Listener())
-                .whenComplete((ws, error) -> connect$lambda$0(this, ws, error));
+        try {
+            URI uri = URI.create("ws://" + string + ":" + n);
+            NetworkPolicy.webSocket(this.http.newWebSocketBuilder(), uri, (WebSocket.Listener)new Listener())
+                    .whenComplete((ws, error) -> connect$lambda$0(this, ws, error));
+        }
+        catch (Exception ignored) {
+            this.connecting = false;
+            this.socket = null;
+        }
     }
 
-    public final void disconnect() {
+    public final synchronized void disconnect() {
+        this.manualClose = true;
         this.remote.clear();
         WebSocket current = this.socket;
         this.socket = null;
         this.connecting = false;
+        synchronized (this.sendLock) {
+            this.pendingSend = null;
+        }
+        synchronized (this.buffer) {
+            this.buffer.setLength(0);
+        }
         if (current != null) {
             try {
                 current.sendClose(1000, "bye");
             }
             catch (Exception exception) {
-                // empty catch block
+                try {
+                    current.abort();
+                }
+                catch (Exception ignored) {
+                }
             }
         }
     }
@@ -132,7 +158,7 @@ public final class EmotionSyncClient {
 
     public final void push() {
         WebSocket current = this.socket;
-        if (current == null || StringsKt.isBlank((CharSequence)this.identity)) {
+        if (current == null || this.manualClose || StringsKt.isBlank((CharSequence)this.identity)) {
             return;
         }
         JsonObject p = new JsonObject();
@@ -144,7 +170,28 @@ public final class EmotionSyncClient {
         p.addProperty("s", (Number)this.startedAt);
         p.addProperty("v", (Number)Float.valueOf(this.speed));
         p.addProperty("l", Boolean.valueOf(this.looping));
-        current.sendText(this.gson.toJson((JsonElement)p), true);
+        String payload = this.gson.toJson((JsonElement)p);
+        synchronized (this.sendLock) {
+            if (this.pendingSend != null && !this.pendingSend.isDone()) {
+                return;
+            }
+            try {
+                CompletableFuture<WebSocket> future = current.sendText(payload, true);
+                this.pendingSend = future;
+                future.whenComplete((ws, err) -> {
+                    if (err != null && Intrinsics.areEqual((Object)this.socket, (Object)current)) {
+                        this.socket = null;
+                        this.remote.clear();
+                    }
+                });
+            }
+            catch (Exception ignored) {
+                if (Intrinsics.areEqual((Object)this.socket, (Object)current)) {
+                    this.socket = null;
+                    this.remote.clear();
+                }
+            }
+        }
     }
 
     private final void receive(String raw) {
@@ -168,8 +215,15 @@ public final class EmotionSyncClient {
                     Intrinsics.checkNotNull((Object)p);
                     String id = EmotionSyncClient.Companion.clean(EmotionSyncClient.Companion.read(p, "i"), 96);
                     String name = EmotionSyncClient.Companion.clean(EmotionSyncClient.Companion.read(p, "n"), 32);
+                    String rawEmotion = EmotionSyncClient.Companion.read(p, "e");
+                    if (StringsKt.isBlank((CharSequence)rawEmotion)) {
+                        if (!StringsKt.isBlank((CharSequence)id)) {
+                            this.remote.remove(id);
+                        }
+                        continue;
+                    }
                     try {
-                        emotion = Emotion.valueOf(EmotionSyncClient.Companion.read(p, "e"));
+                        emotion = Emotion.valueOf(rawEmotion);
                     }
                     catch (Exception ignored) {
                         continue;
@@ -198,8 +252,20 @@ public final class EmotionSyncClient {
     private static final Unit connect$lambda$0(EmotionSyncClient this$0, WebSocket ws, Throwable error) {
         if (error != null) {
             this$0.connecting = false;
-            this$0.socket = null;
-            this$0.remote.clear();
+            if (this$0.socket == null) {
+                this$0.remote.clear();
+            }
+        } else if (ws != null && this$0.manualClose) {
+            this$0.connecting = false;
+            if (Intrinsics.areEqual((Object)this$0.socket, (Object)ws)) {
+                this$0.socket = null;
+            }
+            try {
+                ws.sendClose(1000, "bye");
+            }
+            catch (Exception ignored) {
+                ws.abort();
+            }
         }
         return Unit.INSTANCE;
     }
@@ -248,7 +314,7 @@ public final class EmotionSyncClient {
         }
 
         private final boolean bool(JsonObject objectObj, String key) {
-            return objectObj.has(key) && objectObj.get(key).getAsBoolean();
+            return objectObj.has(key) && objectObj.get(key).isJsonPrimitive() && objectObj.get(key).getAsBoolean();
         }
 
         private final String clean(String value, int max) {
@@ -272,6 +338,19 @@ public final class EmotionSyncClient {
         @Override
         public void onOpen(@NotNull WebSocket ws) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
+            if (EmotionSyncClient.this.manualClose) {
+                EmotionSyncClient.this.connecting = false;
+                try {
+                    ws.sendClose(1000, "disabled");
+                }
+                catch (Exception ignored) {
+                    ws.abort();
+                }
+                return;
+            }
+            synchronized (EmotionSyncClient.this.sendLock) {
+                EmotionSyncClient.this.pendingSend = null;
+            }
             EmotionSyncClient.this.socket = ws;
             EmotionSyncClient.this.connecting = false;
             ws.request(1L);
@@ -286,19 +365,25 @@ public final class EmotionSyncClient {
         public CompletionStage<?> onText(@NotNull WebSocket ws, @NotNull CharSequence data, boolean last) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)data, (String)"data");
+            String payload = null;
             StringBuilder stringBuilder = EmotionSyncClient.this.buffer;
             EmotionSyncClient emotionSyncClient = EmotionSyncClient.this;
             StringBuilder stringBuilder2 = stringBuilder;
             synchronized (stringBuilder2) {
                 boolean bl = false;
-                emotionSyncClient.buffer.append(data);
-                if (last) {
-                    String string = emotionSyncClient.buffer.toString();
-                    Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
-                    emotionSyncClient.receive(string);
+                if (emotionSyncClient.buffer.length() + data.length() > MAX_BUFFER_CHARS) {
                     emotionSyncClient.buffer.setLength(0);
+                } else {
+                    emotionSyncClient.buffer.append(data);
+                    if (last) {
+                        payload = emotionSyncClient.buffer.toString();
+                        emotionSyncClient.buffer.setLength(0);
+                    }
                 }
                 Unit unit = Unit.INSTANCE;
+            }
+            if (payload != null) {
+                emotionSyncClient.receive(payload);
             }
             ws.request(1L);
             return null;
@@ -309,11 +394,14 @@ public final class EmotionSyncClient {
         public CompletionStage<?> onClose(@NotNull WebSocket ws, int status, @NotNull String reason) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
-            if (Intrinsics.areEqual((Object)EmotionSyncClient.this.socket, (Object)ws)) {
+            if (Intrinsics.areEqual((Object)EmotionSyncClient.this.socket, (Object)ws) || EmotionSyncClient.this.socket == null) {
                 EmotionSyncClient.this.socket = null;
+                EmotionSyncClient.this.connecting = false;
+                EmotionSyncClient.this.remote.clear();
+                synchronized (EmotionSyncClient.this.sendLock) {
+                    EmotionSyncClient.this.pendingSend = null;
+                }
             }
-            EmotionSyncClient.this.connecting = false;
-            EmotionSyncClient.this.remote.clear();
             return WebSocket.Listener.super.onClose(ws, status, reason);
         }
 
@@ -321,11 +409,14 @@ public final class EmotionSyncClient {
         public void onError(@NotNull WebSocket ws, @NotNull Throwable error) {
             Intrinsics.checkNotNullParameter((Object)ws, (String)"ws");
             Intrinsics.checkNotNullParameter((Object)error, (String)"error");
-            if (Intrinsics.areEqual((Object)EmotionSyncClient.this.socket, (Object)ws)) {
+            if (Intrinsics.areEqual((Object)EmotionSyncClient.this.socket, (Object)ws) || EmotionSyncClient.this.socket == null) {
                 EmotionSyncClient.this.socket = null;
+                EmotionSyncClient.this.connecting = false;
+                EmotionSyncClient.this.remote.clear();
+                synchronized (EmotionSyncClient.this.sendLock) {
+                    EmotionSyncClient.this.pendingSend = null;
+                }
             }
-            EmotionSyncClient.this.connecting = false;
-            EmotionSyncClient.this.remote.clear();
         }
     }
 }

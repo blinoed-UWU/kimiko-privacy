@@ -79,6 +79,10 @@ public final class VoiceNoteApi {
             String id = root.get("id").getAsString();
             string = VoiceNote.isId(id) ? id : null;
         }
+        catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            string = null;
+        }
         catch (Throwable t) {
             string = null;
         }
@@ -107,10 +111,14 @@ public final class VoiceNoteApi {
             HttpResponse<byte[]> response = NetworkPolicy.send(http, request, HttpResponse.BodyHandlers.ofByteArray());
             body = response.statusCode() != 200 ? null : response.body();
         }
+        catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            body = null;
+        }
         catch (Throwable t) {
             body = null;
         }
-        if (body == null || body.length == 0) {
+        if (body == null || body.length == 0 || body.length > VoiceNote.MAX_BLOB_BYTES) {
             return null;
         }
         synchronized (cache) {

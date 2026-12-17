@@ -123,8 +123,8 @@ public final class DragOverlayRenderer {
             if (d.getDrag() == drag || !d.isVisible() || !d.isInteractive()) continue;
             float nx = d.getDrag().getTargetX();
             float ny = d.getDrag().getTargetY();
-            float nw = d.width();
-            float nh = d.height();
+            float nw = d.scaledWidth();
+            float nh = d.scaledHeight();
             this.trySnap(px, nx, nx, bx);
             this.trySnap(px, nx + nw - width, nx + nw, bx);
             this.trySnap(px, nx + nw * 0.5f - width * 0.5f, nx + nw * 0.5f, bx);
@@ -150,10 +150,8 @@ public final class DragOverlayRenderer {
     }
 
     private final boolean isAltHeld() {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        if (mc.getWindow() == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getWindow() == null) {
             return false;
         }
         return InputUtil.isKeyPressed((Window)mc.getWindow(), (int)342) || InputUtil.isKeyPressed((Window)mc.getWindow(), (int)346);

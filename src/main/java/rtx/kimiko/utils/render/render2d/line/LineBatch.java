@@ -33,7 +33,7 @@ extends UiBatch<BuiltLine> {
     private static final RenderPipeline[] pipelines;
 
     private LineBatch() {
-        super("line", LineBatchKt.access$getLINE_LAYOUT$p(), "LineParamsArray", 2048, 0, 16, null);
+        super("line", LineBatchKt.access$getLINE_LAYOUT$p(), "LineParamsArray", 1024, 0, 16, null);
     }
 
     @Override

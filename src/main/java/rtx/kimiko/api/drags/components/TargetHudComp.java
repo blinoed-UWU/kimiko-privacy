@@ -248,10 +248,11 @@ extends Draggable {
         LivingEntity live;
         Intrinsics.checkNotNullParameter((Object)graphics, (String)"graphics");
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (float)(now - this.lastNs) / 1.0E9f);
+        float dt = Math.max(0.0f, Math.min(0.1f, (float)(now - this.lastNs) / 1.0E9f));
         this.lastNs = now;
         boolean dragMode = DragSystem.Companion.get().isDragModeActive();
-        LivingEntity livingEntity2 = live = dragMode ? (LivingEntity)MinecraftClient.getInstance().player : TargetHudComp.Companion.hoveredTarget();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        LivingEntity livingEntity2 = live = dragMode ? (mc != null ? (LivingEntity)mc.player : null) : TargetHudComp.Companion.hoveredTarget();
         if (live != null) {
             if (this.target != live) {
                 this.resetHealthTracking(live);
@@ -316,7 +317,13 @@ extends Draggable {
         Text name = TargetHudComp.Companion.resolveName(entity);
         float maxHealth = Math.max(1.0f, entity.getMaxHealth());
         float health = Network.getResolvedHealth(entity, true);
-        float ratio = Math.max(0.0f, Math.min(1.0f, health / maxHealth));
+        if (!Float.isFinite(health)) {
+            health = 0.0f;
+        }
+        float ratio = TargetHudComp.Companion.clamp01(health / maxHealth);
+        if (!Float.isFinite(this.healthDisplay)) {
+            this.healthDisplay = ratio;
+        }
         this.healthDisplay += (ratio - this.healthDisplay) * (1.0f - (float)Math.exp(-dt * 12.0f));
         String infoText = MathKt.roundToInt((float)(ratio * 100.0f)) + "% - " + TargetHudComp.Companion.distanceText(entity) + "m";
         float nameWidth = TargetHudComp.Companion.coloredWidth(name, 8.0f);
@@ -330,43 +337,48 @@ extends Draggable {
         float originX = x + this.currentWidth * 0.5f;
         float originY = y + panelH * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        this.updateUseIndicator(entity, dt);
-        this.renderUseIndicator(graphics, alpha, panelH);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, this.currentWidth, panelH, 7.0f, alpha);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        float contentX = x + 6.0f + 22.0f + 7.0f;
-        float centerX = contentX + contentW * 0.5f;
-        float armorRowH = 8.0f * classicT;
-        float gapV = (22.0f + armorExtra - 8.0f - armorRowH - 3.0f - 6.0f) / (2.0f + classicT);
-        float nameY = y + 6.0f;
-        float armorY = nameY + 8.0f + gapV * classicT;
-        float barY = armorY + armorRowH + gapV;
-        float infoY = barY + 3.0f + gapV;
-        TargetHudComp.Companion.drawColoredName(name, centerX - nameWidth * 0.5f, nameY, 8.0f, -1, alpha * 0.85f);
-        float barX = contentX;
-        float barW = contentW;
-        float classicBarRadius = TargetHudComp.Companion.barRadius(3.0f);
-        Render2D.rect(barX, barY + 1.0f, barW, 3.0f, classicBarRadius, MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha))) << 24);
-        float fillW = barW * this.healthDisplay;
-        TargetHudComp.Companion.drawBarFill(barX, barY + 1.0f, fillW, barW, 3.0f, classicBarRadius, this.healthDisplay, alpha);
-        Fonts.MEDIUM.msdf(infoText, centerX - infoWidth * 0.5f, infoY, 6.0f, ColorEngine.multAlpha(-3618608, alpha));
-        this.drawHeadBackground(graphics, entity, x + 6.0f + 1.0f, headTop, 22.0f, 11.0f, alpha, 0.0f);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        this.drawHitParticles(graphics, alpha);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        this.drawHeadForeground(graphics, entity, x + 6.0f + 1.0f, headTop, 22.0f, 11.0f, alpha);
-        Render2D.flush();
-        if (this.armorProgress > 0.02f) {
-            this.drawArmorCentered(graphics, entity, centerX, armorY + 1.0f, alpha, this.armorProgress);
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            this.updateUseIndicator(entity, dt);
+            this.renderUseIndicator(graphics, alpha, panelH);
+            Render2D.beginFrame(graphics);
+            RectUtil.drawClientRect(x, y, this.currentWidth, panelH, 7.0f, alpha);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            float contentX = x + 6.0f + 22.0f + 7.0f;
+            float centerX = contentX + contentW * 0.5f;
+            float armorRowH = 8.0f * classicT;
+            float gapV = (22.0f + armorExtra - 8.0f - armorRowH - 3.0f - 6.0f) / (2.0f + classicT);
+            float nameY = y + 6.0f;
+            float armorY = nameY + 8.0f + gapV * classicT;
+            float barY = armorY + armorRowH + gapV;
+            float infoY = barY + 3.0f + gapV;
+            TargetHudComp.Companion.drawColoredName(name, centerX - nameWidth * 0.5f, nameY, 8.0f, -1, alpha * 0.85f);
+            float barX = contentX;
+            float barW = contentW;
+            float classicBarRadius = TargetHudComp.Companion.barRadius(3.0f);
+            Render2D.rect(barX, barY + 1.0f, barW, 3.0f, classicBarRadius, MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha))) << 24);
+            float fillW = barW * this.healthDisplay;
+            TargetHudComp.Companion.drawBarFill(barX, barY + 1.0f, fillW, barW, 3.0f, classicBarRadius, this.healthDisplay, alpha);
+            Fonts.MEDIUM.msdf(infoText, centerX - infoWidth * 0.5f, infoY, 6.0f, ColorEngine.multAlpha(-3618608, alpha));
+            this.drawHeadBackground(graphics, entity, x + 6.0f + 1.0f, headTop, 22.0f, 11.0f, alpha, 0.0f);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            this.drawHitParticles(graphics, alpha);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            this.drawHeadForeground(graphics, entity, x + 6.0f + 1.0f, headTop, 22.0f, 11.0f, alpha);
+            Render2D.flush();
+            if (this.armorProgress > 0.02f) {
+                this.drawArmorCentered(graphics, entity, centerX, armorY + 1.0f, alpha, this.armorProgress);
+            }
         }
-        graphics.getMatrices().popMatrix();
+        finally {
+            Render2D.flush();
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final void renderCircle(DrawContext graphics, float dt, float alpha) {
@@ -390,13 +402,20 @@ extends Draggable {
         float widthT = TargetHudComp.Companion.easeOutCubic(TargetHudComp.Companion.clamp01(this.armorProgress / 0.6f));
         Text name = TargetHudComp.Companion.resolveName(entity);
         float maxHealth = Math.max(1.0f, entity.getMaxHealth());
-        float healthFloor = Math.max(maxHealth, health = Network.getResolvedHealth(entity, true));
-        if (this.hpMaxRef < healthFloor) {
+        health = Network.getResolvedHealth(entity, true);
+        if (!Float.isFinite(health)) {
+            health = 0.0f;
+        }
+        float healthFloor = Math.max(maxHealth, health);
+        if (this.hpMaxRef < healthFloor || !Float.isFinite(this.hpMaxRef)) {
             this.hpMaxRef = healthFloor;
         } else if (health <= maxHealth && health >= this.hpValue) {
             this.hpMaxRef += (healthFloor - this.hpMaxRef) * (1.0f - (float)Math.exp(-dt * 1.5f));
         }
         float ratio = TargetHudComp.Companion.clamp01(health / Math.max(1.0f, this.hpMaxRef));
+        if (!Float.isFinite(this.healthDisplay)) {
+            this.healthDisplay = ratio;
+        }
         this.healthDisplay += (ratio - this.healthDisplay) * (1.0f - (float)Math.exp(-dt * 12.0f));
         this.updateHpCounter(health, dt);
         float itemsW = (float)slots.size() * 8.0f + (float)(slots.size() - 1) * 3.0f;
@@ -414,100 +433,114 @@ extends Draggable {
         float originX = x + this.currentWidth * 0.5f;
         float originY = y + panelH * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        this.updateUseIndicator(entity, dt);
-        this.renderUseIndicator(graphics, alpha, panelH);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, this.currentWidth, panelH, 7.0f, alpha);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        float contentX = headX + 24.0f + 7.0f;
-        float cellSize = 10.0f;
-        float[] nameBounds = TargetHudComp.Companion.coloredBounds(name, 8.0f);
-        float nameTop = nameBounds[1];
-        float nameGlyphH = nameBounds[3] - nameBounds[1];
-        float blockH = nameGlyphH + (2.5f + cellSize) * layoutT;
-        float blockTop = y + (panelH - blockH) * 0.5f;
-        float nameY = blockTop - nameTop;
-        float cellsTop = blockTop + nameGlyphH + 2.5f;
-        float itemsStartX = contentX + (contentW - itemsW) * 0.5f;
-        float rowCenterY = cellsTop + cellSize * 0.5f;
-        TargetHudComp.Companion.drawColoredName(name, contentX + (contentW - nameWidth) * 0.5f, nameY, 8.0f, -1, alpha * 0.85f);
-        float appearK = 1.0f - (float)Math.exp(-dt * 14.0f);
-        float vanishK = 1.0f - (float)Math.exp(-dt * 30.0f);
-        int slotCount = Math.max(1, slots.size() - 1);
-        int n = ((Collection)slots).size();
-        for (int i = 0; i < n; ++i) {
-            float start = 0.35f + 0.25f * ((float)i / (float)slotCount);
-            boolean want = this.armorProgress > start;
-            this.slotAppear[i] = TargetHudComp.Companion.clamp01(this.slotAppear[i] + ((want ? 1.0f : 0.0f) - this.slotAppear[i]) * (want ? appearK : vanishK));
-        }
-        if (this.armorProgress > 0.02f) {
-            float cellBgX = itemsStartX;
-            int start = ((Collection)slots).size();
-            for (int i = 0; i < start; ++i) {
-                float cellT = TargetHudComp.Companion.easeOutCubic(this.slotAppear[i]);
-                if (cellT > 0.01f) {
-                    int cellBg = MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha) * cellT)) << 24;
-                    Render2D.rect(cellBgX - 1.0f, cellsTop, cellSize, cellSize, 2.0f * cellT, cellBg);
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            this.updateUseIndicator(entity, dt);
+            this.renderUseIndicator(graphics, alpha, panelH);
+            Render2D.beginFrame(graphics);
+            RectUtil.drawClientRect(x, y, this.currentWidth, panelH, 7.0f, alpha);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            float contentX = headX + 24.0f + 7.0f;
+            float cellSize = 10.0f;
+            float[] nameBounds = TargetHudComp.Companion.coloredBounds(name, 8.0f);
+            float nameTop = nameBounds[1];
+            float nameGlyphH = nameBounds[3] - nameBounds[1];
+            float blockH = nameGlyphH + (2.5f + cellSize) * layoutT;
+            float blockTop = y + (panelH - blockH) * 0.5f;
+            float nameY = blockTop - nameTop;
+            float cellsTop = blockTop + nameGlyphH + 2.5f;
+            float itemsStartX = contentX + (contentW - itemsW) * 0.5f;
+            float rowCenterY = cellsTop + cellSize * 0.5f;
+            TargetHudComp.Companion.drawColoredName(name, contentX + (contentW - nameWidth) * 0.5f, nameY, 8.0f, -1, alpha * 0.85f);
+            float appearK = 1.0f - (float)Math.exp(-dt * 14.0f);
+            float vanishK = 1.0f - (float)Math.exp(-dt * 30.0f);
+            int slotCount = Math.max(1, slots.size() - 1);
+            int n = ((Collection)slots).size();
+            for (int i = 0; i < n; ++i) {
+                float start = 0.35f + 0.25f * ((float)i / (float)slotCount);
+                boolean want = this.armorProgress > start;
+                this.slotAppear[i] = TargetHudComp.Companion.clamp01(this.slotAppear[i] + ((want ? 1.0f : 0.0f) - this.slotAppear[i]) * (want ? appearK : vanishK));
+            }
+            if (this.armorProgress > 0.02f) {
+                float cellBgX = itemsStartX;
+                int start = ((Collection)slots).size();
+                for (int i = 0; i < start; ++i) {
+                    float cellT = TargetHudComp.Companion.easeOutCubic(this.slotAppear[i]);
+                    if (cellT > 0.01f) {
+                        int cellBg = MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha) * cellT)) << 24;
+                        Render2D.rect(cellBgX - 1.0f, cellsTop, cellSize, cellSize, 2.0f * cellT, cellBg);
+                    }
+                    cellBgX += 11.0f;
                 }
-                cellBgX += 11.0f;
+            }
+            float ringX = x + this.currentWidth - 6.0f - 10.5f;
+            float ringY = y + panelH * 0.5f;
+            this.drawHealthRing(ringX, ringY, alpha);
+            float innerRadius = Math.max(1.0f, 9.4f);
+            float hpSize = 9.0f;
+            float[] hpTextBounds = TargetHudComp.Companion.safeBounds(Fonts.SMALL_PIXEL.msdfBounds(this.hpText, hpSize));
+            float hpFullWidth = hpTextBounds[2] - hpTextBounds[0];
+            float hpLimit = innerRadius * 2.0f * 0.86f;
+            if (hpFullWidth > hpLimit && hpFullWidth > 0.001f) {
+                hpSize *= hpLimit / hpFullWidth;
+            }
+            Render2D.pushScissor(graphics, ringX - innerRadius, ringY - innerRadius, innerRadius * 2.0f, innerRadius * 2.0f);
+            try {
+                this.drawHpCounter(ringX, ringY, hpSize, ColorEngine.multAlpha(-1, alpha * 0.9f));
+            }
+            finally {
+                Render2D.popScissor(graphics);
+            }
+            this.drawHeadBackground(graphics, entity, headX, headY, 24.0f, headRadius, alpha, 0.0f);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            this.drawHitParticles(graphics, alpha);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            this.drawHeadForeground(graphics, entity, headX, headY, 24.0f, headRadius, alpha);
+            Render2D.flush();
+            if (this.armorProgress > 0.02f) {
+                float half = 4.0f;
+                float iconBaseScale = 0.5f * TargetHudComp.Companion.clamp01(alpha);
+                MinecraftClient mc = MinecraftClient.getInstance();
+                TextRenderer font = mc != null ? mc.textRenderer : null;
+                float cellX = itemsStartX;
+                int n2 = ((Collection)slots).size();
+                for (int i = 0; i < n2; ++i) {
+                    float iconT;
+                    Object e = slots.get(i);
+                    Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
+                    ItemStack stack = (ItemStack)e;
+                    if (!stack.isEmpty() && (iconT = TargetHudComp.Companion.clamp01((this.slotAppear[i] - 0.35f) / 0.65f)) > 0.01f) {
+                        float iconScale = iconBaseScale * TargetHudComp.Companion.easeOutBack(iconT);
+                        graphics.getMatrices().pushMatrix();
+                        try {
+                            Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                            Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                            Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                            graphics.getMatrices().translate(cellX + half, rowCenterY);
+                            graphics.getMatrices().scale(iconScale, iconScale);
+                            graphics.getMatrices().translate(-8.0f, -8.0f);
+                            graphics.drawItem(stack, 0, 0);
+                            if (font != null) {
+                                graphics.drawStackOverlay(font, stack, 0, 0);
+                            }
+                        }
+                        finally {
+                            graphics.getMatrices().popMatrix();
+                        }
+                    }
+                    cellX += 11.0f;
+                }
             }
         }
-        float ringX = x + this.currentWidth - 6.0f - 10.5f;
-        float ringY = y + panelH * 0.5f;
-        this.drawHealthRing(ringX, ringY, alpha);
-        float innerRadius = Math.max(1.0f, 9.4f);
-        float hpSize = 9.0f;
-        float[] hpTextBounds = TargetHudComp.Companion.safeBounds(Fonts.SMALL_PIXEL.msdfBounds(this.hpText, hpSize));
-        float hpFullWidth = hpTextBounds[2] - hpTextBounds[0];
-        float hpLimit = innerRadius * 2.0f * 0.86f;
-        if (hpFullWidth > hpLimit && hpFullWidth > 0.001f) {
-            hpSize *= hpLimit / hpFullWidth;
+        finally {
+            Render2D.flush();
+            graphics.getMatrices().popMatrix();
         }
-        Render2D.pushScissor(graphics, ringX - innerRadius, ringY - innerRadius, innerRadius * 2.0f, innerRadius * 2.0f);
-        this.drawHpCounter(ringX, ringY, hpSize, ColorEngine.multAlpha(-1, alpha * 0.9f));
-        Render2D.popScissor(graphics);
-        this.drawHeadBackground(graphics, entity, headX, headY, 24.0f, headRadius, alpha, 0.0f);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        this.drawHitParticles(graphics, alpha);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        this.drawHeadForeground(graphics, entity, headX, headY, 24.0f, headRadius, alpha);
-        Render2D.flush();
-        if (this.armorProgress > 0.02f) {
-            float half = 4.0f;
-            float iconBaseScale = 0.5f * TargetHudComp.Companion.clamp01(alpha);
-            TextRenderer textRenderer2 = MinecraftClient.getInstance().textRenderer;
-            Intrinsics.checkNotNullExpressionValue((Object)textRenderer2, (String)"font");
-            TextRenderer font = textRenderer2;
-            float cellX = itemsStartX;
-            int n2 = ((Collection)slots).size();
-            for (int i = 0; i < n2; ++i) {
-                float iconT;
-                Object e = slots.get(i);
-                Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
-                ItemStack stack = (ItemStack)e;
-                if (!stack.isEmpty() && (iconT = TargetHudComp.Companion.clamp01((this.slotAppear[i] - 0.35f) / 0.65f)) > 0.01f) {
-                    float iconScale = iconBaseScale * TargetHudComp.Companion.easeOutBack(iconT);
-                    graphics.getMatrices().pushMatrix();
-                    Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-                    Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-                    Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-                    graphics.getMatrices().translate(cellX + half, rowCenterY);
-                    graphics.getMatrices().scale(iconScale, iconScale);
-                    graphics.getMatrices().translate(-8.0f, -8.0f);
-                    graphics.drawItem(stack, 0, 0);
-                    graphics.drawStackOverlay(font, stack, 0, 0);
-                    graphics.getMatrices().popMatrix();
-                }
-                cellX += 11.0f;
-            }
-        }
-        graphics.getMatrices().popMatrix();
     }
 
     private final void drawHealthRing(float centerX, float centerY, float alpha) {
@@ -630,7 +663,13 @@ extends Draggable {
         Text name = TargetHudComp.Companion.resolveName(entity);
         float maxHealth = Math.max(1.0f, entity.getMaxHealth());
         float health = Network.getResolvedHealth(entity, true);
+        if (!Float.isFinite(health)) {
+            health = 0.0f;
+        }
         float ratio = TargetHudComp.Companion.clamp01(health / maxHealth);
+        if (!Float.isFinite(this.healthDisplay)) {
+            this.healthDisplay = ratio;
+        }
         this.healthDisplay += (ratio - this.healthDisplay) * (1.0f - (float)Math.exp(-dt * 12.0f));
         float itemsW = (float)slots.size() * 8.0f + (float)(slots.size() - 1) * 3.0f;
         float nameSpanW = TargetHudComp.Companion.coloredWidth(name, 8.0f);
@@ -650,107 +689,117 @@ extends Draggable {
         float originX = x + this.currentWidth * 0.5f;
         float originY = y + panelH * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        this.updateUseIndicator(entity, dt);
-        this.renderUseIndicator(graphics, alpha, panelH);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, this.currentWidth, panelH, 7.0f, alpha);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        float half = 4.0f;
-        float cellSize = 10.0f;
-        float cellsTop = headY + headSize - cellSize;
-        float rowCenterY = cellsTop + cellSize * 0.5f;
-        float itemsStartX = rightX + 1.0f;
-        float nameYNoArmor = headY + headSize * 0.5f - 4.0f;
-        float nameYArmor = (headY + cellsTop - 8.0f) * 0.5f;
-        float nameY = TargetHudComp.Companion.lerp(nameYNoArmor, nameYArmor, layoutT) - 1.5f * (1.0f - layoutT);
-        float nameX = rightX;
-        TargetHudComp.Companion.drawColoredName(name, nameX, nameY, 8.0f, -1, alpha * 0.85f);
-        float barX = x + 3.0f;
-        float barW = this.currentWidth - 6.0f;
-        float newBarRadius = TargetHudComp.Companion.barRadius(8.0f);
-        Render2D.rect(barX, barY, barW, 8.0f, newBarRadius, MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha))) << 24);
-        float fillW = barW * this.healthDisplay;
-        TargetHudComp.Companion.drawBarFill(barX, barY, fillW, barW, 8.0f, newBarRadius, this.healthDisplay, alpha);
-        String hpText = MathKt.roundToInt((float)Math.max(0.0f, health)) + "HP";
-        float hpW = Fonts.SMALL_PIXEL.msdfWidth(hpText, 6.0f);
-        float centered = barX + (barW - hpW) * 0.5f + 0.75f;
-        float followEdge = barX + fillW - hpW - 2.0f;
-        float hpX = Math.max(Math.min(centered, followEdge), barX + 2.0f);
-        float hpY = barY + 1.0f - 0.3f;
-        float cover = hpW <= 0.0f ? 0.0f : TargetHudComp.Companion.clamp01((barX + fillW - hpX) / hpW);
-        float textT = TargetHudComp.Companion.clamp01((hpX + hpW * 0.5f - barX) / Math.max(barW, 1.0f));
-        int fillRgb = TargetHudComp.Companion.barFillColorAt(textT, this.healthDisplay, hpX + hpW * 0.5f, barY + 4.0f);
-        int bgRgb = ColorEngine.lerpColor(-14935006, fillRgb, cover);
-        float lum = (0.2126f * (float)(bgRgb >> 16 & 0xFF) + 0.7152f * (float)(bgRgb >> 8 & 0xFF) + 0.0722f * (float)(bgRgb & 0xFF)) / 255.0f;
-        float grayTarget = TargetHudComp.Companion.clamp01(1.0f - lum * 1.35f);
-        this.hpGrayDisplay += (grayTarget - this.hpGrayDisplay) * (1.0f - (float)Math.exp(-dt * 10.0f));
-        int gray = MathKt.roundToInt((float)(TargetHudComp.Companion.clamp01(this.hpGrayDisplay) * 255.0f));
-        int hpColor = 0xFF000000 | gray << 16 | gray << 8 | gray;
-        Fonts.SMALL_PIXEL.msdf(hpText, hpX, hpY, 6.0f, ColorEngine.multAlpha(hpColor, alpha));
-        float panelRightLimit = x + this.currentWidth - 3.0f + 1.0f;
-        int slotCount = Math.max(1, slots.size() - 1);
-        float appearK = 1.0f - (float)Math.exp(-dt * 14.0f);
-        float vanishK = 1.0f - (float)Math.exp(-dt * 30.0f);
-        float gateX = itemsStartX;
-        int n = ((Collection)slots).size();
-        for (int i = 0; i < n; ++i) {
-            float start = 0.35f + 0.25f * ((float)i / (float)slotCount);
-            boolean fits = gateX - 1.0f + cellSize <= panelRightLimit;
-            boolean want = this.armorProgress > start && fits;
-            this.slotAppear[i] = TargetHudComp.Companion.clamp01(this.slotAppear[i] + ((want ? 1.0f : 0.0f) - this.slotAppear[i]) * (want ? appearK : vanishK));
-            gateX += 11.0f;
-        }
-        if (this.armorProgress > 0.02f) {
-            float cellBgX = itemsStartX;
-            int start = ((Collection)slots).size();
-            for (int i = 0; i < start; ++i) {
-                float cellT = TargetHudComp.Companion.easeOutCubic(this.slotAppear[i]);
-                if (cellT > 0.01f) {
-                    int cellBg = MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha) * cellT)) << 24;
-                    Render2D.rect(cellBgX - 1.0f, cellsTop, cellSize, cellSize, 2.0f * cellT, cellBg);
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            this.updateUseIndicator(entity, dt);
+            this.renderUseIndicator(graphics, alpha, panelH);
+            Render2D.beginFrame(graphics);
+            RectUtil.drawClientRect(x, y, this.currentWidth, panelH, 7.0f, alpha);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            float half = 4.0f;
+            float cellSize = 10.0f;
+            float cellsTop = headY + headSize - cellSize;
+            float rowCenterY = cellsTop + cellSize * 0.5f;
+            float itemsStartX = rightX + 1.0f;
+            float nameYNoArmor = headY + headSize * 0.5f - 4.0f;
+            float nameYArmor = (headY + cellsTop - 8.0f) * 0.5f;
+            float nameY = TargetHudComp.Companion.lerp(nameYNoArmor, nameYArmor, layoutT) - 1.5f * (1.0f - layoutT);
+            float nameX = rightX;
+            TargetHudComp.Companion.drawColoredName(name, nameX, nameY, 8.0f, -1, alpha * 0.85f);
+            float barX = x + 3.0f;
+            float barW = this.currentWidth - 6.0f;
+            float newBarRadius = TargetHudComp.Companion.barRadius(8.0f);
+            Render2D.rect(barX, barY, barW, 8.0f, newBarRadius, MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha))) << 24);
+            float fillW = barW * this.healthDisplay;
+            TargetHudComp.Companion.drawBarFill(barX, barY, fillW, barW, 8.0f, newBarRadius, this.healthDisplay, alpha);
+            String hpText = MathKt.roundToInt((float)Math.max(0.0f, health)) + "HP";
+            float hpW = Fonts.SMALL_PIXEL.msdfWidth(hpText, 6.0f);
+            float centered = barX + (barW - hpW) * 0.5f + 0.75f;
+            float followEdge = barX + fillW - hpW - 2.0f;
+            float hpX = Math.max(Math.min(centered, followEdge), barX + 2.0f);
+            float hpY = barY + 1.0f - 0.3f;
+            float cover = hpW <= 0.0f ? 0.0f : TargetHudComp.Companion.clamp01((barX + fillW - hpX) / hpW);
+            float textT = TargetHudComp.Companion.clamp01((hpX + hpW * 0.5f - barX) / Math.max(barW, 1.0f));
+            int fillRgb = TargetHudComp.Companion.barFillColorAt(textT, this.healthDisplay, hpX + hpW * 0.5f, barY + 4.0f);
+            int bgRgb = ColorEngine.lerpColor(-14935006, fillRgb, cover);
+            float lum = (0.2126f * (float)(bgRgb >> 16 & 0xFF) + 0.7152f * (float)(bgRgb >> 8 & 0xFF) + 0.0722f * (float)(bgRgb & 0xFF)) / 255.0f;
+            float grayTarget = TargetHudComp.Companion.clamp01(1.0f - lum * 1.35f);
+            this.hpGrayDisplay += (grayTarget - this.hpGrayDisplay) * (1.0f - (float)Math.exp(-dt * 10.0f));
+            int gray = MathKt.roundToInt((float)(TargetHudComp.Companion.clamp01(this.hpGrayDisplay) * 255.0f));
+            int hpColor = 0xFF000000 | gray << 16 | gray << 8 | gray;
+            Fonts.SMALL_PIXEL.msdf(hpText, hpX, hpY, 6.0f, ColorEngine.multAlpha(hpColor, alpha));
+            float panelRightLimit = x + this.currentWidth - 3.0f + 1.0f;
+            int slotCount = Math.max(1, slots.size() - 1);
+            float appearK = 1.0f - (float)Math.exp(-dt * 14.0f);
+            float vanishK = 1.0f - (float)Math.exp(-dt * 30.0f);
+            float gateX = itemsStartX;
+            int n = ((Collection)slots).size();
+            for (int i = 0; i < n; ++i) {
+                float start = 0.35f + 0.25f * ((float)i / (float)slotCount);
+                boolean fits = gateX - 1.0f + cellSize <= panelRightLimit;
+                boolean want = this.armorProgress > start && fits;
+                this.slotAppear[i] = TargetHudComp.Companion.clamp01(this.slotAppear[i] + ((want ? 1.0f : 0.0f) - this.slotAppear[i]) * (want ? appearK : vanishK));
+                gateX += 11.0f;
+            }
+            if (this.armorProgress > 0.02f) {
+                float cellBgX = itemsStartX;
+                int start = ((Collection)slots).size();
+                for (int i = 0; i < start; ++i) {
+                    float cellT = TargetHudComp.Companion.easeOutCubic(this.slotAppear[i]);
+                    if (cellT > 0.01f) {
+                        int cellBg = MathKt.roundToInt((float)((float)36 * TargetHudComp.Companion.clamp01(alpha) * cellT)) << 24;
+                        Render2D.rect(cellBgX - 1.0f, cellsTop, cellSize, cellSize, 2.0f * cellT, cellBg);
+                    }
+                    cellBgX += 11.0f;
                 }
-                cellBgX += 11.0f;
+            }
+            this.drawHeadBackground(graphics, entity, headX, headY, headSize, headRadius, alpha, 1.0f * (1.0f - layoutT));
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            this.drawHitParticles(graphics, alpha);
+            Render2D.flush();
+            Render2D.beginFrame(graphics);
+            this.drawHeadForeground(graphics, entity, headX, headY, headSize, headRadius, alpha);
+            Render2D.flush();
+            float iconBaseScale = 0.5f * TargetHudComp.Companion.clamp01(alpha);
+            MinecraftClient mc = MinecraftClient.getInstance();
+            TextRenderer font = mc != null ? mc.textRenderer : null;
+            float cellX = itemsStartX;
+            int n2 = ((Collection)slots).size();
+            for (int i = 0; i < n2; ++i) {
+                float iconT;
+                Object e = slots.get(i);
+                Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
+                ItemStack stack = (ItemStack)e;
+                if (!stack.isEmpty() && this.armorProgress > 0.02f && (iconT = TargetHudComp.Companion.clamp01((this.slotAppear[i] - 0.35f) / 0.65f)) > 0.01f) {
+                    float iconScale = iconBaseScale * TargetHudComp.Companion.easeOutBack(iconT);
+                    graphics.getMatrices().pushMatrix();
+                    try {
+                        Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                        Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                        Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                        graphics.getMatrices().translate(cellX + half, rowCenterY);
+                        graphics.getMatrices().scale(iconScale, iconScale);
+                        graphics.getMatrices().translate(-8.0f, -8.0f);
+                        graphics.drawItem(stack, 0, 0);
+                        if (font != null) {
+                            graphics.drawStackOverlay(font, stack, 0, 0);
+                        }
+                    }
+                    finally {
+                        graphics.getMatrices().popMatrix();
+                    }
+                }
+                cellX += 11.0f;
             }
         }
-        this.drawHeadBackground(graphics, entity, headX, headY, headSize, headRadius, alpha, 1.0f * (1.0f - layoutT));
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        this.drawHitParticles(graphics, alpha);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        this.drawHeadForeground(graphics, entity, headX, headY, headSize, headRadius, alpha);
-        Render2D.flush();
-        float iconBaseScale = 0.5f * TargetHudComp.Companion.clamp01(alpha);
-        TextRenderer textRenderer2 = MinecraftClient.getInstance().textRenderer;
-        Intrinsics.checkNotNullExpressionValue((Object)textRenderer2, (String)"font");
-        TextRenderer font = textRenderer2;
-        float cellX = itemsStartX;
-        int n2 = ((Collection)slots).size();
-        for (int i = 0; i < n2; ++i) {
-            float iconT;
-            Object e = slots.get(i);
-            Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
-            ItemStack stack = (ItemStack)e;
-            if (!stack.isEmpty() && this.armorProgress > 0.02f && (iconT = TargetHudComp.Companion.clamp01((this.slotAppear[i] - 0.35f) / 0.65f)) > 0.01f) {
-                float iconScale = iconBaseScale * TargetHudComp.Companion.easeOutBack(iconT);
-                graphics.getMatrices().pushMatrix();
-                Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-                Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-                Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-                graphics.getMatrices().translate(cellX + half, rowCenterY);
-                graphics.getMatrices().scale(iconScale, iconScale);
-                graphics.getMatrices().translate(-8.0f, -8.0f);
-                graphics.drawItem(stack, 0, 0);
-                graphics.drawStackOverlay(font, stack, 0, 0);
-                graphics.getMatrices().popMatrix();
-            }
-            cellX += 11.0f;
+        finally {
+            Render2D.flush();
+            graphics.getMatrices().popMatrix();
         }
-        graphics.getMatrices().popMatrix();
     }
 
     private final void updateUseIndicator(LivingEntity entity, float dt) {
@@ -788,33 +837,41 @@ extends Draggable {
         float x = MathKt.roundToInt((float)(this.getX() - 28.0f * t));
         float y = MathKt.roundToInt((float)(this.getY() + (panelH - 24.0f) * 0.5f));
         Render2D.beginFrame(graphics);
-        RectUtil.drawClientRectFixedRadiusNoGlow(x, y, 24.0f, 24.0f, 12.0f, a);
-        float cx = x + 12.0f;
-        float cy = y + 12.0f;
-        float ringRad = 11.0f;
-        Render2D.outline360(cx - ringRad, cy - ringRad, ringRad * 2.0f, ringRad * 2.0f, ringRad, 1.6f, ColorEngine.multAlpha(-938997752, a), new Outline360Range[0]);
-        TargetHudComp.Companion.drawUseRing(cx, cy, ringRad, 1.6f, TargetHudComp.Companion.clamp01(this.useArcDisplay) * 360.0f, 255.0f * a);
-        Render2D.flush();
+        try {
+            RectUtil.drawClientRectFixedRadiusNoGlow(x, y, 24.0f, 24.0f, 12.0f, a);
+            float cx = x + 12.0f;
+            float cy = y + 12.0f;
+            float ringRad = 11.0f;
+            Render2D.outline360(cx - ringRad, cy - ringRad, ringRad * 2.0f, ringRad * 2.0f, ringRad, 1.6f, ColorEngine.multAlpha(-938997752, a), new Outline360Range[0]);
+            TargetHudComp.Companion.drawUseRing(cx, cy, ringRad, 1.6f, TargetHudComp.Companion.clamp01(this.useArcDisplay) * 360.0f, 255.0f * a);
+        }
+        finally {
+            Render2D.flush();
+        }
         float iconT = TargetHudComp.Companion.easeOutCubic(TargetHudComp.Companion.clamp01((t - 0.4f) / 0.6f));
         if (iconT > 0.01f) {
             float iconX = MathKt.roundToInt((float)(x + 4.0f));
             float iconY = MathKt.roundToInt((float)(y + 4.0f));
             graphics.getMatrices().pushMatrix();
-            Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-            Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-            Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-            graphics.getMatrices().translate(iconX + 8.0f, iconY + 8.0f);
-            graphics.getMatrices().scale(iconT, iconT);
-            graphics.getMatrices().translate(-8.0f, -8.0f);
-            graphics.drawItem(this.lastUseItem, 0, 0);
-            graphics.getMatrices().popMatrix();
+            try {
+                Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                graphics.getMatrices().translate(iconX + 8.0f, iconY + 8.0f);
+                graphics.getMatrices().scale(iconT, iconT);
+                graphics.getMatrices().translate(-8.0f, -8.0f);
+                graphics.drawItem(this.lastUseItem, 0, 0);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
     }
 
     private final void pinCenterOnResize() {
         float delta;
         if (!Float.isNaN(this.lastPinnedWidth) && !this.getDrag().isDragging() && Math.abs(delta = this.currentWidth - this.lastPinnedWidth) > 1.0E-4f) {
-            this.getDrag().setTargetX(this.getDrag().getTargetX() - delta * 0.5f);
+            this.getDrag().setTargetX(this.getDrag().getTargetX() - delta * 0.5f * this.getScale());
             this.getDrag().syncToTarget();
         }
         this.lastPinnedWidth = this.currentWidth;
@@ -827,17 +884,18 @@ extends Draggable {
             return;
         }
         this.followProjectionValid = false;
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
+        MinecraftClient mc = MinecraftClient.getInstance();
         LivingEntity entity = this.target;
-        if (!TargetHudComp.Companion.followEnabled() || entity == null || mc.player == null || entity == mc.player) {
+        if (mc == null || !TargetHudComp.Companion.followEnabled() || entity == null || mc.player == null || entity == mc.player) {
             return;
         }
         float partialTicks = event.getPartialTicks();
-        Vec3d vec3d2 = event.getCamera() == null ? mc.gameRenderer.getCamera().getCameraPos() : event.getCamera().getCameraPos();
-        Intrinsics.checkNotNull((Object)vec3d2);
-        Vec3d cameraPos = vec3d2;
+        Vec3d cameraPos = event.getCamera() != null
+                ? event.getCamera().getCameraPos()
+                : (mc.gameRenderer != null && mc.gameRenderer.getCamera() != null ? mc.gameRenderer.getCamera().getCameraPos() : null);
+        if (cameraPos == null) {
+            return;
+        }
         Vec3d vec3d3 = entity.getLerpedPos(partialTicks);
         Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"getPosition(...)");
         Vec3d pos = vec3d3;
@@ -849,14 +907,14 @@ extends Draggable {
         }
         float screenX = (this.followScratch.x / this.followScratch.w * 0.5f + 0.5f) * Position.Companion.screenWidth();
         float screenY = (1.0f - (this.followScratch.y / this.followScratch.w * 0.5f + 0.5f)) * Position.Companion.screenHeight();
-        if (Float.isNaN(screenX) || Float.isNaN(screenY)) {
+        if (!Float.isFinite(screenX) || !Float.isFinite(screenY)) {
             return;
         }
         float halfH = 40.0f;
         this.followScratch.set((float)(pos.x - cameraPos.x), (float)(pos.y + (double)entity.getHeight() + (double)0.4f - cameraPos.y), (float)(pos.z - cameraPos.z), 1.0f);
         event.getPositionMatrix().transform(this.followScratch);
         event.getProjectionMatrix().transform(this.followScratch);
-        if (this.followScratch.w > 1.0E-4f && !Float.isNaN(topY = (1.0f - (this.followScratch.y / this.followScratch.w * 0.5f + 0.5f)) * Position.Companion.screenHeight())) {
+        if (this.followScratch.w > 1.0E-4f && Float.isFinite(topY = (1.0f - (this.followScratch.y / this.followScratch.w * 0.5f + 0.5f)) * Position.Companion.screenHeight())) {
             halfH = Math.abs(screenY - topY);
         }
         this.followScreenX = screenX;
@@ -866,7 +924,8 @@ extends Draggable {
     }
 
     private final void updateFollow(float dt) {
-        boolean active = TargetHudComp.Companion.followEnabled() && this.followProjectionValid && this.target != null && this.target != MinecraftClient.getInstance().player && !DragSystem.Companion.get().isDragModeActive();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        boolean active = TargetHudComp.Companion.followEnabled() && this.followProjectionValid && this.target != null && (mc == null || this.target != mc.player) && !DragSystem.Companion.get().isDragModeActive();
         float targetOffsetX = 0.0f;
         float targetOffsetY = 0.0f;
         if (active) {
@@ -877,7 +936,7 @@ extends Draggable {
             float sh = Position.Companion.screenHeight();
             float cx = this.followScreenX;
             float cy = this.followScreenY;
-            boolean bl = onScreen = cx > -sw * 0.1f && cx < sw * 1.1f && cy > -sh * 0.1f && cy < sh * 1.1f;
+            boolean bl = onScreen = sw > 0.0f && sh > 0.0f && cx > -sw * 0.1f && cx < sw * 1.1f && cy > -sh * 0.1f && cy < sh * 1.1f;
             if (onScreen) {
                 float halfH = Math.max(this.followHalfH, 14.0f);
                 float halfW = halfH * 0.45f;
@@ -896,6 +955,12 @@ extends Draggable {
                 targetOffsetX = followX - this.getX();
                 targetOffsetY = followY - this.getY();
             }
+        }
+        if (!Float.isFinite(this.followOffsetX)) {
+            this.followOffsetX = 0.0f;
+        }
+        if (!Float.isFinite(this.followOffsetY)) {
+            this.followOffsetY = 0.0f;
         }
         float k = 1.0f - (float)Math.exp(-dt * 12.0f);
         this.followOffsetX += (targetOffsetX - this.followOffsetX) * k;
@@ -957,16 +1022,20 @@ extends Draggable {
         float a = Math.max(0.0f, Math.min(1.0f, alpha));
         int slotCount = Math.max(1, slots.size() - 1);
         Render2D.beginFrame(graphics);
-        int n = ((Collection)slots).size();
-        for (int i = 0; i < n; ++i) {
-            float start = 0.35f + 0.25f * ((float)i / (float)slotCount);
-            float cellT = TargetHudComp.Companion.easeOutCubic((progress - start) / 0.3f);
-            if (!(cellT > 0.01f)) continue;
-            float cellX = startX + (float)i * 11.0f;
-            int cellBg = MathKt.roundToInt((float)((float)36 * a * cellT)) << 24;
-            Render2D.rect(cellX - 1.0f, topY - 1.0f, 10.0f, 10.0f, 2.0f * cellT, cellBg);
+        try {
+            int n = ((Collection)slots).size();
+            for (int i = 0; i < n; ++i) {
+                float start = 0.35f + 0.25f * ((float)i / (float)slotCount);
+                float cellT = TargetHudComp.Companion.easeOutCubic((progress - start) / 0.3f);
+                if (!(cellT > 0.01f)) continue;
+                float cellX = startX + (float)i * 11.0f;
+                int cellBg = MathKt.roundToInt((float)((float)36 * a * cellT)) << 24;
+                Render2D.rect(cellX - 1.0f, topY - 1.0f, 10.0f, 10.0f, 2.0f * cellT, cellBg);
+            }
         }
-        Render2D.flush();
+        finally {
+            Render2D.flush();
+        }
         float half = 4.0f;
         int n2 = ((Collection)slots).size();
         for (int i = 0; i < n2; ++i) {
@@ -979,14 +1048,18 @@ extends Draggable {
             float animScale = scale * a * TargetHudComp.Companion.easeOutBack(iconT);
             float cellX = startX + (float)i * 11.0f;
             graphics.getMatrices().pushMatrix();
-            Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-            Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-            Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-            graphics.getMatrices().translate(cellX + half, topY + half);
-            graphics.getMatrices().scale(animScale, animScale);
-            graphics.getMatrices().translate(-8.0f, -8.0f);
-            graphics.drawItem(stack, 0, 0);
-            graphics.getMatrices().popMatrix();
+            try {
+                Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                graphics.getMatrices().translate(cellX + half, topY + half);
+                graphics.getMatrices().scale(animScale, animScale);
+                graphics.getMatrices().translate(-8.0f, -8.0f);
+                graphics.drawItem(stack, 0, 0);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
     }
 
@@ -1056,7 +1129,7 @@ extends Draggable {
         }
 
         private final String formatHp(float health) {
-            if (health <= 0.0f) {
+            if (!Float.isFinite(health) || health <= 0.0f) {
                 return "0";
             }
             return String.valueOf(Math.max(1, MathKt.roundToInt((float)health)));
@@ -1203,6 +1276,9 @@ extends Draggable {
         }
 
         private final float clamp01(float value) {
+            if (Float.isNaN(value)) {
+                return 0.0f;
+            }
             return Math.max(0.0f, Math.min(1.0f, value));
         }
 
@@ -1229,9 +1305,12 @@ extends Draggable {
         }
 
         private final String distanceText(LivingEntity target) {
-            ClientPlayerEntity self;
-            ClientPlayerEntity clientPlayerEntity2 = self = MinecraftClient.getInstance().player;
-            float dist = clientPlayerEntity2 != null ? clientPlayerEntity2.distanceTo((Entity)target) : 0.0f;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            ClientPlayerEntity self = mc != null ? mc.player : null;
+            float dist = self != null ? self.distanceTo((Entity)target) : 0.0f;
+            if (!Float.isFinite(dist)) {
+                dist = 0.0f;
+            }
             return String.valueOf(MathKt.roundToInt((float)dist));
         }
 
@@ -1314,7 +1393,7 @@ extends Draggable {
 
         private final float[] safeBounds(float[] bounds) {
             float[] fArray;
-            if (bounds.length >= 4) {
+            if (bounds != null && bounds.length >= 4) {
                 fArray = bounds;
             } else {
                 float[] fArray2 = new float[]{0.0f, 0.0f, 0.0f, 0.0f};
@@ -1374,9 +1453,10 @@ extends Draggable {
         }
 
         private final LivingEntity hoveredTarget() {
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null) {
+                return null;
+            }
             HitResult hitResult2 = mc.crosshairTarget;
             EntityHitResult entityHitResult2 = hitResult2 instanceof EntityHitResult ? (EntityHitResult)hitResult2 : null;
             if (entityHitResult2 == null) {

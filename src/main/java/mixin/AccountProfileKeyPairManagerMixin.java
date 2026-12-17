@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value={ProfileKeysImpl.class})
 public abstract class AccountProfileKeyPairManagerMixin {
-    @Redirect(method={"fetchKeyPair"}, at=@At(value="INVOKE", target="Lcom/mojang/authlib/minecraft/UserApiService;getKeyPair()Lcom/mojang/authlib/yggdrasil/response/KeyPairResponse;"), require=0)
+    @Redirect(method={"fetchKeyPair(Lcom/mojang/authlib/minecraft/UserApiService;)Lnet/minecraft/network/encryption/PlayerKeyPair;"}, at=@At(value="INVOKE", target="Lcom/mojang/authlib/minecraft/UserApiService;getKeyPair()Lcom/mojang/authlib/yggdrasil/response/KeyPairResponse;"), require=0)
     private KeyPairResponse kimiko$skipUnauthorizedProfileKeyFetch(UserApiService userApiService) {
         try {
             return userApiService.getKeyPair();

@@ -65,6 +65,9 @@ public final class RenderHelper {
     @JvmStatic
     public static final void drawScrollingText(@NotNull String text, float textX, float textY, float maxW, float size, int color) {
         Intrinsics.checkNotNullParameter((Object)text, (String)"text");
+        if (maxW <= 1.0f) {
+            return;
+        }
         float tw = Fonts.MEDIUM.width(text, size);
         float over = tw - maxW;
         if (over <= 1.0f) {

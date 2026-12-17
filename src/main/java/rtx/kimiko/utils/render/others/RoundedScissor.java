@@ -114,8 +114,10 @@ public final class RoundedScissor {
     @JvmStatic
     public static final void push(@Nullable DrawContext graphics, float sx, float sy, float sw, float sh, float rtl, float rtr, float rbr, float rbl, float fadeTop) {
         if (graphics == null) {
+            float s = Render2DCoordinateSpace.guiIndependentScale() * Render2DCoordinateSpace.uiZoom();
             RoundedScissor.push(sx, sy, sw, sh, rtl, rtr, rbr, rbl);
-            fade = fadeTop;
+            fade = fadeTop * s;
+            fadeLocal = fadeTop;
             return;
         }
         Matrix3x2f pose = Render2DCoordinateSpace.pose(graphics);
@@ -153,6 +155,9 @@ public final class RoundedScissor {
 
     @JvmStatic
     public static final void pushNested(@Nullable DrawContext graphics, float sx, float sy, float sw, float sh, float rtl, float rtr, float rbr, float rbl) {
+        if (nestedDepth < 0) {
+            nestedDepth = 0;
+        }
         if (nestedDepth >= 8) {
             return;
         }

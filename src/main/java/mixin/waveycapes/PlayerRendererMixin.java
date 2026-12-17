@@ -45,6 +45,9 @@ extends LivingEntityRenderer<AbstractClientPlayerEntity, PlayerEntityRenderState
 
     @Inject(method={"<init>*"}, at={@At(value="RETURN")})
     public void onCreate(CallbackInfo info) {
+        if (this.injectedCape) {
+            return;
+        }
         this.injectedCape = true;
         this.addFeature(new CustomCapeRenderLayer((FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel>)(Object)this));
     }

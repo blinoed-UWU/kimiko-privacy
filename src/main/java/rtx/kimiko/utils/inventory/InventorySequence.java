@@ -38,8 +38,13 @@ public final class InventorySequence {
     }
 
     public final void start() {
+        Step first = this.steps.peek();
+        if (first == null) {
+            this.started = false;
+            return;
+        }
         this.started = true;
-        this.readyAt = System.currentTimeMillis();
+        this.readyAt = System.currentTimeMillis() + first.getDelayMs();
     }
 
     public final boolean isRunning() {
@@ -56,9 +61,12 @@ public final class InventorySequence {
             return;
         }
         long now = System.currentTimeMillis();
-        while (!((Collection)this.steps).isEmpty() && now >= this.readyAt) {
+        while (this.started && !((Collection)this.steps).isEmpty() && now >= this.readyAt) {
             Step step = this.steps.poll();
             step.getAction().run();
+            if (!this.started) {
+                break;
+            }
             Step next = this.steps.peek();
             if (next == null) {
                 this.started = false;

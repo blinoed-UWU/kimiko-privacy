@@ -140,7 +140,8 @@ public class CustomCapeRenderer {
 
     private void renderSmoothCape(MatrixStack poseStack, VertexConsumer bufferBuilder, PlayerWrapper capeRenderInfo, float delta, int light) {
         int part;
-        float alpha = SupportManager.getAlphaSupplier().get().floatValue();
+        Float alphaVal = SupportManager.getAlphaSupplier() != null ? SupportManager.getAlphaSupplier().get() : null;
+        float alpha = alphaVal != null ? alphaVal.floatValue() : 1.0f;
         boolean themed = capeRenderInfo.isLocalPlayer();
         Matrix4f[] positionMatrices = POSITION_MATRICES;
         Vector3[] frontNormalVecs = FRONT_NORMALS;
@@ -220,16 +221,19 @@ public class CustomCapeRenderer {
     }
 
     private void modifyPoseStack(MatrixStack poseStack, PlayerWrapper capeRenderInfo, float h, int part, boolean underWater, BasicSimulation simulation) {
-        if (WaveyCapesBase.config.capeMovement != CapeMovement.VANILLA && !ModBase.simulationBroken && simulation != null && !simulation.empty()) {
+        if (WaveyCapesBase.config != null && WaveyCapesBase.config.capeMovement != CapeMovement.VANILLA && !ModBase.simulationBroken && simulation != null && !simulation.empty() && simulation.getPoints().size() >= 16) {
             this.modifyPoseStackSimulation(poseStack, capeRenderInfo, h, part, underWater, simulation);
             return;
         }
         PlayerEntityRenderState renderState = capeRenderInfo.getRenderState();
+        float f36 = renderState != null ? renderState.field_53536 : 0.0f;
+        float f37 = renderState != null ? renderState.field_53537 : 0.0f;
+        float f38 = renderState != null ? renderState.field_53538 : 0.0f;
         poseStack.push();
         poseStack.translate(0.0, 0.0, 0.125);
-        CustomCapeRenderer.rotateX(poseStack, 6.0f + renderState.field_53537 / 2.0f + renderState.field_53536 + this.getNatrualWindSwing(part, underWater));
-        CustomCapeRenderer.rotateZ(poseStack, renderState.field_53538 / 2.0f);
-        CustomCapeRenderer.rotateY(poseStack, 180.0f - renderState.field_53538 / 2.0f);
+        CustomCapeRenderer.rotateX(poseStack, 6.0f + f37 / 2.0f + f36 + this.getNatrualWindSwing(part, underWater));
+        CustomCapeRenderer.rotateZ(poseStack, f38 / 2.0f);
+        CustomCapeRenderer.rotateY(poseStack, 180.0f - f38 / 2.0f);
     }
 
     private static void rotateX(MatrixStack poseStack, float degrees) {

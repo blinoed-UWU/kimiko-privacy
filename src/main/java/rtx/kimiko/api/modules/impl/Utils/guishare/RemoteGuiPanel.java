@@ -160,14 +160,20 @@ public final class RemoteGuiPanel {
         this.popupDisplayed = "";
         this.popupRows = CollectionsKt.emptyList();
         this.shatter = GuiShatterAnimation.create();
-        Vec3d vec3d2 = Vec3d.ZERO;
-        Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"ZERO");
-        this.frozenAnchor = vec3d2;
+        Vec3d initAnchor = state.anchor != null && Double.isFinite(state.anchor.x) && Double.isFinite(state.anchor.y) && Double.isFinite(state.anchor.z) ? state.anchor : Vec3d.ZERO;
+        Intrinsics.checkNotNullExpressionValue((Object)initAnchor, (String)"ZERO");
+        float initYaw = RemoteGuiPanel.Companion.finiteOr(state.yaw, 0.0f);
+        float initPitch = RemoteGuiPanel.Companion.finiteOr(state.pitch, 0.0f);
+        this.frozenAnchor = initAnchor;
+        this.frozenYaw = initYaw;
+        this.frozenPitch = initPitch;
         this.reverseStartOpenness = -1.0f;
         this.prevOpenness = 1.0f;
-        Vec3d vec3d3 = Vec3d.ZERO;
-        Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"ZERO");
-        this.resolvedAnchor = vec3d3;
+        this.resolvedAnchor = initAnchor;
+        this.resolvedYaw = initYaw;
+        this.resolvedPitch = initPitch;
+        this.smoothYaw = initYaw;
+        this.smoothPitch = initPitch;
         this.acceptCloseState(state);
         this.theme.apply(state.theme);
         this.enabledSet = new HashSet(state.enabledModules);
@@ -193,7 +199,10 @@ public final class RemoteGuiPanel {
     }
 
     public final void markClosed() {
-        this.open = false;
+        if (this.open) {
+            this.open = false;
+            this.animStartNanos = System.nanoTime();
+        }
     }
 
     public final boolean isRenderable() {
@@ -332,7 +341,7 @@ public final class RemoteGuiPanel {
     }
 
     private final float[] resolveShatterRect(GuiShareCloseState close) {
-        if (close.rectW > 10.0f && close.rectH > 10.0f) {
+        if (Float.isFinite(close.rectX) && Float.isFinite(close.rectY) && Float.isFinite(close.rectW) && Float.isFinite(close.rectH) && Float.isFinite(close.rectPad) && Float.isFinite(close.screenW) && Float.isFinite(close.screenH) && close.rectW > 10.0f && close.rectH > 10.0f && close.screenW > 1.0f && close.screenH > 1.0f) {
             float[] fArray = new float[]{close.rectX, close.rectY, close.rectW, close.rectH, close.rectPad, close.screenW, close.screenH};
             return fArray;
         }
@@ -403,7 +412,7 @@ public final class RemoteGuiPanel {
     }
 
     public final float backdropScale() {
-        if (!this.open) {
+        if (this.open) {
             return 1.0f;
         }
         return RemoteGuiPanel.Companion.clamp01(1.0f - this.animProgress(620L) * 1.35f);
@@ -494,7 +503,7 @@ public final class RemoteGuiPanel {
     }
 
     public final float eventsSubT(int index) {
-        return this.eventsSubT[index];
+        return index >= 0 && index < this.eventsSubT.length ? this.eventsSubT[index] : 0.0f;
     }
 
     @NotNull
@@ -563,34 +572,44 @@ public final class RemoteGuiPanel {
 
     public final void updateSmoothing() {
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (float)(now - this.lastFrameNanos) / 1.0E9f);
+        float dt = Math.max(0.0f, Math.min(0.1f, (float)(now - this.lastFrameNanos) / 1.0E9f));
         this.lastFrameNanos = now;
         GuiShareRemoteState current = this.state;
         boolean liveClose = this.closeActive();
+        float curListScroll = RemoteGuiPanel.Companion.finiteOr(current.listScroll, this.smoothScroll);
+        float curMouseX = RemoteGuiPanel.Companion.finiteOr(current.mouseX, this.smoothMouseX);
+        float curMouseY = RemoteGuiPanel.Companion.finiteOr(current.mouseY, this.smoothMouseY);
+        float curPopupScroll = RemoteGuiPanel.Companion.finiteOr(current.popupScroll, this.smoothPopupScroll);
+        float curThemesScroll = RemoteGuiPanel.Companion.finiteOr(current.themesScroll, this.smoothThemesScroll);
+        float curEventsScroll = RemoteGuiPanel.Companion.finiteOr(current.eventsScroll, this.smoothEventsScroll);
+        float curConfigsScroll = RemoteGuiPanel.Companion.finiteOr(current.configsScroll, this.smoothConfigsScroll);
+        float curChatScroll = RemoteGuiPanel.Companion.finiteOr(RemoteGuiPanel.Companion.chatScrollOf(current), this.smoothMessengerScroll);
+        float curYaw = RemoteGuiPanel.Companion.finiteOr(current.yaw, this.smoothYaw);
+        float curPitch = RemoteGuiPanel.Companion.finiteOr(current.pitch, this.smoothPitch);
         if (!this.smoothingPrimed) {
             this.smoothingPrimed = true;
-            this.smoothScroll = current.listScroll;
-            this.smoothMouseX = current.mouseX;
-            this.smoothMouseY = current.mouseY;
-            this.smoothPopupScroll = current.popupScroll;
-            this.smoothThemesScroll = current.themesScroll;
-            this.smoothEventsScroll = current.eventsScroll;
-            this.smoothConfigsScroll = current.configsScroll;
-            this.smoothMessengerScroll = RemoteGuiPanel.Companion.chatScrollOf(current);
-            this.smoothYaw = current.yaw;
-            this.smoothPitch = current.pitch;
+            this.smoothScroll = curListScroll;
+            this.smoothMouseX = curMouseX;
+            this.smoothMouseY = curMouseY;
+            this.smoothPopupScroll = curPopupScroll;
+            this.smoothThemesScroll = curThemesScroll;
+            this.smoothEventsScroll = curEventsScroll;
+            this.smoothConfigsScroll = curConfigsScroll;
+            this.smoothMessengerScroll = curChatScroll;
+            this.smoothYaw = curYaw;
+            this.smoothPitch = curPitch;
             this.displayOpenness = liveClose ? RemoteGuiPanel.Companion.clamp01(current.closeState.openness) : 1.0f;
             this.displayShatter = liveClose ? RemoteGuiPanel.Companion.clamp01(current.closeState.shatterProgress) : 0.0f;
         } else {
             float rate = 1.0f - (float)Math.exp(-dt * 14.0f);
-            this.smoothScroll += (current.listScroll - this.smoothScroll) * rate;
-            this.smoothMouseX += (current.mouseX - this.smoothMouseX) * rate;
-            this.smoothMouseY += (current.mouseY - this.smoothMouseY) * rate;
-            this.smoothPopupScroll += (current.popupScroll - this.smoothPopupScroll) * rate;
-            this.smoothThemesScroll += (current.themesScroll - this.smoothThemesScroll) * rate;
-            this.smoothEventsScroll += (current.eventsScroll - this.smoothEventsScroll) * rate;
-            this.smoothConfigsScroll += (current.configsScroll - this.smoothConfigsScroll) * rate;
-            float chatTarget = RemoteGuiPanel.Companion.chatScrollOf(current);
+            this.smoothScroll += (curListScroll - this.smoothScroll) * rate;
+            this.smoothMouseX += (curMouseX - this.smoothMouseX) * rate;
+            this.smoothMouseY += (curMouseY - this.smoothMouseY) * rate;
+            this.smoothPopupScroll += (curPopupScroll - this.smoothPopupScroll) * rate;
+            this.smoothThemesScroll += (curThemesScroll - this.smoothThemesScroll) * rate;
+            this.smoothEventsScroll += (curEventsScroll - this.smoothEventsScroll) * rate;
+            this.smoothConfigsScroll += (curConfigsScroll - this.smoothConfigsScroll) * rate;
+            float chatTarget = curChatScroll;
             float chatDelta = chatTarget - this.smoothMessengerScroll;
             float guiScale = Render2DCoordinateSpace.designGuiScale();
             if (guiScale > 0.0f && Math.abs(chatDelta) * guiScale < 1.0f) {
@@ -600,8 +619,8 @@ public final class RemoteGuiPanel {
                 this.smoothMessengerScroll += chatDelta * chatRate;
             }
             float rotationRate = 1.0f - (float)Math.exp(-dt * 16.0f);
-            this.smoothYaw += RemoteGuiPanel.Companion.wrapDegrees(current.yaw - this.smoothYaw) * rotationRate;
-            this.smoothPitch += (current.pitch - this.smoothPitch) * rotationRate;
+            this.smoothYaw += RemoteGuiPanel.Companion.wrapDegrees(curYaw - this.smoothYaw) * rotationRate;
+            this.smoothPitch += (curPitch - this.smoothPitch) * rotationRate;
             GuiShareCloseState close = current.closeState;
             float targetOpenness = liveClose ? RemoteGuiPanel.Companion.clamp01(close.openness) : 1.0f;
             float targetShatter = liveClose ? RemoteGuiPanel.Companion.clamp01(close.shatterProgress) : 0.0f;
@@ -796,6 +815,9 @@ public final class RemoteGuiPanel {
         }
 
         private final float wrapDegrees(float degrees) {
+            if (!Float.isFinite(degrees)) {
+                return 0.0f;
+            }
             float value = degrees % 360.0f;
             if (value >= 180.0f) {
                 value -= 360.0f;
@@ -807,7 +829,11 @@ public final class RemoteGuiPanel {
         }
 
         private final float clamp01(float value) {
-            return value < 0.0f ? 0.0f : Math.min(1.0f, value);
+            return !Float.isFinite(value) || value < 0.0f ? 0.0f : Math.min(1.0f, value);
+        }
+
+        private final float finiteOr(float value, float fallback) {
+            return Float.isFinite(value) ? value : fallback;
         }
 
         public /* synthetic */ Companion(DefaultConstructorMarker $constructor_marker) {

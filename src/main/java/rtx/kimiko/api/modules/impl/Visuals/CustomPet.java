@@ -102,6 +102,7 @@ extends Module {
     private CustomPetVariant lastPublishedVariant = CustomPetVariant.NITWIT;
     @NotNull
     private String lastPublishedPetKind = "frog";
+    private int lastPublishedRobotType = -1;
     private boolean lastPublishedShareState = true;
     private boolean hasPublishedPose;
     private double lastPublishedX;
@@ -133,6 +134,8 @@ extends Module {
     private final rtx.kimiko.api.modules.settings.impl.ModeSetting petSetting;
     @NotNull
     private final rtx.kimiko.api.modules.settings.impl.ModeSetting robotTypeSetting;
+    private final Object syncLock = new Object();
+    private boolean syncingState;
     @NotNull
     private String lastSyncedPet = "";
     private int lastSyncedRobotType = 0;
@@ -158,6 +161,95 @@ extends Module {
         );
         this.lastSyncedPet = state.petKind();
         this.lastSyncedRobotType = initialRobot;
+        this.petSetting.setChangeListener(this::onGuiSettingChanged);
+        this.robotTypeSetting.setChangeListener(this::onGuiSettingChanged);
+        state.addListener(this::syncFromSiteState);
+    }
+
+    private void onGuiSettingChanged() {
+        rtx.kimiko.api.config.ConfigManager.Companion.markDirty();
+        synchronized (this.syncLock) {
+            if (this.syncingState) {
+                return;
+            }
+            this.syncingState = true;
+            try {
+                CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
+                String guiPet = petKindForLabel(this.petSetting.getValue());
+                if (!guiPet.equals(siteState.petKind())) {
+                    siteState.setPetKind(guiPet);
+                }
+                this.lastSyncedPet = guiPet;
+
+                int guiRobotType = robotTypeForLabel(this.robotTypeSetting.getValue());
+                if (guiRobotType != Math.floorMod(siteState.robotType(), 9)) {
+                    siteState.setRobotType(guiRobotType);
+                }
+                this.lastSyncedRobotType = guiRobotType;
+            } finally {
+                this.syncingState = false;
+            }
+        }
+    }
+
+    private void syncFromSiteState() {
+        synchronized (this.syncLock) {
+            if (this.syncingState) {
+                return;
+            }
+            this.syncingState = true;
+            try {
+                CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
+                String statePet = siteState.petKind();
+                String targetPetLabel = petLabelFor(statePet);
+                if (!targetPetLabel.equals(this.petSetting.getValue())) {
+                    this.petSetting.setSelected(targetPetLabel);
+                }
+                this.lastSyncedPet = statePet;
+
+                int stateRobotType = Math.floorMod(siteState.robotType(), 9);
+                String targetRobotLabel = "Тип " + (stateRobotType + 1);
+                if (!targetRobotLabel.equals(this.robotTypeSetting.getValue())) {
+                    this.robotTypeSetting.setSelected(targetRobotLabel);
+                }
+                this.lastSyncedRobotType = stateRobotType;
+            } finally {
+                this.syncingState = false;
+            }
+        }
+    }
+
+    private void syncTwoWayState() {
+        synchronized (this.syncLock) {
+            if (this.syncingState) {
+                return;
+            }
+            this.syncingState = true;
+            try {
+                CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
+                String guiPet = petKindForLabel(this.petSetting.getValue());
+                String statePet = siteState.petKind();
+                if (!guiPet.equals(this.lastSyncedPet)) {
+                    siteState.setPetKind(guiPet);
+                    this.lastSyncedPet = guiPet;
+                } else if (!statePet.equals(this.lastSyncedPet)) {
+                    this.petSetting.setSelected(petLabelFor(statePet));
+                    this.lastSyncedPet = statePet;
+                }
+
+                int guiRobotType = robotTypeForLabel(this.robotTypeSetting.getValue());
+                int stateRobotType = Math.floorMod(siteState.robotType(), 9);
+                if (guiRobotType != this.lastSyncedRobotType) {
+                    siteState.setRobotType(guiRobotType);
+                    this.lastSyncedRobotType = guiRobotType;
+                } else if (stateRobotType != this.lastSyncedRobotType) {
+                    this.robotTypeSetting.setSelected("Тип " + (stateRobotType + 1));
+                    this.lastSyncedRobotType = stateRobotType;
+                }
+            } finally {
+                this.syncingState = false;
+            }
+        }
     }
 
     private static String petLabelFor(String kind) {
@@ -198,8 +290,15 @@ extends Module {
     }
 
     @Override
+    protected void onEnable() {
+        this.petPathBroken = false;
+        this.syncFromSiteState();
+    }
+
+    @Override
     @Protect(value=Level.CROWN)
     protected void onDisable() {
+        this.petPathBroken = false;
         this.resetAll();
     }
 
@@ -212,26 +311,7 @@ extends Module {
         }
 
         // Two-way change-tracked sync between ClickGUI settings and CosmeticSiteState
-        CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
-        String guiPet = petKindForLabel(this.petSetting.getValue());
-        String statePet = siteState.petKind();
-        if (!guiPet.equals(this.lastSyncedPet)) {
-            siteState.setPetKind(guiPet);
-            this.lastSyncedPet = guiPet;
-        } else if (!statePet.equals(this.lastSyncedPet)) {
-            this.petSetting.setSelected(petLabelFor(statePet));
-            this.lastSyncedPet = statePet;
-        }
-
-        int guiRobotType = robotTypeForLabel(this.robotTypeSetting.getValue());
-        int stateRobotType = Math.floorMod(siteState.robotType(), 9);
-        if (guiRobotType != this.lastSyncedRobotType) {
-            siteState.setRobotType(guiRobotType);
-            this.lastSyncedRobotType = guiRobotType;
-        } else if (stateRobotType != this.lastSyncedRobotType) {
-            this.robotTypeSetting.setSelected("Тип " + (stateRobotType + 1));
-            this.lastSyncedRobotType = stateRobotType;
-        }
+        this.syncTwoWayState();
 
         ClientPlayerEntity player = this.mc.player;
         ClientWorld level = this.mc.world;
@@ -492,20 +572,22 @@ extends Module {
         }
         boolean shareEnabled = true;
         String petKind = this.getSelectedPetKind();
+        int robotType = this.getSelectedRobotType();
         String identityKey = this.buildIdentityKey(profileUsername, minecraftUsername);
         boolean poseChanged = this.hasSignificantPoseChange(localPet);
-        this.syncClient.setLocalState(profileUsername, minecraftUsername, this.currentWorldId(), selectedVariant, this.getSelectedRobotType(), petKind, shareEnabled, localPet.getX(), localPet.getY(), localPet.getZ(), localPet.getYaw(), localPet.isPetMoving(), localPet.shouldUseUmbrella(), localPet.isAirborneMode(), localPet.getCurrentAnimationSpeed());
+        this.syncClient.setLocalState(profileUsername, minecraftUsername, this.currentWorldId(), selectedVariant, robotType, petKind, shareEnabled, localPet.getX(), localPet.getY(), localPet.getZ(), localPet.getYaw(), localPet.isPetMoving(), localPet.shouldUseUmbrella(), localPet.isAirborneMode(), localPet.getCurrentAnimationSpeed());
         long now = System.currentTimeMillis();
         if (!this.syncClient.isConnected() && !this.syncClient.isConnecting() && now >= this.nextConnectAttemptAt) {
             this.syncClient.connect(this.resolveSyncHost(), this.resolveSyncPort());
             this.nextConnectAttemptAt = now + 5000L;
         }
-        boolean bl = shouldPush = now >= this.nextSyncPushAt || !Intrinsics.areEqual((Object)identityKey, (Object)this.lastIdentityKey) || selectedVariant != this.lastPublishedVariant || !Intrinsics.areEqual((Object)petKind, (Object)this.lastPublishedPetKind) || shareEnabled != this.lastPublishedShareState || poseChanged;
+        boolean bl = shouldPush = now >= this.nextSyncPushAt || !Intrinsics.areEqual((Object)identityKey, (Object)this.lastIdentityKey) || selectedVariant != this.lastPublishedVariant || !Intrinsics.areEqual((Object)petKind, (Object)this.lastPublishedPetKind) || robotType != this.lastPublishedRobotType || shareEnabled != this.lastPublishedShareState || poseChanged;
         if (shouldPush) {
             this.syncClient.pushState();
             this.lastIdentityKey = identityKey;
             this.lastPublishedVariant = selectedVariant;
             this.lastPublishedPetKind = petKind;
+            this.lastPublishedRobotType = robotType;
             this.lastPublishedShareState = shareEnabled;
             this.capturePublishedPose(localPet);
             this.nextSyncPushAt = now + (poseChanged ? 80L : 1000L);
@@ -666,6 +748,7 @@ extends Module {
         this.lastGoatOwnerHurtTime = 0;
         this.lastIdentityKey = "";
         this.lastPublishedVariant = this.getSelectedVariant();
+        this.lastPublishedRobotType = -1;
         this.lastPublishedShareState = true;
         this.hasPublishedPose = false;
         this.lastPublishedX = 0.0;

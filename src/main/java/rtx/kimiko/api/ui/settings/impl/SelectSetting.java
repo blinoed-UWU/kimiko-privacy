@@ -129,7 +129,7 @@ implements Setting {
         float dAlpha = t * alpha;
         List<String> options = this.backend.getOptions();
         float dropW = this.dropWidth();
-        float dropX = x + w - dropW - (float)4;
+        float dropX = this.dropX(x, w, dropW);
         int visible = Math.min(options.size(), 6);
         float dropH = 1.7f + (float)visible * 13.3f;
         float dropY = RenderHelper.overlayY(y, dropH);
@@ -146,66 +146,79 @@ implements Setting {
         float my = Position.Companion.mouseY();
         float chipX = dropX + 1.7f;
         float chipW = dropW - 1.7f - (scrollable ? 6.5f : 1.7f);
-        int selIdx = options.indexOf(sel);
-        if (selIdx >= 0) {
-            float target = (float)selIdx * 13.3f;
-            if (Float.isNaN(this.indicatorPos)) {
-                this.indicatorPos = target;
-            } else {
-                this.indicatorPos += (target - this.indicatorPos) * (1.0f - (float)Math.exp(-dt * 13.0f));
-                if (Math.abs(target - this.indicatorPos) < 0.05f) {
-                    this.indicatorPos = target;
-                }
-            }
-            this.updatePendingClose(Math.abs(target - this.indicatorPos) < 0.5f);
-            float indY = dropY + 1.7f + this.indicatorPos - this.scroll;
-            float indBottom = indY + 11.6f;
-            if (indBottom > top && indY < bottom) {
-                float indFade;
-                float f = indFade = scrollable ? Math.min(SelectSetting.Companion.edgeAlpha(indY, top, bottom), SelectSetting.Companion.edgeAlpha(indBottom, top, bottom)) : 1.0f;
-                if (indFade > 0.01f) {
-                    float totalSpan = Math.max(0.0f, (float)(options.size() - 1) * 13.3f);
-                    float topBlend = Math.max(0.0f, Math.min(1.0f, (13.3f - this.indicatorPos) / 13.3f));
-                    float bottomBlend = Math.max(0.0f, Math.min(1.0f, (this.indicatorPos - (totalSpan - 13.3f)) / 13.3f));
-                    float indTopR = 2.5f + (edgeR - 2.5f) * topBlend;
-                    float indBottomR = 2.5f + (edgeR - 2.5f) * bottomBlend;
-                    AccentGradient.fillHorizontal(chipX, indY, chipW, 11.6f, indTopR, indTopR, indBottomR, indBottomR, (float)220 * dAlpha * indFade);
-                }
-            }
-        } else {
-            this.indicatorPos = Float.NaN;
-            this.updatePendingClose(true);
+        if (graphics != null) {
+            Render2D.pushScissor(graphics, dropX, top, dropW, Math.max(1.0f, bottom - top));
         }
-        int indY = ((Collection)options).size();
-        for (int i = 0; i < indY; ++i) {
-            float fade;
-            String opt = options.get(i);
-            float itemY = dropY + 1.7f + (float)i * 13.3f - this.scroll;
-            float glyphBottom = itemY + 11.6f;
-            if (glyphBottom <= top || itemY >= bottom) continue;
-            float f = fade = scrollable ? Math.min(SelectSetting.Companion.edgeAlpha(itemY, top, bottom), SelectSetting.Companion.edgeAlpha(glyphBottom, top, bottom)) : 1.0f;
-            if (fade <= 0.01f) continue;
-            boolean isSel = Intrinsics.areEqual((Object)opt, (Object)sel);
-            boolean hovered = !isSel && mx >= chipX && mx <= chipX + chipW && my >= itemY && my <= itemY + 11.6f && my >= top && my <= bottom;
-            float hover = this.updateHover(opt, hovered, dt);
-            if (hover > 0.01f) {
-                float hoverTopR = i == 0 ? edgeR : 2.5f;
-                float hoverBottomR = i == options.size() - 1 ? edgeR : 2.5f;
-                Render2D.rect(chipX, itemY, chipW, 11.6f, hoverTopR, hoverTopR, hoverBottomR, hoverBottomR, new Color(255, 255, 255, (int)((float)24 * hover * dAlpha * fade)).getRGB());
+        try {
+            int selIdx = options.indexOf(sel);
+            if (selIdx >= 0) {
+                float target = (float)selIdx * 13.3f;
+                if (Float.isNaN(this.indicatorPos)) {
+                    this.indicatorPos = target;
+                } else {
+                    this.indicatorPos += (target - this.indicatorPos) * (1.0f - (float)Math.exp(-dt * 13.0f));
+                    if (Math.abs(target - this.indicatorPos) < 0.05f) {
+                        this.indicatorPos = target;
+                    }
+                }
+                this.updatePendingClose(Math.abs(target - this.indicatorPos) < 0.5f);
+                float indY = dropY + 1.7f + this.indicatorPos - this.scroll;
+                float indBottom = indY + 11.6f;
+                if (indBottom > top && indY < bottom) {
+                    float indFade;
+                    float f = indFade = scrollable ? Math.min(SelectSetting.Companion.edgeAlpha(indY, top, bottom), SelectSetting.Companion.edgeAlpha(indBottom, top, bottom)) : 1.0f;
+                    if (indFade > 0.01f) {
+                        float totalSpan = Math.max(0.0f, (float)(options.size() - 1) * 13.3f);
+                        float topBlend = Math.max(0.0f, Math.min(1.0f, (13.3f - this.indicatorPos) / 13.3f));
+                        float bottomBlend = Math.max(0.0f, Math.min(1.0f, (this.indicatorPos - (totalSpan - 13.3f)) / 13.3f));
+                        float indTopR = 2.5f + (edgeR - 2.5f) * topBlend;
+                        float indBottomR = 2.5f + (edgeR - 2.5f) * bottomBlend;
+                        AccentGradient.fillHorizontal(chipX, indY, chipW, 11.6f, indTopR, indTopR, indBottomR, indBottomR, (float)220 * dAlpha * indFade);
+                    }
+                }
+            } else {
+                this.indicatorPos = Float.NaN;
+                this.updatePendingClose(true);
             }
-            float textAlpha = isSel ? 235.0f : 145.0f + 50.0f * hover;
-            int color = new Color(255, 255, 255, (int)(textAlpha * dAlpha * fade)).getRGB();
-            String label = this.backend.getDisplayOption(opt);
-            float textW = Fonts.MEDIUM.width(label, 5.0f);
-            float textX = chipX + (chipW - textW) * 0.5f;
-            Fonts.MEDIUM.draw(label, textX, itemY + 2.8833337f, 5.0f, color);
+            int indY = ((Collection)options).size();
+            for (int i = 0; i < indY; ++i) {
+                float fade;
+                String opt = options.get(i);
+                float itemY = dropY + 1.7f + (float)i * 13.3f - this.scroll;
+                float glyphBottom = itemY + 11.6f;
+                if (glyphBottom <= top || itemY >= bottom) continue;
+                float f = fade = scrollable ? Math.min(SelectSetting.Companion.edgeAlpha(itemY, top, bottom), SelectSetting.Companion.edgeAlpha(glyphBottom, top, bottom)) : 1.0f;
+                if (fade <= 0.01f) continue;
+                boolean isSel = Intrinsics.areEqual((Object)opt, (Object)sel);
+                boolean hovered = !isSel && mx >= chipX && mx <= chipX + chipW && my >= itemY && my <= itemY + 11.6f && my >= top && my <= bottom;
+                float hover = this.updateHover(opt, hovered, dt);
+                if (hover > 0.01f) {
+                    float hoverTopR = i == 0 ? edgeR : 2.5f;
+                    float hoverBottomR = i == options.size() - 1 ? edgeR : 2.5f;
+                    int hoverAlpha = Math.max(0, Math.min(255, Math.round(24.0f * hover * dAlpha * fade)));
+                    Render2D.rect(chipX, itemY, chipW, 11.6f, hoverTopR, hoverTopR, hoverBottomR, hoverBottomR, new Color(255, 255, 255, hoverAlpha).getRGB());
+                }
+                float textAlpha = isSel ? 235.0f : 145.0f + 50.0f * hover;
+                int clampedTextAlpha = Math.max(0, Math.min(255, Math.round(textAlpha * dAlpha * fade)));
+                int color = new Color(255, 255, 255, clampedTextAlpha).getRGB();
+                String label = this.backend.getDisplayOption(opt);
+                float textW = Fonts.MEDIUM.width(label, 5.0f);
+                float textX = chipX + (chipW - textW) * 0.5f;
+                Fonts.MEDIUM.draw(label, textX, itemY + 2.8833337f, 5.0f, color);
+            }
+        }
+        finally {
+            if (graphics != null) {
+                Render2D.popScissor(graphics);
+            }
         }
         if (scrollable) {
             float max = this.maxScroll();
             float trackX = dropX + dropW - 3.0f;
             float trackY = dropY + 1.7f;
             float trackH = dropH - 3.4f;
-            Render2D.rect(trackX, trackY, 1.4f, trackH, 0.7f, new Color(255, 255, 255, (int)((float)28 * dAlpha)).getRGB());
+            int trackAlpha = Math.max(0, Math.min(255, Math.round(28.0f * dAlpha)));
+            Render2D.rect(trackX, trackY, 1.4f, trackH, 0.7f, new Color(255, 255, 255, trackAlpha).getRGB());
             float thumbH = Math.max(9.0f, trackH * 6.0f / (float)options.size());
             float thumbY = trackY + (max <= 0.0f ? 0.0f : this.scroll / max * (trackH - thumbH));
             Render2D.rect(trackX, thumbY, 1.4f, thumbH, 0.7f, ClientAccent.accentSoftAt((float)190 * dAlpha, trackX, thumbY + thumbH * 0.5f));
@@ -223,7 +236,7 @@ implements Setting {
             return false;
         }
         float dropW = this.dropWidth();
-        float dropX = x + w - dropW - (float)4;
+        float dropX = this.dropX(x, w, dropW);
         int visible = Math.min(this.backend.getOptions().size(), 6);
         float dropH = 1.7f + (float)visible * 13.3f;
         float dropY = RenderHelper.overlayY(y, dropH);
@@ -247,7 +260,7 @@ implements Setting {
         }
         List<String> options = this.backend.getOptions();
         float dropW = this.dropWidth();
-        float dropX = x + w - dropW - (float)4;
+        float dropX = this.dropX(x, w, dropW);
         int visible = Math.min(options.size(), 6);
         float dropH = 1.7f + (float)visible * 13.3f;
         float dropY = RenderHelper.overlayY(y, dropH);
@@ -265,7 +278,7 @@ implements Setting {
 
     @Override
     public boolean click(float x, float y, float w, float mx, float my) {
-        String sel = this.backend.getSelected();
+        String sel = this.backend.getDisplaySelected();
         float selW = Fonts.MEDIUM.width(sel, 6.0f) + (float)10;
         float btnX = x + w - selW - (float)4;
         float btnY = y + 2.0f;
@@ -310,6 +323,12 @@ implements Setting {
         } else if (now >= this.closeAtMs) {
             this.closeOverlay();
         }
+    }
+
+    private final float dropX(float x, float w, float dropW) {
+        float raw = x + w - dropW - 4.0f;
+        float maxX = Math.max(5.0f, Position.Companion.screenWidth() - 5.0f - dropW);
+        return SelectSetting.Companion.clamp(raw, 5.0f, maxX);
     }
 
     private final float dropWidth() {

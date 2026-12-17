@@ -92,6 +92,8 @@ extends Module {
     private final rtx.kimiko.api.modules.settings.impl.ModeSetting wingsSetting;
     @NotNull
     private final rtx.kimiko.api.modules.settings.impl.BooleanSetting goatSetting;
+    private final Object syncLock = new Object();
+    private boolean syncingState;
     @NotNull
     private String lastSyncedHead = "none";
     private boolean lastSyncedWingsOn = false;
@@ -121,6 +123,130 @@ extends Module {
         this.lastSyncedWingsOn = state.wingsOn();
         this.lastSyncedBodyModel = state.bodyModel();
         this.lastSyncedGoatOn = state.goatOn();
+        this.headSetting.setChangeListener(this::onGuiSettingChanged);
+        this.wingsSetting.setChangeListener(this::onGuiSettingChanged);
+        this.goatSetting.setChangeListener(this::onGuiSettingChanged);
+        state.addListener(this::syncFromSiteState);
+    }
+
+    private void onGuiSettingChanged() {
+        rtx.kimiko.api.config.ConfigManager.Companion.markDirty();
+        synchronized (this.syncLock) {
+            if (this.syncingState) {
+                return;
+            }
+            this.syncingState = true;
+            try {
+                CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
+                String guiHead = headIdForLabel(this.headSetting.getValue());
+                if (!guiHead.equals(siteState.headAccessory())) {
+                    siteState.setHeadAccessory(guiHead);
+                }
+                this.lastSyncedHead = guiHead;
+
+                String targetWingsMode = this.wingsSetting.getValue();
+                boolean guiWingsOn = !targetWingsMode.equals("Выкл");
+                String guiBodyModel = bodyModelForLabel(targetWingsMode);
+                if (guiWingsOn != siteState.wingsOn() || (guiWingsOn && !guiBodyModel.equals(siteState.bodyModel()))) {
+                    siteState.setWings(guiWingsOn, guiBodyModel);
+                }
+                this.lastSyncedWingsOn = guiWingsOn;
+                this.lastSyncedBodyModel = guiBodyModel;
+
+                boolean guiGoatOn = this.goatSetting.getValue();
+                if (guiGoatOn != siteState.goatOn()) {
+                    siteState.setGoatOn(guiGoatOn);
+                }
+                this.lastSyncedGoatOn = guiGoatOn;
+            } finally {
+                this.syncingState = false;
+            }
+        }
+    }
+
+    private void syncFromSiteState() {
+        synchronized (this.syncLock) {
+            if (this.syncingState) {
+                return;
+            }
+            this.syncingState = true;
+            try {
+                CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
+                String stateHead = siteState.headAccessory();
+                String targetHeadLabel = headLabelFor(stateHead);
+                if (!targetHeadLabel.equals(this.headSetting.getValue())) {
+                    this.headSetting.setSelected(targetHeadLabel);
+                }
+                this.lastSyncedHead = stateHead;
+
+                boolean stateWingsOn = siteState.wingsOn();
+                String stateBodyModel = siteState.bodyModel();
+                String targetWingsLabel = wingsLabelFor(stateWingsOn, stateBodyModel);
+                if (!targetWingsLabel.equals(this.wingsSetting.getValue())) {
+                    this.wingsSetting.setSelected(targetWingsLabel);
+                }
+                this.lastSyncedWingsOn = stateWingsOn;
+                this.lastSyncedBodyModel = stateBodyModel;
+
+                boolean stateGoatOn = siteState.goatOn();
+                if (stateGoatOn != this.goatSetting.getValue()) {
+                    this.goatSetting.setValue(stateGoatOn);
+                }
+                this.lastSyncedGoatOn = stateGoatOn;
+            } finally {
+                this.syncingState = false;
+            }
+        }
+    }
+
+    private void syncTwoWayState() {
+        synchronized (this.syncLock) {
+            if (this.syncingState) {
+                return;
+            }
+            this.syncingState = true;
+            try {
+                CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
+                String guiHead = headIdForLabel(this.headSetting.getValue());
+                String stateHead = siteState.headAccessory();
+                if (!guiHead.equals(this.lastSyncedHead)) {
+                    siteState.setHeadAccessory(guiHead);
+                    this.lastSyncedHead = guiHead;
+                } else if (!stateHead.equals(this.lastSyncedHead)) {
+                    this.headSetting.setSelected(headLabelFor(stateHead));
+                    this.lastSyncedHead = stateHead;
+                }
+
+                String targetWingsMode = this.wingsSetting.getValue();
+                boolean guiWingsOn = !targetWingsMode.equals("Выкл");
+                String guiBodyModel = bodyModelForLabel(targetWingsMode);
+                boolean stateWingsOn = siteState.wingsOn();
+                String stateBodyModel = siteState.bodyModel();
+                boolean guiWingsChanged = guiWingsOn != this.lastSyncedWingsOn || (guiWingsOn && !guiBodyModel.equals(this.lastSyncedBodyModel));
+                boolean stateWingsChanged = stateWingsOn != this.lastSyncedWingsOn || (stateWingsOn && !stateBodyModel.equals(this.lastSyncedBodyModel));
+                if (guiWingsChanged) {
+                    siteState.setWings(guiWingsOn, guiBodyModel);
+                    this.lastSyncedWingsOn = guiWingsOn;
+                    this.lastSyncedBodyModel = guiBodyModel;
+                } else if (stateWingsChanged) {
+                    this.wingsSetting.setSelected(wingsLabelFor(stateWingsOn, stateBodyModel));
+                    this.lastSyncedWingsOn = stateWingsOn;
+                    this.lastSyncedBodyModel = stateBodyModel;
+                }
+
+                boolean guiGoatOn = this.goatSetting.getValue();
+                boolean stateGoatOn = siteState.goatOn();
+                if (guiGoatOn != this.lastSyncedGoatOn) {
+                    siteState.setGoatOn(guiGoatOn);
+                    this.lastSyncedGoatOn = guiGoatOn;
+                } else if (stateGoatOn != this.lastSyncedGoatOn) {
+                    this.goatSetting.setValue(stateGoatOn);
+                    this.lastSyncedGoatOn = stateGoatOn;
+                }
+            } finally {
+                this.syncingState = false;
+            }
+        }
     }
 
     private static String headLabelFor(String head) {
@@ -333,6 +459,7 @@ extends Module {
     protected void onEnable() {
         this.nextConnectAttemptAt = 0L;
         this.nextPushAt = 0L;
+        this.syncFromSiteState();
     }
 
     @Override
@@ -343,7 +470,9 @@ extends Module {
         FeatheredWingsRenderer.reset();
         this.syncClient.disconnect("disabled");
         this.publishedUsername = "";
+        this.publishedHeadAccessory = "";
         this.publishedBodyModel = "";
+        this.publishedWings = false;
     }
 
     @EventHandler
@@ -356,43 +485,7 @@ extends Module {
             return;
         }
         // Two-way change-tracked sync between ClickGUI settings and CosmeticSiteState
-        CosmeticSiteState siteState = CosmeticSiteState.Companion.get();
-        String guiHead = headIdForLabel(this.headSetting.getValue());
-        String stateHead = siteState.headAccessory();
-        if (!guiHead.equals(this.lastSyncedHead)) {
-            siteState.setHeadAccessory(guiHead);
-            this.lastSyncedHead = guiHead;
-        } else if (!stateHead.equals(this.lastSyncedHead)) {
-            this.headSetting.setSelected(headLabelFor(stateHead));
-            this.lastSyncedHead = stateHead;
-        }
-
-        String targetWingsMode = this.wingsSetting.getValue();
-        boolean guiWingsOn = !targetWingsMode.equals("Выкл");
-        String guiBodyModel = bodyModelForLabel(targetWingsMode);
-        boolean stateWingsOn = siteState.wingsOn();
-        String stateBodyModel = siteState.bodyModel();
-        boolean guiWingsChanged = guiWingsOn != this.lastSyncedWingsOn || (guiWingsOn && !guiBodyModel.equals(this.lastSyncedBodyModel));
-        boolean stateWingsChanged = stateWingsOn != this.lastSyncedWingsOn || (stateWingsOn && !stateBodyModel.equals(this.lastSyncedBodyModel));
-        if (guiWingsChanged) {
-            siteState.setWings(guiWingsOn, guiBodyModel);
-            this.lastSyncedWingsOn = guiWingsOn;
-            this.lastSyncedBodyModel = guiBodyModel;
-        } else if (stateWingsChanged) {
-            this.wingsSetting.setSelected(wingsLabelFor(stateWingsOn, stateBodyModel));
-            this.lastSyncedWingsOn = stateWingsOn;
-            this.lastSyncedBodyModel = stateBodyModel;
-        }
-
-        boolean guiGoatOn = this.goatSetting.getValue();
-        boolean stateGoatOn = siteState.goatOn();
-        if (guiGoatOn != this.lastSyncedGoatOn) {
-            siteState.setGoatOn(guiGoatOn);
-            this.lastSyncedGoatOn = guiGoatOn;
-        } else if (stateGoatOn != this.lastSyncedGoatOn) {
-            this.goatSetting.setValue(stateGoatOn);
-            this.lastSyncedGoatOn = stateGoatOn;
-        }
+        this.syncTwoWayState();
 
         ClientPlayerEntity player = this.mc.player;
         if (player == null || this.mc.world == null) {

@@ -471,10 +471,8 @@ extends Module {
             return position.y;
         }
         ClientPlayerEntity player = clientPlayerEntity2;
-        BlockHitResult blockHitResult2 = level.raycast(new RaycastContext(position.add(0.0, 0.75, 0.0), position.add(0.0, -8.0, 0.0), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)player));
-        Intrinsics.checkNotNullExpressionValue((Object)blockHitResult2, (String)"clip(...)");
-        BlockHitResult hit = blockHitResult2;
-        return hit.getType() != HitResult.Type.MISS ? hit.getPos().y + 0.012 : position.y;
+        BlockHitResult hit = level.raycast(new RaycastContext(position.add(0.0, 0.75, 0.0), position.add(0.0, -8.0, 0.0), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)player));
+        return hit != null && hit.getType() != HitResult.Type.MISS ? hit.getPos().y + 0.012 : position.y;
     }
 
     private final Vec3d playerRenderPos(float partialTicks) {

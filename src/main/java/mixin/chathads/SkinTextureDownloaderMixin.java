@@ -35,10 +35,20 @@ public abstract class SkinTextureDownloaderMixin {
     @ModifyArg(method={"registerTexture"}, at=@At(value="INVOKE", target="Ljava/util/concurrent/CompletableFuture;supplyAsync(Ljava/util/function/Supplier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"))
     private static Supplier<?> chatheads$registerBlendedHeadTexture(Supplier<?> supplier, @Local(argsOnly=true) AssetInfo.TextureAsset texture, @Local(argsOnly=true) NativeImage image) {
         return () -> {
-            Identifier textureLocation = texture.texturePath();
-            if (textureLocation.getPath().startsWith("skins/")) {
-                MinecraftClient.getInstance().getTextureManager().registerTexture(ChatHeads.getBlendedHeadLocation(textureLocation), (AbstractTexture)new NativeImageBackedTexture(() -> "Chat Head of " + textureLocation.getPath(), ChatHeads.extractBlendedHead(image)));
-                ChatHeads.blendedHeadTextures.add(textureLocation);
+            try {
+                if (texture != null && image != null) {
+                    Identifier textureLocation = texture.texturePath();
+                    if (textureLocation != null && textureLocation.getPath().startsWith("skins/")) {
+                        NativeImage blended = ChatHeads.extractBlendedHead(image);
+                        if (blended != null) {
+                            MinecraftClient.getInstance().getTextureManager().registerTexture(ChatHeads.getBlendedHeadLocation(textureLocation), (AbstractTexture)new NativeImageBackedTexture(() -> "Chat Head of " + textureLocation.getPath(), blended));
+                            ChatHeads.blendedHeadTextures.add(textureLocation);
+                        }
+                    }
+                }
+            }
+            catch (Throwable ignored) {
+                // Never break vanilla skin registration if head blending fails.
             }
             return supplier.get();
         };

@@ -68,11 +68,11 @@ public final class CommandManager {
     @NotNull
     private final List<Command> commands = new CopyOnWriteArrayList();
     @NotNull
-    private String prefix = ".";
+    private volatile String prefix = ".";
     @Nullable
-    private Runnable onStateRefresh;
+    private volatile Runnable onStateRefresh;
     @Nullable
-    private static CommandManager instance;
+    private static volatile CommandManager instance;
 
     private CommandManager() {
         instance = this;
@@ -80,15 +80,17 @@ public final class CommandManager {
 
     @Protect(value=Level.CROWN)
     public final void init() {
-        String string;
-        JsonObject cfg = RepositoryStorage.readObject("prefix");
-        if (cfg.has("prefix")) {
-            String string2 = cfg.get("prefix").getAsString();
-            string = string2;
-            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"getAsString(...)");
-        } else {
-            string = ".";
+        String string = ".";
+        try {
+            JsonObject cfg = RepositoryStorage.readObject("prefix");
+            if (cfg.has("prefix") && cfg.get("prefix").isJsonPrimitive()) {
+                String parsed = cfg.get("prefix").getAsString();
+                if (parsed != null && !StringsKt.isBlank((CharSequence)parsed)) {
+                    string = parsed;
+                }
+            }
         }
+        catch (Throwable ignored) {}
         this.prefix = string;
         this.commands.clear();
         this.register(new HelpCommand());
@@ -109,11 +111,19 @@ public final class CommandManager {
     }
 
     public final boolean isClientCommand(@Nullable String input) {
-        if (input == null) return false;
-        if (input.startsWith(this.prefix)) return true;
-        String trimmed = input.startsWith("/") ? input.substring(1) : input;
-        String firstWord = trimmed.split(" ")[0];
-        return this.getCommand(firstWord) != null;
+        String p = this.prefix;
+        if (input == null || p == null || p.isEmpty() || !input.startsWith(p)) {
+            return false;
+        }
+        if (p.equals("/")) {
+            String rest = input.substring(1).trim();
+            if (rest.isEmpty()) {
+                return false;
+            }
+            String firstWord = rest.split("\\s+", 2)[0];
+            return this.getCommand(firstWord) != null;
+        }
+        return true;
     }
 
     @Nullable
@@ -305,12 +315,16 @@ public final class CommandManager {
         @JvmStatic
         @NotNull
         public final CommandManager get() {
-            if (instance == null) {
-                new CommandManager(null);
+            CommandManager current = instance;
+            if (current == null) {
+                synchronized (CommandManager.class) {
+                    current = instance;
+                    if (current == null) {
+                        current = new CommandManager(null);
+                    }
+                }
             }
-            CommandManager commandManager = instance;
-            Intrinsics.checkNotNull((Object)commandManager);
-            return commandManager;
+            return current;
         }
 
         @JvmStatic

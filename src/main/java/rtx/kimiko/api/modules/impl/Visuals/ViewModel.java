@@ -220,8 +220,10 @@ extends Module {
             this.grabPivotY = main ? this.mainPivotY : this.offPivotY;
             event.cancel();
         } else if (event.action == MouseButtonEvent.Action.RELEASE) {
-            this.holding = false;
-            this.save();
+            if (this.holding) {
+                this.holding = false;
+                this.save();
+            }
         }
     }
 
@@ -295,12 +297,14 @@ extends Module {
                 tx = this.grabOffsetX + (curX - this.grabCursorX) * k;
                 ty = this.grabOffsetY - (curY - this.grabCursorY) * k;
             }
-            if (main) {
-                this.mainTargetX = tx;
-                this.mainTargetY = ty;
-            } else {
-                this.offTargetX = tx;
-                this.offTargetY = ty;
+            if (Float.isFinite(tx) && Float.isFinite(ty)) {
+                if (main) {
+                    this.mainTargetX = tx;
+                    this.mainTargetY = ty;
+                } else {
+                    this.offTargetX = tx;
+                    this.offTargetY = ty;
+                }
             }
         }
         boolean snapMain = active && this.holding && this.activeHand == Hand.MAIN_HAND;
@@ -551,7 +555,7 @@ extends Module {
             catch (RuntimeException e) {
                 f = fallback;
             }
-            return f;
+            return Float.isFinite(f) ? f : fallback;
         }
 
         private final float clamp(float v, float min, float max) {

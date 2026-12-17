@@ -101,10 +101,15 @@ public final class PortalLiveClient {
         }
         this.manualClose = false;
         this.connecting.set(true);
-        java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
-        this.httpClient.newWebSocketBuilder()
-                .buildAsync(uri, (WebSocket.Listener)new SocketListener())
-                .whenComplete((webSocket, throwable) -> connect$lambda$0(this, webSocket, throwable));
+        try {
+            java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
+            recovery.privacy.NetworkPolicy.webSocket(this.httpClient.newWebSocketBuilder(), uri, (WebSocket.Listener)new SocketListener())
+                    .whenComplete((webSocket, throwable) -> connect$lambda$0(this, webSocket, throwable));
+        }
+        catch (Throwable t) {
+            this.connecting.set(false);
+            this.connected.set(false);
+        }
     }
 
     /*
@@ -273,43 +278,55 @@ public final class PortalLiveClient {
             return;
         }
         CompletableFuture<WebSocket> stage = null;
-        if (!this.pendingTexts.isEmpty()) {
-            this.sendingFrame = false;
-            stage = current.sendText(this.pendingTexts.pollFirst(), true);
-        } else if (!this.pendingVoice.isEmpty()) {
-            this.sendingFrame = false;
-            stage = current.sendBinary(ByteBuffer.wrap(this.pendingVoice.pollFirst()), true);
-        } else {
-            byte[] frame = this.pendingFrame;
-            if (frame != null) {
-                this.pendingFrame = null;
-                this.sendingFrame = true;
-                this.sendingStartedNs = System.nanoTime();
-                stage = current.sendBinary(ByteBuffer.wrap(frame), true);
+        try {
+            if (!this.pendingTexts.isEmpty()) {
+                this.sendingFrame = false;
+                stage = current.sendText(this.pendingTexts.pollFirst(), true);
+            } else if (!this.pendingVoice.isEmpty()) {
+                this.sendingFrame = false;
+                stage = current.sendBinary(ByteBuffer.wrap(this.pendingVoice.pollFirst()), true);
             } else {
-                return;
+                byte[] frame = this.pendingFrame;
+                if (frame != null) {
+                    this.pendingFrame = null;
+                    this.sendingFrame = true;
+                    this.sendingStartedNs = System.nanoTime();
+                    stage = current.sendBinary(ByteBuffer.wrap(frame), true);
+                } else {
+                    return;
+                }
             }
         }
-        this.sendInFlight = true;
-        if (stage != null) {
-            stage.whenComplete((ws, throwable) -> {
-                synchronized (this.sendLock) {
-                    if (this.sendingFrame) {
-                        double ms = (double)(System.nanoTime() - this.sendingStartedNs) / 1000000.0;
-                        this.sendMsEma = this.sendMsEma <= 0.0 ? ms : this.sendMsEma * 0.75 + ms * 0.25;
-                        this.sendingFrame = false;
-                    }
-                    this.sendInFlight = false;
-                    if (throwable == null) {
-                        this.pump();
-                    } else {
-                        this.pendingTexts.clear();
-                        this.pendingVoice.clear();
-                        this.pendingFrame = null;
-                    }
-                }
-            });
+        catch (Throwable t) {
+            this.sendingFrame = false;
+            this.sendInFlight = false;
+            this.pendingTexts.clear();
+            this.pendingVoice.clear();
+            this.pendingFrame = null;
+            return;
         }
+        if (stage == null) {
+            this.sendingFrame = false;
+            return;
+        }
+        this.sendInFlight = true;
+        stage.whenComplete((ws, throwable) -> {
+            synchronized (this.sendLock) {
+                if (this.sendingFrame) {
+                    double ms = (double)(System.nanoTime() - this.sendingStartedNs) / 1000000.0;
+                    this.sendMsEma = this.sendMsEma <= 0.0 ? ms : this.sendMsEma * 0.75 + ms * 0.25;
+                    this.sendingFrame = false;
+                }
+                this.sendInFlight = false;
+                if (throwable == null) {
+                    this.pump();
+                } else {
+                    this.pendingTexts.clear();
+                    this.pendingVoice.clear();
+                    this.pendingFrame = null;
+                }
+            }
+        });
     }
 
     private final void handleText(String raw) {
@@ -371,6 +388,12 @@ public final class PortalLiveClient {
             this$0.connecting.set(false);
             this$0.connected.set(false);
             this$0.socket = null;
+        } else if (this$0.manualClose && webSocket != null) {
+            try {
+                webSocket.sendClose(1000, "bye");
+            }
+            catch (Throwable ignored) {
+            }
         }
         return Unit.INSTANCE;
     }
@@ -396,6 +419,14 @@ public final class PortalLiveClient {
         @Override
         public void onOpen(@NotNull WebSocket webSocket) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
+            if (PortalLiveClient.this.manualClose) {
+                try {
+                    webSocket.sendClose(1000, "bye");
+                }
+                catch (Throwable ignored) {
+                }
+                return;
+            }
             PortalLiveClient.this.socket = webSocket;
             PortalLiveClient.this.connecting.set(false);
             PortalLiveClient.this.connected.set(true);
@@ -467,10 +498,12 @@ public final class PortalLiveClient {
         public CompletionStage<?> onClose(@NotNull WebSocket webSocket, int statusCode, @NotNull String reason) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
-            PortalLiveClient.this.connecting.set(false);
-            PortalLiveClient.this.connected.set(false);
-            PortalLiveClient.this.peerActiveVal = false;
-            PortalLiveClient.this.socket = null;
+            if (PortalLiveClient.this.socket == webSocket || PortalLiveClient.this.socket == null) {
+                PortalLiveClient.this.connecting.set(false);
+                PortalLiveClient.this.connected.set(false);
+                PortalLiveClient.this.peerActiveVal = false;
+                PortalLiveClient.this.socket = null;
+            }
             return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
         }
 
@@ -478,10 +511,12 @@ public final class PortalLiveClient {
         public void onError(@NotNull WebSocket webSocket, @NotNull Throwable error) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)error, (String)"error");
-            PortalLiveClient.this.connecting.set(false);
-            PortalLiveClient.this.connected.set(false);
-            PortalLiveClient.this.peerActiveVal = false;
-            PortalLiveClient.this.socket = null;
+            if (PortalLiveClient.this.socket == webSocket || PortalLiveClient.this.socket == null) {
+                PortalLiveClient.this.connecting.set(false);
+                PortalLiveClient.this.connected.set(false);
+                PortalLiveClient.this.peerActiveVal = false;
+                PortalLiveClient.this.socket = null;
+            }
         }
     }
 }

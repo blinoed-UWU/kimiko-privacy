@@ -167,7 +167,7 @@ public final class VoiceNote {
         int total = Math.max(0, ms) / 1000;
         String string = "%d:%02d";
         Object[] objectArray = new Object[]{total / 60, total % 60};
-        String string2 = String.format(string, Arrays.copyOf(objectArray, objectArray.length));
+        String string2 = String.format(java.util.Locale.ROOT, string, Arrays.copyOf(objectArray, objectArray.length));
         Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"format(...)");
         return string2;
     }

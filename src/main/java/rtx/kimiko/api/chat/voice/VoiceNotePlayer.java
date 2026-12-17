@@ -126,7 +126,10 @@ public final class VoiceNotePlayer {
     }
 
     private final void notice(String message) {
-        MinecraftClient.getInstance().execute(() -> VoiceNotePlayer.notice$lambda$0(message));
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null) {
+            mc.execute(() -> VoiceNotePlayer.notice$lambda$0(message));
+        }
     }
 
     private static final void notice$lambda$0(String $message) {
@@ -149,6 +152,8 @@ public final class VoiceNotePlayer {
         private volatile boolean stopped;
         private volatile int total;
         private volatile int played;
+        @Nullable
+        private volatile SourceDataLine activeLine;
 
         public Session(@NotNull String id, @NotNull String from) {
             Intrinsics.checkNotNullParameter((Object)id, (String)"id");
@@ -176,6 +181,18 @@ public final class VoiceNotePlayer {
 
         public final void stop() {
             this.stopped = true;
+            SourceDataLine l = this.activeLine;
+            if (l != null) {
+                try {
+                    l.stop();
+                } catch (Throwable ignored) {}
+                try {
+                    l.flush();
+                } catch (Throwable ignored) {}
+                try {
+                    l.close();
+                } catch (Throwable ignored) {}
+            }
             this.thread.interrupt();
         }
 
@@ -200,6 +217,9 @@ public final class VoiceNotePlayer {
             OpusDecoder decoder = null;
             try {
                 byte[] blob = VoiceNoteApi.download(this.id);
+                if (this.stopped) {
+                    return;
+                }
                 if (blob == null) {
                     INSTANCE.notice(I18n.tr("Голосовое недоступно"));
                     return;
@@ -215,7 +235,14 @@ public final class VoiceNotePlayer {
                 Line line2 = AudioSystem.getLine(info);
                 Intrinsics.checkNotNull((Object)line2, "null cannot be cast to non-null type javax.sound.sampled.SourceDataLine");
                 line = (SourceDataLine)line2;
+                this.activeLine = line;
+                if (this.stopped) {
+                    return;
+                }
                 line.open(MicCapture.FORMAT, MicCapture.FRAME_BYTES * 16);
+                if (this.stopped) {
+                    return;
+                }
                 line.start();
                 for (byte[] frame : frames) {
                     if (this.stopped) break;
@@ -232,10 +259,15 @@ public final class VoiceNotePlayer {
             } catch (Throwable ignored) {
             } finally {
                 this.stopped = true;
+                this.activeLine = null;
                 if (line != null) {
                     try {
                         line.stop();
+                    } catch (Throwable ignored) {}
+                    try {
                         line.flush();
+                    } catch (Throwable ignored) {}
+                    try {
                         line.close();
                     } catch (Throwable ignored) {}
                 }

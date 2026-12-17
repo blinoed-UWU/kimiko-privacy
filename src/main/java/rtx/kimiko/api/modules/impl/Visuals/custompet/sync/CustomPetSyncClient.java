@@ -113,10 +113,15 @@ public final class CustomPetSyncClient {
         }
         this.manualClose = false;
         this.connecting.set(true);
-        java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
-        this.httpClient.newWebSocketBuilder()
-                .buildAsync(uri, (WebSocket.Listener)new SocketListener())
-                .whenComplete((webSocket, throwable) -> connect$lambda$0(this, webSocket, throwable));
+        try {
+            java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
+            recovery.privacy.NetworkPolicy.webSocket(this.httpClient.newWebSocketBuilder(), uri, (WebSocket.Listener)new SocketListener())
+                    .whenComplete((webSocket, throwable) -> connect$lambda$0(this, webSocket, throwable));
+        }
+        catch (Throwable t) {
+            this.connecting.set(false);
+            this.connected.set(false);
+        }
     }
 
     public final synchronized void disconnect(@Nullable String reason) {
@@ -184,7 +189,12 @@ public final class CustomPetSyncClient {
         packet.addProperty("u", Boolean.valueOf(this.umbrella));
         packet.addProperty("b", Boolean.valueOf(this.airborne));
         packet.addProperty("s", (Number)this.animationSpeed);
-        current.sendText(this.gson.toJson((JsonElement)packet), true);
+        try {
+            current.sendText(this.gson.toJson((JsonElement)packet), true);
+        }
+        catch (Throwable ignored) {
+            // ignore transient send errors on closing socket
+        }
     }
 
     private final void handlePacket(String rawPacket) {
@@ -355,6 +365,16 @@ public final class CustomPetSyncClient {
             this$0.remoteStates.clear();
             return Unit.INSTANCE;
         }
+        if (this$0.manualClose) {
+            if (webSocket != null) {
+                try {
+                    webSocket.sendClose(1000, "closed");
+                }
+                catch (Throwable ignored) {
+                }
+            }
+            return Unit.INSTANCE;
+        }
         this$0.socket = webSocket;
         return Unit.INSTANCE;
     }
@@ -369,6 +389,14 @@ public final class CustomPetSyncClient {
         @Override
         public void onOpen(@NotNull WebSocket webSocket) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
+            if (CustomPetSyncClient.this.manualClose) {
+                try {
+                    webSocket.sendClose(1000, "closed");
+                }
+                catch (Throwable ignored) {
+                }
+                return;
+            }
             CustomPetSyncClient.this.socket = webSocket;
             CustomPetSyncClient.this.connecting.set(false);
             CustomPetSyncClient.this.connected.set(true);
@@ -408,10 +436,12 @@ public final class CustomPetSyncClient {
         public CompletionStage<?> onClose(@NotNull WebSocket webSocket, int statusCode, @NotNull String reason) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
-            CustomPetSyncClient.this.connecting.set(false);
-            CustomPetSyncClient.this.connected.set(false);
-            CustomPetSyncClient.this.socket = null;
-            CustomPetSyncClient.this.remoteStates.clear();
+            if (CustomPetSyncClient.this.socket == webSocket || CustomPetSyncClient.this.socket == null) {
+                CustomPetSyncClient.this.connecting.set(false);
+                CustomPetSyncClient.this.connected.set(false);
+                CustomPetSyncClient.this.socket = null;
+                CustomPetSyncClient.this.remoteStates.clear();
+            }
             return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
         }
 
@@ -419,11 +449,13 @@ public final class CustomPetSyncClient {
         public void onError(@NotNull WebSocket webSocket, @NotNull Throwable error) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)error, (String)"error");
-            CustomPetSyncClient.this.connecting.set(false);
-            CustomPetSyncClient.this.connected.set(false);
-            CustomPetSyncClient.this.socket = null;
-            if (!CustomPetSyncClient.this.manualClose) {
-                CustomPetSyncClient.this.remoteStates.clear();
+            if (CustomPetSyncClient.this.socket == webSocket || CustomPetSyncClient.this.socket == null) {
+                CustomPetSyncClient.this.connecting.set(false);
+                CustomPetSyncClient.this.connected.set(false);
+                CustomPetSyncClient.this.socket = null;
+                if (!CustomPetSyncClient.this.manualClose) {
+                    CustomPetSyncClient.this.remoteStates.clear();
+                }
             }
         }
     }

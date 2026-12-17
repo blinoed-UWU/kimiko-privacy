@@ -120,6 +120,12 @@ extends Module {
         super("Funtime Helper", "Показывает радиусы FunTime-предметов в руке.", Category.UTILS);
     }
 
+    @Override
+    protected void onDisable() {
+        this.smoothedPos = null;
+        this.simulationPoints.clear();
+    }
+
     @EventHandler
     private final void onWorldRender(WorldRenderEvent event) {
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;

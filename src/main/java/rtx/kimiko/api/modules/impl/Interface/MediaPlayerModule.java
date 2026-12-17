@@ -67,7 +67,8 @@ extends InterfaceComponentModule {
     public MediaPlayerModule() {
         super("Media Player", "Радио и глушилка рекламы в музыкальном плеере.");
         String[] stringArray = Radio.stationLabels();
-        this.station = (ModeSetting)this.register((Setting)new ModeSetting("Волна", "Станция на шкале приёмника: частота и название.", Radio.stationLabels()[0], Arrays.copyOf(stringArray, stringArray.length)).visibleWhen(() -> MediaPlayerModule.station$lambda$0(this)));
+        String defaultStation = stringArray.length > 0 ? stringArray[0] : "";
+        this.station = (ModeSetting)this.register((Setting)new ModeSetting("Волна", "Станция на шкале приёмника: частота и название.", defaultStation, Arrays.copyOf(stringArray, stringArray.length)).visibleWhen(() -> MediaPlayerModule.station$lambda$0(this)));
         this.radioVolume = (SliderSetting)this.register((Setting)new SliderSetting("Громкость радио", "Громкость радиопотока.").setValue(Radio.volume() * 100.0f).range(0, 100).increment(1).visible(() -> MediaPlayerModule.radioVolume$lambda$0(this)));
         this.appliedVolume = -1.0f;
     }
@@ -81,6 +82,9 @@ extends InterfaceComponentModule {
     protected void onDisable() {
         this.restoreVolume();
         Radio.stop();
+        this.appliedStation = null;
+        this.appliedVolume = -1.0f;
+        this.radioWasEnabled = null;
     }
 
     public final void releaseMute() {
@@ -96,15 +100,19 @@ extends InterfaceComponentModule {
         if (!event.isPre()) {
             return;
         }
-        if (!this.isEnabled() || !MediaPlayer.init()) {
+        if (!this.isEnabled()) {
             this.restoreVolume();
             if (Radio.isActive()) {
                 Radio.stop();
             }
             return;
         }
-        MediaPlayer.tick();
         this.tickRadio();
+        if (!MediaPlayer.init()) {
+            this.restoreVolume();
+            return;
+        }
+        MediaPlayer.tick();
         if (!this.muteAds.getValue()) {
             this.restoreVolume();
             return;
@@ -255,8 +263,11 @@ extends InterfaceComponentModule {
         }
 
         private final String stripDial(String label) {
+            if (label == null) {
+                return "";
+            }
             String string;
-            int separator = String.valueOf(label).indexOf((char)'\u00b7');
+            int separator = label.indexOf((char)'\u00b7');
             if (separator < 0) {
                 string = label;
             } else {

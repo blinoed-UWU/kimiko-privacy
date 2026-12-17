@@ -31,12 +31,15 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import kotlin.Metadata;
 import kotlin.collections.CollectionsKt;
 import kotlin.comparisons.ComparisonsKt;
@@ -78,7 +81,7 @@ public final class Radio {
     private static boolean paused;
     private static float volume;
     @Nullable
-    private static Runnable listener;
+    private static volatile Runnable listener;
     private static int cachedState;
     @NotNull
     private static String cachedTitle;
@@ -89,8 +92,13 @@ public final class Radio {
     private static long lastPoll;
     private static long autoSkipAt;
     @Nullable
-    private static List<RadioStation> availableCache;
-    private static long availableStamp;
+    private static volatile List<RadioStation> availableCache;
+    private static volatile long availableStamp;
+    private static final ExecutorService SAVE_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "kimiko-radio-config");
+        t.setDaemon(true);
+        return t;
+    });
 
     private Radio() {
     }
@@ -164,6 +172,9 @@ public final class Radio {
 
     @JvmStatic
     public static final void setVolume(float value) {
+        if (!Float.isFinite(value)) {
+            return;
+        }
         INSTANCE.load();
         volume = Math.max(0.0f, Math.min(1.0f, value));
         if (MediaNative.radioAvailable()) {
@@ -289,20 +300,34 @@ public final class Radio {
         if (position < 0) {
             RadioStation radioStation2 = station;
             float frequency = radioStation2 != null ? radioStation2.frequency() : 87.5f;
-            position = 0;
             int n2 = ((Collection)pool).size();
-            for (int i = 0; i < n2; ++i) {
-                boolean match = direction > 0 ? pool.get(i).frequency() > frequency : pool.get(i).frequency() < frequency;
-                if (!match) continue;
-                position = i;
-                break;
+            if (direction > 0) {
+                position = 0;
+                for (int i = 0; i < n2; ++i) {
+                    if (!(pool.get(i).frequency() > frequency)) continue;
+                    position = i;
+                    break;
+                }
+            } else {
+                position = n2 - 1;
+                for (int i = n2 - 1; i >= 0; --i) {
+                    if (!(pool.get(i).frequency() < frequency)) continue;
+                    position = i;
+                    break;
+                }
             }
-            Radio.select(STATIONS.indexOf(pool.get(position)));
+            int idx = STATIONS.indexOf(pool.get(position));
+            if (idx >= 0) {
+                Radio.select(idx);
+            }
             return;
         }
         int size = pool.size();
         int target = ((position + direction) % size + size) % size;
-        Radio.select(STATIONS.indexOf(pool.get(target)));
+        int idx = STATIONS.indexOf(pool.get(target));
+        if (idx >= 0) {
+            Radio.select(idx);
+        }
     }
 
     @JvmStatic
@@ -326,7 +351,8 @@ public final class Radio {
         if (!StringsKt.isBlank((CharSequence)cachedStation)) {
             return cachedStation;
         }
-        return station != null ? station.name() : "";
+        String name = station != null ? station.name() : null;
+        return name != null ? name : "";
     }
 
     @JvmStatic
@@ -366,16 +392,12 @@ public final class Radio {
         lastPoll = now;
         cachedState = MediaNative.nativeRadioState();
         String title = MediaNative.nativeRadioTitle();
-        String string2 = title;
-        if (string2 == null) {
-            string2 = cachedTitle = "";
-        }
+        cachedTitle = title != null ? title : "";
         if (!((charSequence = (CharSequence)(station = MediaNative.nativeRadioStation())) == null || StringsKt.isBlank((CharSequence)charSequence))) {
             cachedStation = station;
         }
-        if ((string = (error = MediaNative.nativeRadioError())) == null) {
-            string = cachedError = "";
-        }
+        error = MediaNative.nativeRadioError();
+        cachedError = error != null ? error : "";
         if (cachedState == 3) {
             autoSkipAt = 0L;
             return;
@@ -404,74 +426,76 @@ public final class Radio {
     }
 
     private final void load() {
-        block14: {
-            int i;
-            int n;
-            Path path2;
-            if (loaded) {
-                return;
-            }
-            loaded = true;
-            STATIONS.clear();
-            CollectionsKt.addAll((Collection)STATIONS, (Object[])BUILT_IN);
-            try {
-                path2 = this.file();
-                if (Files.isRegularFile(path2, new LinkOption[0])) {
-                    JsonObject entry;
-                    JsonArray array;
-                    JsonObject root = JsonParser.parseString((String)Files.readString(path2, StandardCharsets.UTF_8)).getAsJsonObject();
-                    if (root.has("volume")) {
-                        volume = Math.max(0.0f, Math.min(1.0f, root.get("volume").getAsFloat()));
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        STATIONS.clear();
+        CollectionsKt.addAll((Collection)STATIONS, (Object[])BUILT_IN);
+        String savedStationId = null;
+        try {
+            Path path2 = this.file();
+            if (Files.isRegularFile(path2, new LinkOption[0])) {
+                JsonElement parsed = JsonParser.parseString((String)Files.readString(path2, StandardCharsets.UTF_8));
+                if (parsed.isJsonObject()) {
+                    JsonObject root = parsed.getAsJsonObject();
+                    if (root.has("station") && root.get("station").isJsonPrimitive()) {
+                        savedStationId = root.get("station").getAsString();
                     }
-                    if (root.has("paused")) {
+                    if (root.has("volume") && root.get("volume").isJsonPrimitive()) {
+                        float savedVol = root.get("volume").getAsFloat();
+                        if (Float.isFinite(savedVol)) {
+                            volume = Math.max(0.0f, Math.min(1.0f, savedVol));
+                        }
+                    }
+                    if (root.has("paused") && root.get("paused").isJsonPrimitive()) {
                         paused = root.get("paused").getAsBoolean();
                     }
-                    if (root.has("stations")) {
-                        array = root.getAsJsonArray("stations");
-                        n = array.size();
-                        for (i = 0; i < n; ++i) {
-                            CharSequence charSequence;
-                            String url;
-                            entry = array.get(i).getAsJsonObject();
-                            String name = entry.has("name") ? entry.get("name").getAsString() : null;
-                            String string = url = entry.has("url") ? entry.get("url").getAsString() : null;
-                            if (name == null || (charSequence = (CharSequence)url) == null || StringsKt.isBlank((CharSequence)charSequence)) continue;
-                            String genre = entry.has("genre") ? entry.get("genre").getAsString() : "";
-                            float frequency = entry.has("frequency") ? entry.get("frequency").getAsFloat() : 116.0f + (float)i * 0.6f;
+                    if (root.has("stations") && root.get("stations").isJsonArray()) {
+                        JsonArray array = root.getAsJsonArray("stations");
+                        int n = array.size();
+                        for (int i = 0; i < n; ++i) {
+                            JsonElement el = array.get(i);
+                            if (el == null || !el.isJsonObject()) continue;
+                            JsonObject entry = el.getAsJsonObject();
+                            String name = entry.has("name") && !entry.get("name").isJsonNull() ? entry.get("name").getAsString() : null;
+                            String url = entry.has("url") && !entry.get("url").isJsonNull() ? entry.get("url").getAsString() : null;
+                            if (name == null || url == null || StringsKt.isBlank((CharSequence)url)) continue;
+                            String genre = entry.has("genre") && !entry.get("genre").isJsonNull() ? entry.get("genre").getAsString() : "";
+                            float frequency = entry.has("frequency") && !entry.get("frequency").isJsonNull() ? entry.get("frequency").getAsFloat() : 116.0f + (float)i * 0.6f;
                             STATIONS.add(new RadioStation("user:" + name, name, genre, url, frequency, true, false));
                         }
                     }
-                    if (root.has("checked")) {
-                        array = root.getAsJsonArray("checked");
-                        n = array.size();
-                        for (i = 0; i < n; ++i) {
-                            entry = array.get(i).getAsJsonObject();
-                            if (!entry.has("url")) continue;
-                            RadioScanner.restore(entry.get("url").getAsString(), entry.has("online") && entry.get("online").getAsBoolean(), entry.has("stamp") ? entry.get("stamp").getAsLong() : 0L);
+                    if (root.has("checked") && root.get("checked").isJsonArray()) {
+                        JsonArray array = root.getAsJsonArray("checked");
+                        int n = array.size();
+                        for (int i = 0; i < n; ++i) {
+                            JsonElement el = array.get(i);
+                            if (el == null || !el.isJsonObject()) continue;
+                            JsonObject entry = el.getAsJsonObject();
+                            if (!entry.has("url") || entry.get("url").isJsonNull()) continue;
+                            RadioScanner.restore(
+                                    entry.get("url").getAsString(),
+                                    entry.has("online") && !entry.get("online").isJsonNull() && entry.get("online").getAsBoolean(),
+                                    entry.has("stamp") && !entry.get("stamp").isJsonNull() ? entry.get("stamp").getAsLong() : 0L
+                            );
                         }
                     }
                 }
             }
-            catch (Throwable ignored) {
-                // empty catch block
-            }
-            if (STATIONS.size() > 1) {
-                STATIONS.sort(Comparator.comparingDouble(RadioStation::frequency));
-            }
-            try {
-                JsonObject root;
-                path2 = this.file();
-                if (!Files.isRegularFile(path2, new LinkOption[0]) || !(root = JsonParser.parseString((String)Files.readString(path2, StandardCharsets.UTF_8)).getAsJsonObject()).has("station")) break block14;
-                String id = root.get("station").getAsString();
-                n = ((Collection)STATIONS).size();
-                for (i = 0; i < n; ++i) {
-                    if (!Intrinsics.areEqual((Object)STATIONS.get(i).id(), (Object)id)) continue;
-                    index = i;
-                    break;
-                }
-            }
-            catch (Throwable throwable) {
-                // empty catch block
+        }
+        catch (Throwable ignored) {
+            // empty catch block
+        }
+        if (STATIONS.size() > 1) {
+            STATIONS.sort(Comparator.comparingDouble(RadioStation::frequency));
+        }
+        if (savedStationId != null) {
+            int n = ((Collection)STATIONS).size();
+            for (int i = 0; i < n; ++i) {
+                if (!Intrinsics.areEqual((Object)STATIONS.get(i).id(), (Object)savedStationId)) continue;
+                index = i;
+                break;
             }
         }
         RadioScanner.scan((Iterable<RadioStation>)STATIONS, false);
@@ -487,16 +511,24 @@ public final class Radio {
 
     private final void save() {
         String json = this.payload();
-        Thread thread = new Thread(() -> Radio.save$lambda$0(json), "kimiko-radio-config");
-        thread.setDaemon(true);
-        thread.start();
+        SAVE_EXECUTOR.execute(() -> Radio.save$lambda$0(json));
     }
 
-    private final void write(String json) {
+    private final synchronized void write(String json) {
         try {
             Path path = this.file();
-            Files.createDirectories(path.getParent(), new FileAttribute[0]);
-            Files.writeString(path, (CharSequence)json, StandardCharsets.UTF_8, new OpenOption[0]);
+            Path parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent, new FileAttribute[0]);
+            }
+            Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
+            Files.writeString(tmp, (CharSequence)json, StandardCharsets.UTF_8, new OpenOption[0]);
+            try {
+                Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            }
+            catch (Exception e) {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
         catch (Throwable throwable) {
             // empty catch block

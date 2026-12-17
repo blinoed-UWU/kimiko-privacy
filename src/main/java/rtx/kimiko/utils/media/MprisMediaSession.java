@@ -1,6 +1,8 @@
 package rtx.kimiko.utils.media;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,6 +17,7 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import recovery.privacy.NetworkPolicy;
 
 /**
  * Recode by ShadowTLS: MPRIS media session support for Linux.
@@ -62,6 +65,10 @@ public final class MprisMediaSession {
     // другие плееры — как int64; ловим оба варианта.
     private static final Pattern LINE_INT_VAL = Pattern.compile("^\\s*variant\\s+(?:u)?int64\\s+(-?\\d+)\\s*$");
     private static final Pattern LINE_OBJ_VAL = Pattern.compile("^\\s*variant\\s+objectpath\\s+\"(.*)\"\\s*$");
+    private static final HttpClient ART_HTTP = NetworkPolicy.redirects(
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)),
+            HttpClient.Redirect.NORMAL
+    ).build();
 
     private static volatile boolean detected;
     private static volatile String backend; // "playerctl" | "dbus" | null
@@ -139,7 +146,7 @@ public final class MprisMediaSession {
         lastPollMs = now;
         Track t = "playerctl".equals(backend) ? pollPlayerctl() : pollDbus();
         lastTrack = t;
-        lastTrackStamp = now;
+        lastTrackStamp = System.currentTimeMillis();
         return t;
     }
 
@@ -188,21 +195,23 @@ public final class MprisMediaSession {
     }
 
     private static Track pollDbus() {
-        if (player == null) {
-            player = pickPlayer();
-            if (player == null) {
+        String p = player;
+        if (p == null) {
+            p = pickPlayer();
+            player = p;
+            if (p == null) {
                 return null;
             }
         }
         String out = exec(2500, "dbus-send", "--session", "--print-reply",
-                "--dest=" + player, "/org/mpris/MediaPlayer2",
+                "--dest=" + p, "/org/mpris/MediaPlayer2",
                 "org.freedesktop.DBus.Properties.GetAll",
                 "string:org.mpris.MediaPlayer2.Player");
         if (out == null) {
             player = null; // player vanished, relist next poll
             return null;
         }
-        return parseDbusReply(out);
+        return parseDbusReply(out, p);
     }
 
     private static String pickPlayer() {
@@ -229,7 +238,7 @@ public final class MprisMediaSession {
      * Parses the (line-oriented) output of
      * dbus-send --print-reply ... Properties.GetAll string:org.mpris.MediaPlayer2.Player
      */
-    private static Track parseDbusReply(String reply) {
+    private static Track parseDbusReply(String reply, String busName) {
         String title = null;
         String album = null;
         String artUrl = null;
@@ -306,13 +315,16 @@ public final class MprisMediaSession {
             }
             Matcher intVal = LINE_INT_VAL.matcher(line);
             if (intVal.find()) {
-                long v = Long.parseLong(intVal.group(1));
-                if (inMetadata) {
-                    if (metaKey != null && metaKey.equals("mpris:length")) {
-                        durationUs = v;
+                try {
+                    long v = Long.parseLong(intVal.group(1));
+                    if (inMetadata) {
+                        if (metaKey != null && metaKey.equals("mpris:length")) {
+                            durationUs = v;
+                        }
+                    } else if (topKey != null && topKey.equals("Position")) {
+                        positionUs = v;
                     }
-                } else if (topKey != null && topKey.equals("Position")) {
-                    positionUs = v;
+                } catch (NumberFormatException ignored) {
                 }
                 continue;
             }
@@ -346,8 +358,10 @@ public final class MprisMediaSession {
         long pos = positionUs == null ? 0L : positionUs / 1000L;
         long dur = durationUs == null ? 0L : durationUs / 1000L;
         String artist = String.join(", ", artists);
-        String source = player == null ? ""
-                : player.substring("org.mpris.MediaPlayer2.".length());
+        String prefix = "org.mpris.MediaPlayer2.";
+        String source = busName != null && busName.startsWith(prefix)
+                ? busName.substring(prefix.length())
+                : (busName == null ? "" : busName);
         return new Track(title, artist, album, source, artUrl, trackId, dur, pos, playing);
     }
 
@@ -384,10 +398,11 @@ public final class MprisMediaSession {
             return exec(2500, "playerctl", "position", String.format(Locale.ROOT, "%.3f", ms / 1000.0)) != null;
         }
         Track t = lastTrack;
-        if (player == null || t == null || t.trackId.isBlank()) {
+        String p = player;
+        if (p == null || t == null || t.trackId.isBlank()) {
             return false;
         }
-        return exec(2500, "dbus-send", "--session", "--print-reply", "--dest=" + player,
+        return exec(2500, "dbus-send", "--session", "--print-reply", "--dest=" + p,
                 "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player.SetPosition",
                 "objpath:" + t.trackId, "int64:" + (ms * 1000L)) != null;
     }
@@ -401,7 +416,11 @@ public final class MprisMediaSession {
                     + (deltaMs >= 0 ? "+" : "-");
             return exec(2500, "playerctl", "position", offset) != null;
         }
-        return exec(2500, "dbus-send", "--session", "--print-reply", "--dest=" + player,
+        String p = player;
+        if (p == null) {
+            return false;
+        }
+        return exec(2500, "dbus-send", "--session", "--print-reply", "--dest=" + p,
                 "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player.Seek",
                 "int64:" + (deltaMs * 1000L)) != null;
     }
@@ -413,10 +432,11 @@ public final class MprisMediaSession {
         if ("playerctl".equals(backend)) {
             return exec(2500, "playerctl", playerctlArg) != null;
         }
-        if (player == null) {
+        String p = player;
+        if (p == null) {
             return false;
         }
-        return exec(2500, "dbus-send", "--session", "--print-reply", "--dest=" + player,
+        return exec(2500, "dbus-send", "--session", "--print-reply", "--dest=" + p,
                 "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player." + dbusMethod) != null;
     }
 
@@ -431,23 +451,22 @@ public final class MprisMediaSession {
         String url = t.artUrl.trim();
         try {
             if (url.startsWith("file://")) {
-                Path path = Path.of(URI.create(url).getPath());
+                URI uri = URI.create(url);
+                Path path = uri.getQuery() == null && uri.getFragment() == null
+                        ? Path.of(uri)
+                        : Path.of(uri.getPath());
                 if (Files.isRegularFile(path) && Files.size(path) <= 4L << 20) {
                     return Files.readAllBytes(path);
                 }
                 return null;
             }
             if (url.startsWith("http://") || url.startsWith("https://")) {
-                HttpClient client = HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(3))
-                        .followRedirects(HttpClient.Redirect.NORMAL)
-                        .build();
                 HttpRequest request = HttpRequest.newBuilder()
                         .uri(URI.create(url))
                         .timeout(Duration.ofSeconds(4))
                         .GET()
                         .build();
-                HttpResponse<byte[]> resp = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> resp = NetworkPolicy.send(ART_HTTP, request, HttpResponse.BodyHandlers.ofByteArray());
                 if (resp.statusCode() == 200) {
                     byte[] body = resp.body();
                     if (body != null && body.length > 0 && body.length <= 4L << 20) {
@@ -468,30 +487,50 @@ public final class MprisMediaSession {
         Process p = null;
         try {
             ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
             p = pb.start();
+            try {
+                p.getOutputStream().close();
+            } catch (Throwable ignored) {
+            }
             final Process proc = p;
-            Thread errDrain = new Thread(() -> {
-                try {
-                    proc.getErrorStream().readAllBytes();
+            final ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
+            Thread outReader = new Thread(() -> {
+                try (InputStream in = proc.getInputStream()) {
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        int remaining = (1 << 20) - outBuf.size();
+                        if (remaining > 0) {
+                            outBuf.write(buf, 0, Math.min(n, remaining));
+                        }
+                    }
                 } catch (Throwable ignored) {
                 }
-            }, "kimiko-mpris-stderr");
-            errDrain.setDaemon(true);
-            errDrain.start();
+            }, "kimiko-mpris-stdout");
+            outReader.setDaemon(true);
+            outReader.start();
             if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
                 p.destroyForcibly();
                 return null;
             }
+            outReader.join(500L);
             if (p.exitValue() != 0) {
                 return null;
             }
-            byte[] out = p.getInputStream().readAllBytes();
-            return new String(out, StandardCharsets.UTF_8);
+            return outBuf.toString(StandardCharsets.UTF_8);
         } catch (Throwable t) {
-            if (p != null) {
-                p.destroyForcibly();
-            }
             return null;
+        } finally {
+            if (p != null) {
+                try {
+                    p.getInputStream().close();
+                } catch (Throwable ignored) {
+                }
+                if (p.isAlive()) {
+                    p.destroyForcibly();
+                }
+            }
         }
     }
 
@@ -509,6 +548,12 @@ public final class MprisMediaSession {
         }
         try {
             double v = Double.parseDouble(s);
+            if (!Double.isFinite(v) || v <= 0.0) {
+                return 0L;
+            }
+            if (s.contains(".")) {
+                return (long) (v * 1000.0); // fractional seconds -> ms
+            }
             if (v > 10000.0) {
                 return (long) (v / 1000.0); // microseconds -> ms
             }

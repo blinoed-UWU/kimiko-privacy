@@ -54,6 +54,7 @@ implements MicCapture.Listener {
     private static final float[] levels = new float[3000];
     private static volatile boolean recording;
     private static volatile boolean uploading;
+    private static volatile boolean limitTriggered;
     private static volatile long startedAt;
     private static volatile int levelCount;
     private static volatile float smoothLevel;
@@ -163,9 +164,11 @@ implements MicCapture.Listener {
             levelCount = 0;
             smoothLevel = 0.0f;
             lastError = null;
+            limitTriggered = false;
             startedAt = System.currentTimeMillis();
             recording = true;
         }
+        VoiceNotePlayer.stop();
         PartyVoice.INSTANCE.setSuspended(true);
         MicCapture.subscribe(INSTANCE);
         return true;
@@ -174,6 +177,11 @@ implements MicCapture.Listener {
     @JvmStatic
     public static final void cancel() {
         INSTANCE.detach();
+        synchronized (lock) {
+            frames.clear();
+            levelCount = 0;
+            limitTriggered = false;
+        }
     }
 
     /*
@@ -194,6 +202,11 @@ implements MicCapture.Listener {
             waveform.element = VoiceNote.resample(fArray, 26);
             frames.clear();
             levelCount = 0;
+            limitTriggered = false;
+            int durationMsCheck = ((List)captured).size() * 20;
+            if (durationMsCheck >= 500) {
+                uploading = true;
+            }
         }
         int durationMs = ((List)captured).size() * 20;
         if (durationMs < 500) {
@@ -202,10 +215,10 @@ implements MicCapture.Listener {
         }
         byte[] blob = VoiceNote.pack(captured);
         if (blob.length == 0 || blob.length > 1500000) {
+            uploading = false;
             INSTANCE.notice(I18n.tr("Голосовое не удалось подготовить"));
             return;
         }
-        uploading = true;
         Thread worker = new Thread(() -> VoiceNoteRecorder.finish$lambda$1(blob, durationMs, waveform), "kimiko-voice-note-upload");
         worker.setDaemon(true);
         worker.start();
@@ -298,13 +311,11 @@ implements MicCapture.Listener {
                 }
                 Agc currentAgc = agc;
                 if (agcEnabled && currentAgc != null) {
-                    Object object2;
                     try {
                         currentAgc.setIncrement(speechProb >= 0.95f ? 12 : 0);
-                        object2 = currentAgc.agc(samples);
+                        currentAgc.agc(samples);
                     }
                     catch (Throwable ignored) {
-// object2 = Unit.INSTANCE;
                     }
                 } else {
                     VoiceNote.applyGain(samples, inputGain);
@@ -318,11 +329,17 @@ implements MicCapture.Listener {
                         VoiceNoteRecorder.levels[n] = INSTANCE.peakOf(samples);
                     }
                 }
-                full = frames.size() >= 3000;
+                if (frames.size() >= 3000 && !limitTriggered) {
+                    limitTriggered = true;
+                    full = true;
+                }
             }
             catch (Throwable t) {
-                lastError = String.valueOf(t.getMessage());
-                full = true;
+                lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+                if (!limitTriggered) {
+                    limitTriggered = true;
+                    full = true;
+                }
             }
             Unit unit = Unit.INSTANCE;
         }
@@ -337,7 +354,7 @@ implements MicCapture.Listener {
     private final float peakOf(short[] samples) {
         int peak = 0;
         for (short s : samples) {
-            int v = Math.abs(s);
+            int v = Math.abs((int)s);
             if (v <= peak) continue;
             peak = v;
         }
@@ -345,7 +362,10 @@ implements MicCapture.Listener {
     }
 
     private final void notice(String message) {
-        MinecraftClient.getInstance().execute(() -> VoiceNoteRecorder.notice$lambda$0(message));
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null) {
+            mc.execute(() -> VoiceNoteRecorder.notice$lambda$0(message));
+        }
     }
 
     private final Denoiser createDenoiser() {
@@ -371,16 +391,19 @@ implements MicCapture.Listener {
     }
 
     private final OpusEncoder createEncoder() {
-        OpusEncoder opusEncoder;
         try {
             NativeOpusEncoderImpl enc = new NativeOpusEncoderImpl(48000, 1, de.maxhenkel.opus4j.OpusEncoder.Application.AUDIO);
             enc.setMaxPayloadSize(1275);
-            opusEncoder = enc;
+            return enc;
         }
         catch (Throwable t) {
-            opusEncoder = new JavaOpusEncoderImpl(48000, 960, 1275, de.maxhenkel.opus4j.OpusEncoder.Application.AUDIO);
+            try {
+                return new JavaOpusEncoderImpl(48000, 960, 1275, de.maxhenkel.opus4j.OpusEncoder.Application.AUDIO);
+            }
+            catch (Throwable fallbackErr) {
+                return null;
+            }
         }
-        return opusEncoder;
     }
 
     /*

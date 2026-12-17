@@ -154,57 +154,61 @@ public final class CodeArea {
         float textX = x + gutterW + 4.0f;
         this.clampScroll(h);
         Render2D.pushScissor(graphics, x, y, w, h);
-        int first = Math.max(0, (int)Math.floor(this.scrollY / 6.4f));
-        int last = Math.min(this.lines.size() - 1, (int)Math.ceil((this.scrollY + h) / 6.4f));
-        boolean hasSel = this.hasSelection();
-        int[] sel = this.selectionOrdered();
-        boolean inBlockComment = this.blockCommentStateAt(first);
-        int i = first;
-        if (i <= last) {
-            while (true) {
-                float lineY = y + 3.0f + (float)i * 6.4f - this.scrollY;
-                String line = this.lines.get(i).toString();
-                if (hasSel && i >= sel[0] && i <= sel[2]) {
-                    int to;
-                    int from = i == sel[0] ? sel[1] : 0;
-                    int n = to = i == sel[2] ? sel[3] : line.length();
-                    if (to > from || from == 0 && to == 0 && i < sel[2]) {
-                        String string = line.substring(0, Math.min(from, line.length()));
-                        Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
-                        float sx = textX + CodeArea.Companion.width(string) - this.scrollX;
-                        String string2 = line.substring(0, Math.min(to, line.length()));
-                        Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"substring(...)");
-                        float ex = textX + CodeArea.Companion.width(string2) - this.scrollX;
-                        if (i < sel[2] && to >= line.length()) {
-                            ex += 3.0f;
+        try {
+            int first = Math.max(0, (int)Math.floor(this.scrollY / 6.4f));
+            int last = Math.min(this.lines.size() - 1, (int)Math.ceil((this.scrollY + h) / 6.4f));
+            boolean hasSel = this.hasSelection();
+            int[] sel = this.selectionOrdered();
+            boolean inBlockComment = this.blockCommentStateAt(first);
+            int i = first;
+            if (i <= last) {
+                while (true) {
+                    float lineY = y + 3.0f + (float)i * 6.4f - this.scrollY;
+                    String line = this.lines.get(i).toString();
+                    if (hasSel && i >= sel[0] && i <= sel[2]) {
+                        int to;
+                        int from = i == sel[0] ? sel[1] : 0;
+                        int n = to = i == sel[2] ? sel[3] : line.length();
+                        if (to > from || from == 0 && to == 0 && i < sel[2]) {
+                            String string = line.substring(0, Math.min(from, line.length()));
+                            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"substring(...)");
+                            float sx = textX + CodeArea.Companion.width(string) - this.scrollX;
+                            String string2 = line.substring(0, Math.min(to, line.length()));
+                            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"substring(...)");
+                            float ex = textX + CodeArea.Companion.width(string2) - this.scrollX;
+                            if (i < sel[2] && to >= line.length()) {
+                                ex += 3.0f;
+                            }
+                            Render2D.rect(sx, lineY - 0.8f, Math.max(1.0f, ex - sx), 6.4f, 0.0f, ClientAccent.accentFillAt(60.0f * alpha, sx, lineY));
                         }
-                        Render2D.rect(sx, lineY - 0.8f, Math.max(1.0f, ex - sx), 6.4f, 0.0f, ClientAccent.accentFillAt(60.0f * alpha, sx, lineY));
                     }
+                    int lineColor = i == this.caretLine && this.focused ? CodeArea.Companion.color(255, 255, 255, 120, alpha) : CodeArea.Companion.color(255, 255, 255, 55, alpha);
+                    String num = String.valueOf(i + 1);
+                    float numW = FONT.width(num, 3.8f);
+                    FONT.draw(num, x + gutterW - 3.0f - numW, lineY + 0.7f, 3.8f, lineColor);
+                    inBlockComment = this.drawHighlighted(line, textX - this.scrollX, lineY, alpha, inBlockComment);
+                    if (i == last) break;
+                    ++i;
                 }
-                int lineColor = i == this.caretLine && this.focused ? CodeArea.Companion.color(255, 255, 255, 120, alpha) : CodeArea.Companion.color(255, 255, 255, 55, alpha);
-                String num = String.valueOf(i + 1);
-                float numW = FONT.width(num, 3.8f);
-                FONT.draw(num, x + gutterW - 3.0f - numW, lineY + 0.7f, 3.8f, lineColor);
-                inBlockComment = this.drawHighlighted(line, textX - this.scrollX, lineY, alpha, inBlockComment);
-                if (i == last) break;
-                ++i;
+            }
+            if (this.focused) {
+                i = this.caretLine;
+                boolean bl = first <= i ? i <= last : false;
+                if (bl && System.currentTimeMillis() / 500L % 2L == 0L) {
+                    String string = this.lines.get(this.caretLine).toString();
+                    Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
+                    String line = string;
+                    String string3 = line.substring(0, Math.min(this.caretCol, line.length()));
+                    Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"substring(...)");
+                    float cx = textX + CodeArea.Companion.width(string3) - this.scrollX;
+                    float cy = y + 3.0f + (float)this.caretLine * 6.4f - this.scrollY;
+                    Render2D.rect(cx, cy - 0.5f, 0.7f, 5.6f, 0.0f, ClientAccent.accentBrightAt(230.0f * alpha, cx, cy));
+                }
             }
         }
-        if (this.focused) {
-            i = this.caretLine;
-            boolean bl = first <= i ? i <= last : false;
-            if (bl && System.currentTimeMillis() / 500L % 2L == 0L) {
-                String string = this.lines.get(this.caretLine).toString();
-                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
-                String line = string;
-                String string3 = line.substring(0, Math.min(this.caretCol, line.length()));
-                Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"substring(...)");
-                float cx = textX + CodeArea.Companion.width(string3) - this.scrollX;
-                float cy = y + 3.0f + (float)this.caretLine * 6.4f - this.scrollY;
-                Render2D.rect(cx, cy - 0.5f, 0.7f, 5.6f, 0.0f, ClientAccent.accentBrightAt(230.0f * alpha, cx, cy));
-            }
+        finally {
+            Render2D.popScissor(graphics);
         }
-        Render2D.popScissor(graphics);
         float contentH = (float)this.lines.size() * 6.4f + 6.0f;
         if (contentH > h) {
             float trackH = h - 4.0f;
@@ -575,7 +579,7 @@ public final class CodeArea {
         if (this.hasSelection()) {
             this.deleteSelection();
         }
-        String[] parts = text.split("\n");
+        String[] parts = text.split("\n", -1);
         StringBuilder line = this.lines.get(this.caretLine);
         String tail = line.substring(Math.min(this.caretCol, line.length()));
         line.setLength(Math.min(this.caretCol, line.length()));

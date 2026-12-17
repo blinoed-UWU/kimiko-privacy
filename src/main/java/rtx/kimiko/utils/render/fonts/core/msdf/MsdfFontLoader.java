@@ -79,11 +79,18 @@ public final class MsdfFontLoader {
         Identifier identifier3 = Identifier.of((String)Kimiko.Companion.namespace(), (String)(basePath + ".png"));
         Intrinsics.checkNotNullExpressionValue((Object)identifier3, (String)"fromNamespaceAndPath(...)");
         Identifier pngId = identifier3;
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        Identifier textureId = null;
-        textureId = pngId;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.getResourceManager() == null || mc.getTextureManager() == null) {
+            return null;
+        }
+        Optional optional = mc.getResourceManager().getResource(jsonId);
+        Intrinsics.checkNotNullExpressionValue((Object)optional, (String)"getResource(...)");
+        Optional resource = optional;
+        if (resource.isEmpty()) {
+            LOGGER.warn("[MSDF] Layout JSON not found: {}", (Object)jsonId);
+            return null;
+        }
+        Identifier textureId = pngId;
         MsdfAtlasPack.Placement placement = null;
         if (MsdfAtlasPack.contains(basePath)) {
             placement = MsdfAtlasPack.placement(basePath);
@@ -103,13 +110,6 @@ public final class MsdfFontLoader {
                 return null;
             }
         }
-        Optional optional = mc.getResourceManager().getResource(jsonId);
-        Intrinsics.checkNotNullExpressionValue((Object)optional, (String)"getResource(...)");
-        Optional resource = optional;
-        if (resource.isEmpty()) {
-            LOGGER.warn("[MSDF] Layout JSON not found: {}", (Object)jsonId);
-            return null;
-        }
         try {
             Closeable closeable = ((Resource)resource.get()).getReader();
             Throwable throwable = null;
@@ -120,6 +120,10 @@ public final class MsdfFontLoader {
                 JsonObject atlas = root.getAsJsonObject("atlas");
                 int atlasW = atlas.get("width").getAsInt();
                 int atlasH = atlas.get("height").getAsInt();
+                if (atlasW <= 0 || atlasH <= 0) {
+                    LOGGER.warn("[MSDF] Invalid atlas dimensions {}x{} in {}", atlasW, atlasH, jsonId);
+                    return null;
+                }
                 JsonObject metrics = root.getAsJsonObject("metrics");
                 float lineHeight = metrics.get("lineHeight").getAsFloat();
                 float ascender = metrics.get("ascender").getAsFloat();
@@ -184,7 +188,9 @@ public final class MsdfFontLoader {
                 }
                 Object[] objectArray = new Object[]{basePath, glyphs.size(), atlasW, atlasH};
                 LOGGER.info("[MSDF] Loaded font {} ({} glyphs, {}x{} atlas)", objectArray);
-                MsdfFont msdfFont = new MsdfFont(textureId, atlasW, atlasH, lineHeight, ascender, descender, glyphs, (Long2FloatMap)kerning);
+                int storedW = placement != null ? placement.packedWidth() : atlasW;
+                int storedH = placement != null ? placement.packedHeight() : atlasH;
+                MsdfFont msdfFont = new MsdfFont(textureId, storedW, storedH, lineHeight, ascender, descender, glyphs, (Long2FloatMap)kerning);
                 return msdfFont;
             }
             catch (Throwable throwable2) {

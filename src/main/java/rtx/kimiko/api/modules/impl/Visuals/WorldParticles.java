@@ -145,6 +145,7 @@ extends Module {
     @NotNull
     private final DashLineRenderer dashRenderer;
     private long lastFrameNanos;
+    private ClientWorld lastWorld;
     @NotNull
     private static final String MODE_PARTICLES = "Частицы";
     @NotNull
@@ -229,6 +230,7 @@ extends Module {
         this.particles.clear();
         this.dashField.clear();
         this.lastFrameNanos = 0L;
+        this.lastWorld = null;
     }
 
     @Override
@@ -236,13 +238,25 @@ extends Module {
         this.particles.clear();
         this.dashField.clear();
         this.lastFrameNanos = 0L;
+        this.lastWorld = null;
     }
 
     @EventHandler
     private final void onTick(TickEvent event) {
         if (this.mode.is(MODE_DASH)) {
-            if (event.isPre() && !((Collection)this.particles).isEmpty()) {
-                this.particles.clear();
+            if (event.isPre()) {
+                if (!((Collection)this.particles).isEmpty()) {
+                    this.particles.clear();
+                }
+                if (this.mc.world == null || this.mc.player == null) {
+                    this.dashField.clear();
+                    this.lastFrameNanos = 0L;
+                    this.lastWorld = null;
+                } else if (this.lastWorld != this.mc.world) {
+                    this.dashField.clear();
+                    this.lastFrameNanos = 0L;
+                    this.lastWorld = this.mc.world;
+                }
             }
             return;
         }
@@ -256,7 +270,14 @@ extends Module {
                 return;
             }
             this.particles.clear();
+            this.lastWorld = null;
             return;
+        }
+        if (this.lastWorld != level) {
+            this.particles.clear();
+            this.dashField.clear();
+            this.lastFrameNanos = 0L;
+            this.lastWorld = level;
         }
         long now = System.currentTimeMillis();
         this.particles.removeIf(p -> p.isDead(now));
@@ -334,10 +355,24 @@ extends Module {
     private final void onWorldRender(WorldRenderEvent event) {
         Camera camera2;
         if (!this.isVisuallyActive() || this.mc.world == null || this.mc.player == null || this.mc.gameRenderer == null) {
+            if (this.mc.world == null || this.mc.player == null) {
+                this.particles.clear();
+                this.dashField.clear();
+                this.lastWorld = null;
+            }
             this.lastFrameNanos = 0L;
             return;
         }
+        if (this.lastWorld != this.mc.world) {
+            this.particles.clear();
+            this.dashField.clear();
+            this.lastFrameNanos = 0L;
+            this.lastWorld = this.mc.world;
+        }
         if (this.mode.is(MODE_DASH)) {
+            if (event.isPortalPass()) {
+                return;
+            }
             this.renderDashLines(event);
             return;
         }

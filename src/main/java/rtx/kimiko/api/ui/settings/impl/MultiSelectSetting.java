@@ -130,9 +130,7 @@ implements Setting {
         float dropW = maxTextW + 13.4f + 3.4f;
         float dropH = 1.7f + (float)options.size() * 13.3f;
         float dropY = RenderHelper.overlayY(y, dropH);
-        String lbl = this.label();
-        float lblW = Fonts.MEDIUM.width(lbl, 6.0f) + (float)10;
-        float dropX = x + w - lblW - (float)4 + lblW - dropW;
+        float dropX = Math.max(5.0f, Math.min(Math.max(5.0f, Position.Companion.screenWidth() - 5.0f - dropW), x + w - 4.0f - dropW));
         RenderHelper.drawDropBackground(dropX, dropY, dropW, dropH, dAlpha);
         float popupR = RectUtil.clientWindowRadius(2.0f, dropW, dropH);
         float edgeR = Math.min(Math.max(2.5f, popupR - 1.7f), 5.8f);
@@ -153,14 +151,16 @@ implements Setting {
             float chipTopR = i == 0 ? edgeR : 2.5f;
             float f = chipBottomR = i == options.size() - 1 ? edgeR : 2.5f;
             if (hover > 0.01f) {
-                Render2D.rect(chipX, itemY, chipW, 11.6f, chipTopR, chipTopR, chipBottomR, chipBottomR, new Color(255, 255, 255, (int)((float)24 * hover * dAlpha)).getRGB());
+                int hoverAlpha = Math.max(0, Math.min(255, Math.round(24.0f * hover * dAlpha)));
+                Render2D.rect(chipX, itemY, chipW, 11.6f, chipTopR, chipTopR, chipBottomR, chipBottomR, new Color(255, 255, 255, hoverAlpha).getRGB());
             }
             if (sel > 0.01f) {
                 AccentGradient.fillHorizontal(chipX, itemY, chipW, 11.6f, chipTopR, chipTopR, chipBottomR, chipBottomR, (float)220 * sel * dAlpha);
             }
             float baseAlpha = 145.0f + 50.0f * hover;
             float textAlpha = baseAlpha + (235.0f - baseAlpha) * sel;
-            int textColor = new Color(255, 255, 255, (int)(textAlpha * dAlpha)).getRGB();
+            int clampedAlpha = Math.max(0, Math.min(255, Math.round(textAlpha * dAlpha)));
+            int textColor = new Color(255, 255, 255, clampedAlpha).getRGB();
             String optLabel = this.backend.getDisplayOption(opt);
             float textW = Fonts.MEDIUM.width(optLabel, 5.0f);
             float textX = chipX + (chipW - textW) * 0.5f;
@@ -189,8 +189,7 @@ implements Setting {
         float dropW = maxTextW + 13.4f + 3.4f;
         float dropH = 1.7f + (float)options.size() * 13.3f;
         float dropY = RenderHelper.overlayY(y, dropH);
-        float lblW = Fonts.MEDIUM.width(this.label(), 6.0f) + (float)10;
-        float dropX = x + w - lblW - (float)4 + lblW - dropW;
+        float dropX = Math.max(5.0f, Math.min(Math.max(5.0f, Position.Companion.screenWidth() - 5.0f - dropW), x + w - 4.0f - dropW));
         if (mx < dropX || mx > dropX + dropW || my < dropY || my > dropY + dropH) {
             return false;
         }

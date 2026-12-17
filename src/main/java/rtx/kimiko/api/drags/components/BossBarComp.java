@@ -184,9 +184,12 @@ extends Draggable {
     @Override
     public void readState(@NotNull JsonObject state) {
         Intrinsics.checkNotNullParameter((Object)state, (String)"state");
-        if (state.has("size")) {
-            this.sizeIndex = RangesKt.coerceIn((int)state.get("size").getAsInt(), (int)0, (int)(ScoreboardComp.Companion.getSIZE_LABELS$rtx_kimiko_kimiko().length - 1));
-            this.sizeSetting.label(ScoreboardComp.Companion.getSIZE_LABELS$rtx_kimiko_kimiko()[this.sizeIndex]);
+        if (state.has("size") && state.get("size") != null && state.get("size").isJsonPrimitive()) {
+            try {
+                this.sizeIndex = RangesKt.coerceIn((int)state.get("size").getAsInt(), (int)0, (int)(ScoreboardComp.Companion.getSIZE_LABELS$rtx_kimiko_kimiko().length - 1));
+                this.sizeSetting.label(ScoreboardComp.Companion.getSIZE_LABELS$rtx_kimiko_kimiko()[this.sizeIndex]);
+            }
+            catch (Exception exception) {}
         }
     }
 

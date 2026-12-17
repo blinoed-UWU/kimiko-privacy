@@ -267,7 +267,6 @@ public final class HologramHandsRenderer {
         uniformBuffer = null;
         dummyVertexBuffer = null;
         uniformData = null;
-        pipeline = null;
         capturedHands = false;
         capturedDepth = false;
     }
@@ -283,23 +282,40 @@ public final class HologramHandsRenderer {
     }
 
     private final boolean ensureReady(Framebuffer target) {
-        if (pipeline == null || uniformBuffer == null || dummyVertexBuffer == null || uniformData == null) {
+        if (pipeline == null || uniformBuffer == null || uniformBuffer.isClosed() || dummyVertexBuffer == null || dummyVertexBuffer.isClosed() || uniformData == null) {
             this.init();
         }
         this.ensureTextures(target);
-        return pipeline != null && uniformBuffer != null && dummyVertexBuffer != null && uniformData != null && beforeColorView != null && afterColorView != null && beforeDepthView != null;
+        return pipeline != null && uniformBuffer != null && !uniformBuffer.isClosed() && dummyVertexBuffer != null && !dummyVertexBuffer.isClosed() && uniformData != null && beforeColorView != null && afterColorView != null && beforeDepthView != null;
     }
 
     private final void init() {
         try {
-            pipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("HandsHologramData", UniformType.UNIFORM_BUFFER).withSampler("SceneSampler").withSampler("BeforeSampler").withSampler("BackgroundSampler").withSampler("DepthSampler").withSampler("NoHandDepthSampler").withoutBlend().withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
-            uniformData = MemoryUtil.memAlloc((int)64);
-            uniformBuffer = RenderSystem.getDevice().createBuffer(HologramHandsRenderer::init$lambda$0, 136, 64L);
-            ByteBuffer dummy = MemoryUtil.memAlloc((int)4);
-            dummy.putInt(0);
-            dummy.flip();
-            dummyVertexBuffer = RenderSystem.getDevice().createBuffer(HologramHandsRenderer::init$lambda$1, 40, dummy);
-            MemoryUtil.memFree((Buffer)dummy);
+            if (pipeline == null) {
+                pipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(PIPELINE_ID).withVertexShader(VERTEX_SHADER).withFragmentShader(FRAGMENT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withUniform("HandsHologramData", UniformType.UNIFORM_BUFFER).withSampler("SceneSampler").withSampler("BeforeSampler").withSampler("BackgroundSampler").withSampler("DepthSampler").withSampler("NoHandDepthSampler").withoutBlend().withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
+            }
+            if (uniformData == null) {
+                uniformData = MemoryUtil.memAlloc((int)64);
+            }
+            if (uniformBuffer == null || uniformBuffer.isClosed()) {
+                if (uniformBuffer != null) {
+                    uniformBuffer.close();
+                }
+                uniformBuffer = RenderSystem.getDevice().createBuffer(HologramHandsRenderer::init$lambda$0, 136, 64L);
+            }
+            if (dummyVertexBuffer == null || dummyVertexBuffer.isClosed()) {
+                if (dummyVertexBuffer != null) {
+                    dummyVertexBuffer.close();
+                }
+                ByteBuffer dummy = MemoryUtil.memAlloc((int)4);
+                try {
+                    dummy.putInt(0);
+                    dummy.flip();
+                    dummyVertexBuffer = RenderSystem.getDevice().createBuffer(HologramHandsRenderer::init$lambda$1, 40, dummy);
+                } finally {
+                    MemoryUtil.memFree((Buffer)dummy);
+                }
+            }
         }
         catch (Throwable throwable) {
             this.disableAfterError(throwable);
@@ -312,7 +328,7 @@ public final class HologramHandsRenderer {
         TextureFormat textureFormat = gpuTexture.getFormat();
         Intrinsics.checkNotNullExpressionValue((Object)textureFormat, (String)"getFormat(...)");
         TextureFormat depthFormat = textureFormat;
-        if (beforeColorTexture != null && target.textureWidth == lastWidth && target.textureHeight == lastHeight && depthFormat == lastDepthFormat) {
+        if (beforeColorTexture != null && !beforeColorTexture.isClosed() && afterColorTexture != null && !afterColorTexture.isClosed() && beforeDepthTexture != null && !beforeDepthTexture.isClosed() && target.textureWidth == lastWidth && target.textureHeight == lastHeight && depthFormat == lastDepthFormat) {
             return;
         }
         this.closeTextures();

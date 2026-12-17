@@ -291,9 +291,12 @@ public final class EmotionWheel {
     }
 
     private final float wheelScale() {
+        if (this.emotionsList.size() <= 1) {
+            return 1.0f;
+        }
         float ringMid = 93.0f;
         float arc = this.sectorArc(ringMid, 360.0f / (float)this.emotionsList.size());
-        return arc >= 52.0f ? 1.0f : 52.0f / arc;
+        return arc <= 1.0E-3f || arc >= 52.0f ? 1.0f : 52.0f / arc;
     }
 
     private final float fitScale() {

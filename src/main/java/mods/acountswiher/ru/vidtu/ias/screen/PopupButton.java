@@ -38,12 +38,13 @@ extends ButtonWidget {
             this.currentBlue = this.color[2];
             this.color[3] = 0.0f;
         }
-        this.currentRed += (this.color[0] - this.currentRed) * deltaTicks;
-        this.currentGreen += (this.color[1] - this.currentGreen) * deltaTicks;
-        this.currentBlue += (this.color[2] - this.currentBlue) * deltaTicks;
-        int r = (int)(this.multiplier * 255.0f * shade * this.currentRed);
-        int g = (int)(this.multiplier * 255.0f * shade * this.currentGreen);
-        int elementCodec = (int)(this.multiplier * 255.0f * shade * this.currentBlue);
+        float lerpDelta = MathHelper.clamp((float)deltaTicks, (float)0.0f, (float)1.0f);
+        this.currentRed += (this.color[0] - this.currentRed) * lerpDelta;
+        this.currentGreen += (this.color[1] - this.currentGreen) * lerpDelta;
+        this.currentBlue += (this.color[2] - this.currentBlue) * lerpDelta;
+        int r = MathHelper.clamp((int)((int)(this.multiplier * 255.0f * shade * this.currentRed)), (int)0, (int)255);
+        int g = MathHelper.clamp((int)((int)(this.multiplier * 255.0f * shade * this.currentGreen)), (int)0, (int)255);
+        int elementCodec = MathHelper.clamp((int)((int)(this.multiplier * 255.0f * shade * this.currentBlue)), (int)0, (int)255);
         int color = 0xFF000000 | r << 16 | g << 8 | elementCodec;
         int x = this.getX();
         int y = this.getY();

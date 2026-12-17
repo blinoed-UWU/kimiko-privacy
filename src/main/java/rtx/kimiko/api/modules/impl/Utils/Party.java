@@ -289,6 +289,7 @@ extends Module {
         this.lastDown = false;
         this.spitLastDown = false;
         this.labels.clear();
+        this.pending.clear();
         Iterable $this$forEach$iv = this.spits;
         boolean $i$f$forEach = false;
         for (Object element$iv : $this$forEach$iv) {
@@ -351,18 +352,19 @@ extends Module {
                 PartyChat.printNotice("error", I18n.tr("Голос недоступен: %s", objectArray));
             }
             if (this.voiceActivation.is(V_PTT)) {
-                Window window2 = this.mc.getWindow();
-                Intrinsics.checkNotNullExpressionValue((Object)window2, (String)"getWindow(...)");
-                Window window = window2;
-                boolean canTalk = this.voiceTalk.isBound() && this.mc.currentScreen == null && this.mc.player != null;
-                boolean down = canTalk && this.voiceTalk.getValue().isDown(window.getHandle());
+                Window pttWindow = this.mc.getWindow();
+                boolean canTalk = pttWindow != null && this.voiceTalk.isBound() && this.mc.currentScreen == null && this.mc.player != null;
+                boolean down = canTalk && this.voiceTalk.getValue().isDown(pttWindow.getHandle());
                 PartyVoice.INSTANCE.setPttHeld(down);
             }
         }
-        Window window3 = this.mc.getWindow();
-        Intrinsics.checkNotNullExpressionValue((Object)window3, (String)"getWindow(...)");
-        Window window = window3;
-        if (this.mc.currentScreen != null || this.mc.player == null || this.mc.world == null) {
+        Window window = this.mc.getWindow();
+        if (this.mc.world == null) {
+            this.spits.clear();
+            this.labels.clear();
+            this.pending.clear();
+        }
+        if (window == null || this.mc.currentScreen != null || this.mc.player == null || this.mc.world == null) {
             this.lastDown = false;
             this.spitLastDown = false;
             return;
@@ -374,12 +376,14 @@ extends Module {
             }
             return false;
         });
-        if (!this.bind.isBound()) {
+        if (this.bind.isBound()) {
             boolean down = this.bind.getValue().isDown(window.getHandle());
             if (down && !this.lastDown) {
                 this.onBindPressed();
             }
             this.lastDown = down;
+        } else {
+            this.lastDown = false;
         }
         if (!this.spitBind.isBound()) {
             this.spitLastDown = false;
@@ -447,6 +451,9 @@ extends Module {
         }
         ClientWorld level = clientWorld3;
         if (this.mc.player == null) {
+            return;
+        }
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || !Double.isFinite(dx) || !Double.isFinite(dy) || !Double.isFinite(dz)) {
             return;
         }
         if (!Intrinsics.areEqual((Object)level.getRegistryKey().getValue().toString(), (Object)dim)) {
@@ -523,12 +530,8 @@ extends Module {
         Vec3d vec3d4 = eye.add(look.x * max, look.y * max, look.z * max);
         Intrinsics.checkNotNullExpressionValue((Object)vec3d4, (String)"add(...)");
         Vec3d end = vec3d4;
-        BlockHitResult blockHitResult2 = level.raycast(new RaycastContext(eye, end, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, (Entity)player));
-        Intrinsics.checkNotNullExpressionValue((Object)blockHitResult2, (String)"clip(...)");
-        BlockHitResult block = blockHitResult2;
-        Vec3d vec3d5 = block.getType() != HitResult.Type.MISS ? block.getPos() : end;
-        Intrinsics.checkNotNull((Object)vec3d5);
-        Vec3d result = vec3d5;
+        BlockHitResult block = level.raycast(new RaycastContext(eye, end, RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, (Entity)player));
+        Vec3d result = block != null && block.getType() != HitResult.Type.MISS ? block.getPos() : end;
         double closest = eye.distanceTo(result);
         Box box2 = player.getBoundingBox().stretch(look.x * max, look.y * max, look.z * max).expand(1.0);
         Intrinsics.checkNotNullExpressionValue((Object)box2, (String)"inflate(...)");
@@ -642,30 +645,33 @@ extends Module {
         float pulse = 0.97f + 0.03f * (float)Math.sin((double)now / 360.0);
         Vec3d p = m.pos();
         stack.push();
-        stack.translate(p.x - cam.x, p.y - cam.y, p.z - cam.z);
-        MatrixStack.Entry entry2 = stack.peek();
-        Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
-        MatrixStack.Entry pose = entry2;
-        float ringR = 0.78f * pop * pulse;
-        float ringY = 0.1f;
-        this.ring(vc, pose, m, 56, ringR, 0.4f, 0.16f, fade, ringY);
-        this.ring(vc, pose, m, 64, ringR, 0.085f, 0.82f, fade, ringY + 0.004f);
-        Party.Companion.skirt(vc, pose, m, 48, ringR, ringY, 0.3f * pop, fade);
-        Vector3f camRight = camRot.transform(new Vector3f(1.0f, 0.0f, 0.0f));
-        float rxh = camRight.x();
-        float rzh = camRight.z();
-        float rl = (float)Math.sqrt(rxh * rxh + rzh * rzh);
-        if (rl < 1.0E-4f) {
-            rxh = 1.0f;
-            rzh = 0.0f;
-        } else {
-            rxh /= rl;
-            rzh /= rl;
+        try {
+            stack.translate(p.x - cam.x, p.y - cam.y, p.z - cam.z);
+            MatrixStack.Entry entry2 = stack.peek();
+            Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
+            MatrixStack.Entry pose = entry2;
+            float ringR = 0.78f * pop * pulse;
+            float ringY = 0.1f;
+            this.ring(vc, pose, m, 56, ringR, 0.4f, 0.16f, fade, ringY);
+            this.ring(vc, pose, m, 64, ringR, 0.085f, 0.82f, fade, ringY + 0.004f);
+            Party.Companion.skirt(vc, pose, m, 48, ringR, ringY, 0.3f * pop, fade);
+            Vector3f camRight = camRot.transform(new Vector3f(1.0f, 0.0f, 0.0f));
+            float rxh = camRight.x();
+            float rzh = camRight.z();
+            float rl = (float)Math.sqrt(rxh * rxh + rzh * rzh);
+            if (rl < 1.0E-4f) {
+                rxh = 1.0f;
+                rzh = 0.0f;
+            } else {
+                rxh /= rl;
+                rzh /= rl;
+            }
+            float beamH = 1.55f * pop;
+            Party.Companion.shaft(vc, pose, m, rxh, rzh, 0.17f * pop, ringY, beamH, fade * 0.38f);
+            Party.Companion.shaft(vc, pose, m, rxh, rzh, 0.07f * pop, ringY, beamH * 1.03f, fade * 0.95f);
+        } finally {
+            stack.pop();
         }
-        float beamH = 1.55f * pop;
-        Party.Companion.shaft(vc, pose, m, rxh, rzh, 0.17f * pop, ringY, beamH, fade * 0.38f);
-        Party.Companion.shaft(vc, pose, m, rxh, rzh, 0.07f * pop, ringY, beamH * 1.03f, fade * 0.95f);
-        stack.pop();
         return fade;
     }
 
@@ -730,6 +736,9 @@ extends Module {
             return;
         }
         DrawContext g = event.getGraphics();
+        if (g == null) {
+            return;
+        }
         for (Label l : this.labels) {
             this.drawLabel(g, l);
         }
@@ -745,24 +754,33 @@ extends Module {
             g.getMatrices().scale(l.getScale(), l.getScale());
             g.getMatrices().translate(-l.getCx(), -oy);
         }
-        int bg = ColorEngine.multAlpha(-435023336, l.getAlpha());
-        int accent = l.getRainbow() ? Party.Companion.rainbowArgb(0, l.getAlpha()) : ColorEngine.multAlpha(l.getColorArgb(), l.getAlpha());
-        int white = ColorEngine.multAlpha(-1, l.getAlpha());
-        int distCol = ColorEngine.multAlpha(-4011820, l.getAlpha());
-        Render2D.beginFrame(g);
-        Render2D.rect(l.getBoxX(), l.getBoxY(), l.getBoxW(), l.getBoxH(), l.getBoxH() * 0.5f, bg);
-        Party.Companion.downTriangle(l.getCx(), l.getBoxY() + l.getBoxH() - 0.5f, 8.0f, 4.5f, bg);
-        Render2D.flush();
-        Render2D.beginFrame(g);
-        float midY = l.getBoxY() + l.getBoxH() * 0.5f;
-        float x = l.getBoxX() + 5.0f;
-        Render2D.circle(x + 1.7f, midY, 1.7f, accent);
-        Fonts.SEMIBOLD.msdf(l.getName(), x += 6.4f, midY - 3.0f - 0.5f, 6.0f, white);
-        Object[] objectArray = new Object[]{l.getMeters()};
-        Fonts.MEDIUM.msdf(I18n.tr("%d м", objectArray), x += Fonts.SEMIBOLD.msdfWidth(l.getName(), 6.0f) + 4.0f, midY - 3.25f - 0.5f, 6.5f, distCol);
-        Render2D.flush();
-        if (scaled) {
-            g.getMatrices().popMatrix();
+        try {
+            int bg = ColorEngine.multAlpha(-435023336, l.getAlpha());
+            int accent = l.getRainbow() ? Party.Companion.rainbowArgb(0, l.getAlpha()) : ColorEngine.multAlpha(l.getColorArgb(), l.getAlpha());
+            int white = ColorEngine.multAlpha(-1, l.getAlpha());
+            int distCol = ColorEngine.multAlpha(-4011820, l.getAlpha());
+            Render2D.beginFrame(g);
+            try {
+                Render2D.rect(l.getBoxX(), l.getBoxY(), l.getBoxW(), l.getBoxH(), l.getBoxH() * 0.5f, bg);
+                Party.Companion.downTriangle(l.getCx(), l.getBoxY() + l.getBoxH() - 0.5f, 8.0f, 4.5f, bg);
+            } finally {
+                Render2D.flush();
+            }
+            Render2D.beginFrame(g);
+            try {
+                float midY = l.getBoxY() + l.getBoxH() * 0.5f;
+                float x = l.getBoxX() + 5.0f;
+                Render2D.circle(x + 1.7f, midY, 1.7f, accent);
+                Fonts.SEMIBOLD.msdf(l.getName(), x += 6.4f, midY - 3.0f - 0.5f, 6.0f, white);
+                Object[] objectArray = new Object[]{l.getMeters()};
+                Fonts.MEDIUM.msdf(I18n.tr("%d м", objectArray), x += Fonts.SEMIBOLD.msdfWidth(l.getName(), 6.0f) + 4.0f, midY - 3.25f - 0.5f, 6.5f, distCol);
+            } finally {
+                Render2D.flush();
+            }
+        } finally {
+            if (scaled) {
+                g.getMatrices().popMatrix();
+            }
         }
     }
 

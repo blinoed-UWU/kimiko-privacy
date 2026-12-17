@@ -41,8 +41,11 @@ extends ModBase {
 
     @Override
     public Vector3 applyModAnimations(MinecraftPlayer player, Vector3 pos) {
+        if (!(player instanceof PlayerDelegate delegate) || delegate.getPlayer() == null) {
+            return pos;
+        }
         for (AnimationSupport sup : SupportManager.animationSupport) {
-            pos = sup.applyAnimationChanges((LivingEntity)((PlayerDelegate)player).getPlayer(), 0.0f, pos);
+            pos = sup.applyAnimationChanges((LivingEntity)delegate.getPlayer(), 0.0f, pos);
         }
         return pos;
     }

@@ -61,9 +61,24 @@ public final class CosmeticSiteState {
     private static final String STORAGE_KEY = "cosmetics_state";
     private volatile boolean localOverride = false;
     private volatile int robotType = 0;
+    private final java.util.concurrent.CopyOnWriteArrayList<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private CosmeticSiteState() {
         this.loadLocal();
+    }
+
+    public final void addListener(@NotNull Runnable listener) {
+        Intrinsics.checkNotNullParameter((Object)listener, (String)"listener");
+        this.listeners.addIfAbsent(listener);
+    }
+
+    private void notifyListeners() {
+        for (Runnable listener : this.listeners) {
+            try {
+                listener.run();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     public final void start() {
@@ -87,6 +102,7 @@ public final class CosmeticSiteState {
             default -> "none";
         };
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void cycleWings() {
@@ -106,12 +122,14 @@ public final class CosmeticSiteState {
             }
         }
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void cycleShoulder() {
         this.localOverride = true;
         this.goatOn = !this.goatOn;
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void cyclePet() {
@@ -127,12 +145,14 @@ public final class CosmeticSiteState {
             default -> "";
         };
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void setHeadAccessory(@NotNull String head) {
         this.localOverride = true;
         this.headAccessory = head;
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void setWings(boolean on, @NotNull String model) {
@@ -140,18 +160,21 @@ public final class CosmeticSiteState {
         this.wingsOn = on;
         this.bodyModel = model;
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void setGoatOn(boolean on) {
         this.localOverride = true;
         this.goatOn = on;
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void setPetKind(@NotNull String kind) {
         this.localOverride = true;
         this.petKind = kind;
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final int robotType() {
@@ -162,6 +185,7 @@ public final class CosmeticSiteState {
         this.localOverride = true;
         this.robotType = Math.floorMod(type, 9);
         this.saveLocal();
+        this.notifyListeners();
     }
 
     public final void cycleRobotType() {
@@ -205,6 +229,7 @@ public final class CosmeticSiteState {
                 if (obj.has("robotType") && obj.get("robotType").isJsonPrimitive()) {
                     this.robotType = Math.floorMod(obj.get("robotType").getAsInt(), 9);
                 }
+                this.notifyListeners();
             }
         } catch (Throwable ignored) {
         }
@@ -295,24 +320,41 @@ public final class CosmeticSiteState {
             return;
         }
         JsonObject equipped = jsonObject;
-        this.headAccessory = this.mapHead(this.readId(equipped, "head"));
+        String nextHead = this.mapHead(this.readId(equipped, "head"));
         String wings = this.mapWings(this.readId(equipped, "wings"));
-        this.wingsOn = wings != null;
-        String string = wings;
-        if (string == null) {
-            string = "royal";
+        boolean nextWingsOn = wings != null;
+        String nextBodyModel = wings != null ? wings : "royal";
+        boolean nextGoatOn = Intrinsics.areEqual((Object)"shoulder-goat", (Object)this.readId(equipped, "shoulder"));
+        String nextPetKind = this.mapPet(this.readId(equipped, "pets"));
+        boolean changed = !Intrinsics.areEqual((Object)this.headAccessory, (Object)nextHead)
+            || this.wingsOn != nextWingsOn
+            || !Intrinsics.areEqual((Object)this.bodyModel, (Object)nextBodyModel)
+            || this.goatOn != nextGoatOn
+            || !Intrinsics.areEqual((Object)this.petKind, (Object)nextPetKind);
+        this.headAccessory = nextHead;
+        this.wingsOn = nextWingsOn;
+        this.bodyModel = nextBodyModel;
+        this.goatOn = nextGoatOn;
+        this.petKind = nextPetKind;
+        if (changed) {
+            this.notifyListeners();
         }
-        this.bodyModel = string;
-        this.goatOn = Intrinsics.areEqual((Object)"shoulder-goat", (Object)this.readId(equipped, "shoulder"));
-        this.petKind = this.mapPet(this.readId(equipped, "pets"));
     }
 
     private final void clear() {
+        boolean changed = !Intrinsics.areEqual((Object)this.headAccessory, (Object)"none")
+            || this.wingsOn
+            || !Intrinsics.areEqual((Object)this.bodyModel, (Object)"royal")
+            || this.goatOn
+            || !this.petKind.isEmpty();
         this.headAccessory = "none";
         this.wingsOn = false;
         this.bodyModel = "royal";
         this.goatOn = false;
         this.petKind = "";
+        if (changed) {
+            this.notifyListeners();
+        }
     }
 
     private final String readId(JsonObject equipped, String category) {

@@ -8,25 +8,17 @@
  */
 package mods.acountswiher.ru.vidtu.ias;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 import mods.acountswiher.ru.vidtu.ias.config.IASConfig;
 import mods.acountswiher.ru.vidtu.ias.config.IASStorage;
-import mods.acountswiher.ru.vidtu.ias.utils.Holder;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import recovery.privacy.NetworkPolicy;
 
 public final class IAS {
     @NotNull
@@ -36,10 +28,10 @@ public final class IAS {
     @NotNull
     public static final String USER_AGENT = "IAS/%s (https://github.com/The-Fireplace-Minecraft-Mods/In-Game-Account-Switcher; pig@vidtu.ru)".formatted(IAS.class.getPackage().getImplementationVersion());
     @Nullable
-    private static ScheduledExecutorService executor;
-    private static Path gameDirectory;
-    private static Path configDirectory;
-    private static boolean disabled;
+    private static volatile ScheduledExecutorService executor;
+    private static volatile Path gameDirectory;
+    private static volatile Path configDirectory;
+    private static volatile boolean disabled;
 
     @Contract(value="-> fail", pure=true)
     private IAS() {
@@ -66,6 +58,10 @@ public final class IAS {
         }
         catch (Throwable throwable) {
             // empty catch block
+        }
+        ScheduledExecutorService previous = executor;
+        if (previous != null) {
+            previous.shutdownNow();
         }
         executor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "IAS");

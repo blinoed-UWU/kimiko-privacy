@@ -35,7 +35,9 @@ import rtx.kimiko.api.ui.ScrollBar;
 import rtx.kimiko.api.ui.UI;
 import rtx.kimiko.api.ui.settings.Setting;
 import rtx.kimiko.api.ui.settings.SettingsFactory;
+import rtx.kimiko.api.ui.settings.impl.BindSetting;
 import rtx.kimiko.api.ui.settings.impl.SeparatorSetting;
+import rtx.kimiko.api.ui.settings.impl.TextSetting;
 import rtx.kimiko.utils.animations.Decelerate;
 import rtx.kimiko.utils.animations.Direction;
 import rtx.kimiko.utils.render.others.RectUtil;
@@ -166,13 +168,16 @@ public final class SettingsPopup {
             this.close();
             return false;
         }
+        this.closeOverlays();
+        this.releaseDrags();
+        this.stopListening();
         this.module = mod;
         this.widgets = SettingsFactory.build(mod);
         this.open = true;
         this.scroll = 0.0f;
         this.scrollTarget = 0.0f;
         this.draggingMove = false;
-        this.maxBodyH = zoneH - 7.0f - 7.0f - 8.0f;
+        this.maxBodyH = Math.max(24.0f, zoneH - 7.0f - 7.0f - 8.0f);
         float pref = 0.0f;
         for (Setting setting : this.widgets) {
             pref = Math.max(pref, setting.preferredWidth());
@@ -214,6 +219,15 @@ public final class SettingsPopup {
         this.close(false);
     }
 
+    private final void stopListening() {
+        TextSetting.Companion.unfocusAll();
+        for (Setting setting : this.widgets) {
+            if (setting instanceof BindSetting) {
+                ((BindSetting)setting).setListening(false);
+            }
+        }
+    }
+
     private final boolean close(boolean userAction) {
         if (!this.open) {
             return false;
@@ -222,6 +236,8 @@ public final class SettingsPopup {
         this.draggingMove = false;
         this.drag.release();
         this.closeOverlays();
+        this.releaseDrags();
+        this.stopListening();
         this.anim.setDirection(Direction.BACKWARDS);
         this.anim.counter.resetCounter();
         return userAction;
@@ -306,61 +322,75 @@ public final class SettingsPopup {
             graphics.getMatrices().rotate((float)Math.toRadians(tilt));
             graphics.getMatrices().translate(-centerX, -centerY);
         }
-        RectUtil.drawClientWindow(this.px, drawY, this.width, this.height, 8.0f, a);
-        float windowRadius = RectUtil.clientWindowRadius(8.0f, this.width, this.height);
-        Render2D.outline(this.px, drawY, this.width, this.height, windowRadius, 0.6f, SettingsPopup.Companion.rgba(255, 255, 255, (float)24 * a));
-        float bodyY = drawY + this.topPad();
-        float clipInset = tilted ? (float)Math.abs(Math.sin(Math.toRadians(tilt))) * this.width : 0.0f;
-        RoundedScissor.push(graphics, this.px, bodyY, this.width, this.bodyViewH, 0.0f, 0.0f, 0.0f, 0.0f);
-        Render2D.pushScissor(graphics, this.px, bodyY - clipInset, this.width, this.bodyViewH + clipInset * 2.0f);
-        float yy = bodyY - this.scroll;
-        for (Setting setting : this.widgets) {
-            if (!setting.isVisible()) continue;
-            float sh = setting.height();
-            if (yy + sh >= bodyY - 6.0f && yy <= bodyY + this.bodyViewH + 6.0f) {
+        try {
+            RectUtil.drawClientWindow(this.px, drawY, this.width, this.height, 8.0f, a);
+            float windowRadius = RectUtil.clientWindowRadius(8.0f, this.width, this.height);
+            Render2D.outline(this.px, drawY, this.width, this.height, windowRadius, 0.6f, SettingsPopup.Companion.rgba(255, 255, 255, (float)24 * a));
+            float bodyY = drawY + this.topPad();
+            float clipInset = tilted ? (float)Math.abs(Math.sin(Math.toRadians(tilt))) * this.width : 0.0f;
+            if (this.bodyViewH > 0.5f) {
+                RoundedScissor.push(graphics, this.px, bodyY, this.width, this.bodyViewH, 0.0f, 0.0f, 0.0f, 0.0f);
                 try {
-                    setting.render(this.px + 5.0f, yy, this.width - 10.0f, a);
+                    Render2D.pushScissor(graphics, this.px, bodyY - clipInset, this.width, this.bodyViewH + clipInset * 2.0f);
+                    try {
+                        float yy = bodyY - this.scroll;
+                        for (Setting setting : this.widgets) {
+                            if (!setting.isVisible()) continue;
+                            float sh = setting.height();
+                            if (yy + sh >= bodyY - 6.0f && yy <= bodyY + this.bodyViewH + 6.0f) {
+                                try {
+                                    setting.render(this.px + 5.0f, yy, this.width - 10.0f, a);
+                                }
+                                catch (Throwable throwable) {
+                                    this.handleWidgetFailure(setting, throwable);
+                                }
+                            }
+                            yy += sh + 4.0f;
+                        }
+                    }
+                    finally {
+                        Render2D.popScissor(graphics);
+                    }
                 }
-                catch (Throwable throwable) {
-                    this.handleWidgetFailure(setting, throwable);
-                }
-            }
-            yy += sh + 4.0f;
-        }
-        Render2D.popScissor(graphics);
-        RoundedScissor.pop();
-        float contentH = this.contentHeight();
-        if (contentH > this.bodyViewH + 0.5f) {
-            float f = this.scrollBar.render(this.px + this.width - 4.5f, bodyY, this.bodyViewH, this.bodyViewH, contentH, this.scroll, a);
-            if (this.scrollBar.isDragging()) {
-                this.scroll = f;
-                this.scrollTarget = f;
-            }
-        }
-        bl = false;
-        for (Setting setting : this.widgets) {
-            if (!setting.isVisible() || !setting.hasOverlay()) continue;
-            bl = true;
-            break;
-        }
-        if (bl && !UI.Companion.guiCaptureActive()) {
-            ((GuiGraphicsExtractorAccessor)graphics).kimiko$getGuiRenderState().createNewRootLayer();
-        }
-        float oy = bodyY - this.scroll;
-        for (Setting setting : this.widgets) {
-            if (!setting.isVisible()) continue;
-            if (setting.hasOverlay()) {
-                try {
-                    setting.renderOverlay(graphics, this.px + 5.0f, oy, this.width - 10.0f, a);
-                }
-                catch (Throwable throwable) {
-                    this.handleWidgetFailure(setting, throwable);
+                finally {
+                    RoundedScissor.pop();
                 }
             }
-            oy += setting.height() + 4.0f;
+            float contentH = this.contentHeight();
+            if (contentH > this.bodyViewH + 0.5f) {
+                float f = this.scrollBar.render(this.px + this.width - 4.5f, bodyY, this.bodyViewH, this.bodyViewH, contentH, this.scroll, a);
+                if (this.scrollBar.isDragging()) {
+                    this.scroll = f;
+                    this.scrollTarget = f;
+                }
+            }
+            bl = false;
+            for (Setting setting : this.widgets) {
+                if (!setting.isVisible() || !setting.hasOverlay()) continue;
+                bl = true;
+                break;
+            }
+            if (bl && !UI.Companion.guiCaptureActive()) {
+                ((GuiGraphicsExtractorAccessor)graphics).kimiko$getGuiRenderState().createNewRootLayer();
+            }
+            float oy = bodyY - this.scroll;
+            for (Setting setting : this.widgets) {
+                if (!setting.isVisible()) continue;
+                if (setting.hasOverlay()) {
+                    try {
+                        setting.renderOverlay(graphics, this.px + 5.0f, oy, this.width - 10.0f, a);
+                    }
+                    catch (Throwable throwable) {
+                        this.handleWidgetFailure(setting, throwable);
+                    }
+                }
+                oy += setting.height() + 4.0f;
+            }
         }
-        if (tilted) {
-            graphics.getMatrices().popMatrix();
+        finally {
+            if (tilted) {
+                graphics.getMatrices().popMatrix();
+            }
         }
         this.drag.renderOverlay(graphics, this.width, this.height, this.width, this.height);
     }
@@ -401,8 +431,9 @@ public final class SettingsPopup {
         if (this.scrollBar.tryGrab(mx, my)) {
             return true;
         }
-        if (my >= this.py + this.topPad()) {
-            float yy = this.bodyY() - this.scroll;
+        float bodyTop = this.bodyY();
+        if (my >= bodyTop && my <= bodyTop + this.bodyViewH) {
+            float yy = bodyTop - this.scroll;
             for (Setting setting : this.widgets) {
                 if (!setting.isVisible()) continue;
                 float sh = setting.height();
@@ -431,7 +462,11 @@ public final class SettingsPopup {
         if (!this.open || this.module == null || !this.contains(mx, my)) {
             return false;
         }
-        float yy = this.bodyY() - this.scroll;
+        float bodyTop = this.bodyY();
+        if (my < bodyTop || my > bodyTop + this.bodyViewH) {
+            return true;
+        }
+        float yy = bodyTop - this.scroll;
         for (Setting setting : this.widgets) {
             if (!setting.isVisible()) continue;
             float sh = setting.height();

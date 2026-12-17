@@ -142,7 +142,7 @@ extends Module {
 
     private final void updateZoom() {
         boolean held;
-        if (this.mc.player == null || this.mc.world == null || this.mc.currentScreen != null || !this.zoomEnabled.getValue()) {
+        if (this.mc.player == null || this.mc.world == null || this.mc.getWindow() == null || this.mc.currentScreen != null || !this.zoomEnabled.getValue()) {
             if (this.zoomActive || !(this.zoomTo == 1.0f)) {
                 this.startZoomAnim(this.liveFov(), 1.0f);
             }
@@ -161,7 +161,9 @@ extends Module {
 
     private final void updateSmoothF5() {
         GameOptions gameOptions2 = this.mc.options;
-        Intrinsics.checkNotNullExpressionValue((Object)gameOptions2, (String)"options");
+        if (gameOptions2 == null) {
+            return;
+        }
         GameOptions options = gameOptions2;
         if (!this.smoothF5.getValue()) {
             this.f5From = 1.0f;

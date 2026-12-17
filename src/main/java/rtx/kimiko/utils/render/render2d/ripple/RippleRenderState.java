@@ -40,6 +40,8 @@ implements SimpleGuiElementRenderState {
     private final ScreenRect scissorArea;
     @NotNull
     private final Matrix3x2f pose;
+    @Nullable
+    private final ScreenRect bounds;
 
     public RippleRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltRipple ripple, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
@@ -47,6 +49,8 @@ implements SimpleGuiElementRenderState {
         this.ripple = ripple;
         this.scissorArea = scissorArea;
         this.pose = PoseCache.snapshot(pose);
+        ScreenRect transformed = new ScreenRect(Math.round(this.ripple.x), Math.round(this.ripple.y), Math.round(this.ripple.width), Math.round(this.ripple.height)).transformEachVertex((Matrix3x2fc)this.pose);
+        this.bounds = this.scissorArea == null ? transformed : this.scissorArea.intersection(transformed);
     }
 
     public void setupVertices(@NotNull VertexConsumer consumer) {
@@ -84,7 +88,7 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect bounds() {
-        return new ScreenRect(Math.round(this.ripple.x), Math.round(this.ripple.y), Math.round(this.ripple.width), Math.round(this.ripple.height)).transformEachVertex((Matrix3x2fc)this.pose);
+        return this.bounds;
     }
 }
 

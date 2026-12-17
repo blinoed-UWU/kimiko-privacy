@@ -184,6 +184,10 @@ public final class Manager {
         }
         catch (Throwable ignored) {}
         try {
+            rtx.kimiko.api.chat.voice.VoiceNotePlayer.stop();
+        }
+        catch (Throwable ignored) {}
+        try {
             rtx.kimiko.api.party.voice.PartyVoice.INSTANCE.stop();
         }
         catch (Throwable ignored) {}

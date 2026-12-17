@@ -123,7 +123,8 @@ extends ListHudComp {
     @NotNull
     protected List<ListHudComp.Row> collectRows() {
         long now = System.currentTimeMillis();
-        if (MinecraftClient.getInstance().world == null) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.world == null) {
             this.cooldowns.clear();
         }
         ArrayList<ListHudComp.Row> rows = new ArrayList<ListHudComp.Row>();
@@ -187,8 +188,11 @@ extends ListHudComp {
     static {
         Item[] class_1792Array = new Item[3];
         Intrinsics.checkNotNullExpressionValue((Object)Items.ENDER_PEARL, (String)"ENDER_PEARL");
+        class_1792Array[0] = Items.ENDER_PEARL;
         Intrinsics.checkNotNullExpressionValue((Object)Items.CHORUS_FRUIT, (String)"CHORUS_FRUIT");
+        class_1792Array[1] = Items.CHORUS_FRUIT;
         Intrinsics.checkNotNullExpressionValue((Object)Items.MACE, (String)"MACE");
+        class_1792Array[2] = Items.MACE;
         PREVIEW_ITEMS = class_1792Array;
         REGEX_BRACKETS = new Regex("\\[[^\\[\\]]*\\]");
         REGEX_TAGS = new Regex("<[^<>]*>");
@@ -202,7 +206,8 @@ extends ListHudComp {
         }
 
         private final ItemStack resolveCooldownStack(Identifier group) {
-            ClientPlayerEntity clientPlayerEntity2 = MinecraftClient.getInstance().player;
+            MinecraftClient mc = MinecraftClient.getInstance();
+            ClientPlayerEntity clientPlayerEntity2 = mc != null ? mc.player : null;
             if (clientPlayerEntity2 == null) {
                 ItemStack itemStack2 = ItemStack.EMPTY;
                 Intrinsics.checkNotNullExpressionValue((Object)itemStack2, (String)"EMPTY");
@@ -235,14 +240,18 @@ extends ListHudComp {
             float cx = x + size * 0.5f;
             float cy = y + size * 0.5f - 0.5f;
             graphics.getMatrices().pushMatrix();
-            Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-            Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-            Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-            graphics.getMatrices().translate(cx, cy);
-            graphics.getMatrices().scale(scale, scale);
-            graphics.getMatrices().translate(-8.0f, -8.0f);
-            graphics.drawItem(stack, 0, 0);
-            graphics.getMatrices().popMatrix();
+            try {
+                Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                graphics.getMatrices().translate(cx, cy);
+                graphics.getMatrices().scale(scale, scale);
+                graphics.getMatrices().translate(-8.0f, -8.0f);
+                graphics.drawItem(stack, 0, 0);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
 
         private final String cleanName(String raw) {

@@ -272,7 +272,12 @@ implements MicCapture.Listener {
     public final Set<String> talkingNames() {
         long now = System.currentTimeMillis();
         HashSet<String> out = new HashSet<String>();
-        for (VoiceSpeaker s : this.speakers.values()) {
+        for (Map.Entry<String, VoiceSpeaker> entry : this.speakers.entrySet()) {
+            VoiceSpeaker s = entry.getValue();
+            if (s.isClosed()) {
+                this.speakers.remove(entry.getKey(), s);
+                continue;
+            }
             if (now - s.lastAudio() > 350L) continue;
             out.add(s.name());
         }
@@ -316,13 +321,11 @@ implements MicCapture.Listener {
                         }
                         Agc currentAgc = this.agc;
                         if (this.agcEnabled && currentAgc != null) {
-                            Object object2;
                             try {
                                 currentAgc.setIncrement(speechProb >= 0.95f ? 12 : 0);
-                                object2 = currentAgc.agc(samples);
+                                currentAgc.agc(samples);
                             }
                             catch (Throwable ignored) {
-// object2 = Unit.INSTANCE;
                             }
                         } else {
                             Companion.applyGain$rtx_kimiko_kimiko(samples, this.inputGain);
@@ -376,7 +379,7 @@ implements MicCapture.Listener {
                 PartyClient.INSTANCE.sendVoice(frame);
             }
             catch (Throwable t) {
-                this.lastError = String.valueOf(t.getMessage());
+                this.lastError = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
             }
             Unit unit = Unit.INSTANCE;
         }
@@ -386,10 +389,22 @@ implements MicCapture.Listener {
         if (!this.running || this.muted || from == null || ((CharSequence)from).length() == 0 || opus == null || opus.length == 0) {
             return;
         }
-        VoiceSpeaker sp = this.speakers.get(from);
-        if (sp == null || sp.isClosed()) {
-            sp = new VoiceSpeaker(from);
-            this.speakers.put(from, sp);
+        VoiceSpeaker sp = this.speakers.compute(from, (k, existing) -> {
+            if (!this.running) {
+                return existing;
+            }
+            if (existing != null && !existing.isClosed()) {
+                return existing;
+            }
+            return new VoiceSpeaker(from);
+        });
+        if (sp == null) {
+            return;
+        }
+        if (!this.running) {
+            sp.close();
+            this.speakers.remove(from, sp);
+            return;
         }
         sp.enqueue(opus);
     }

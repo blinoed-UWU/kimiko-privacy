@@ -377,15 +377,23 @@ public final class RemoteGuiPanelRenderer {
             float stripH = 26.0f;
             INSTANCE.drawRemotePanelBg(theme, stripX, stripY, stripW, stripH, 0.0f, 12.0f, 0.0f, 0.0f, alpha);
             Render2D.pushScissor(graphics, stripX, stripY, stripW, stripH);
-            RoundedScissor.push(graphics, stripX, stripY - (float)4, stripW, stripH + (float)8, 0.0f, 12.0f, 0.0f, 0.0f);
-            float configsHeaderT = panel.configsHeaderT();
-            float moduleAlpha = alpha * (1.0f - configsHeaderT);
-            if (moduleAlpha > 0.004f) {
-                INSTANCE.renderHeader(graphics, x, y, panel, state, theme, moduleAlpha, -stripH * configsHeaderT);
+            try {
+                RoundedScissor.push(graphics, stripX, stripY - (float)4, stripW, stripH + (float)8, 0.0f, 12.0f, 0.0f, 0.0f);
+                try {
+                    float configsHeaderT = panel.configsHeaderT();
+                    float moduleAlpha = alpha * (1.0f - configsHeaderT);
+                    if (moduleAlpha > 0.004f) {
+                        INSTANCE.renderHeader(graphics, x, y, panel, state, theme, moduleAlpha, -stripH * configsHeaderT);
+                    }
+                    INSTANCE.renderConfigsHeader(x, y, theme, alpha * configsHeaderT, stripH * (1.0f - configsHeaderT));
+                }
+                finally {
+                    RoundedScissor.pop();
+                }
             }
-            INSTANCE.renderConfigsHeader(x, y, theme, alpha * configsHeaderT, stripH * (1.0f - configsHeaderT));
-            RoundedScissor.pop();
-            Render2D.popScissor(graphics);
+            finally {
+                Render2D.popScissor(graphics);
+            }
         }
         INSTANCE.renderMessenger(graphics, panel, state, theme, paletteSlot, alpha);
         INSTANCE.renderHeaderModal(graphics, panel, state, theme, paletteSlot, alpha);
@@ -400,7 +408,7 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final void renderNameplate(GuiShareRemoteState state, RemoteTheme theme, float alpha) {
-        String name = state.minecraftUsername;
+        String name = state.minecraftUsername != null ? state.minecraftUsername : "";
         float nameSize = 7.5f;
         float iconSize = 8.0f;
         float gap = 4.0f;
@@ -737,8 +745,8 @@ public final class RemoteGuiPanelRenderer {
         float avX = areaX + areaW - pad - avSize;
         float avY = areaY + (panelH - avSize) * 0.5f;
         this.renderAvatar(state, avX, avY, avSize, alpha);
-        String name = state.profileUsername;
-        String roleLabel = state.role;
+        String name = state.profileUsername != null ? state.profileUsername : "";
+        String roleLabel = state.role != null ? state.role : "";
         float nameSize = 6.5f;
         float roleSize = 5.0f;
         float nameW = Fonts.MEDIUM.width(name, nameSize);
@@ -884,27 +892,31 @@ public final class RemoteGuiPanelRenderer {
             contentH += heights[i];
         }
         Render2D.pushScissor(graphics, px, listTop, pw, listH);
-        float cursorY = this.snapPx(listBottom - contentH + panel.smoothMessengerScroll());
-        int n2 = ((Collection)msgs).size();
-        for (int i = 0; i < n2; ++i) {
-            float blockH = heights[i];
-            if (cursorY + blockH >= listTop - 20.0f && cursorY <= listBottom + 20.0f) {
-                Object e = msgs.get(i);
-                Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
-                MessengerClient.Message message = (MessengerClient.Message)e;
-                boolean bl = this.isChatGrouped((List<MessengerClient.Message>)msgs, i);
-                Object e3 = msgs.get(i);
-                Intrinsics.checkNotNullExpressionValue(e3, (String)"get(...)");
-                this.renderChatMessage(message, bl, this.isOwnerMessage((MessengerClient.Message)e3, owner), state, theme, listX, cursorY, listW, a);
+        try {
+            float cursorY = this.snapPx(listBottom - contentH + panel.smoothMessengerScroll());
+            int n2 = ((Collection)msgs).size();
+            for (int i = 0; i < n2; ++i) {
+                float blockH = heights[i];
+                if (cursorY + blockH >= listTop - 20.0f && cursorY <= listBottom + 20.0f) {
+                    Object e = msgs.get(i);
+                    Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
+                    MessengerClient.Message message = (MessengerClient.Message)e;
+                    boolean bl = this.isChatGrouped((List<MessengerClient.Message>)msgs, i);
+                    Object e3 = msgs.get(i);
+                    Intrinsics.checkNotNullExpressionValue(e3, (String)"get(...)");
+                    this.renderChatMessage(message, bl, this.isOwnerMessage((MessengerClient.Message)e3, owner), state, theme, listX, cursorY, listW, a);
+                }
+                cursorY += blockH;
             }
-            cursorY += blockH;
+            if (msgs.isEmpty()) {
+                String empty = client.isConnected() ? I18n.tr("Пока пусто...") : I18n.tr("Подключение...");
+                float ew = Fonts.MEDIUM.width(empty, 6.0f);
+                Fonts.MEDIUM.draw(empty, px + (pw - ew) * 0.5f, listTop + listH * 0.5f - 3.0f, 6.0f, this.color(255, 255, 255, 90, a));
+            }
         }
-        if (msgs.isEmpty()) {
-            String empty = client.isConnected() ? I18n.tr("Пока пусто...") : I18n.tr("Подключение...");
-            float ew = Fonts.MEDIUM.width(empty, 6.0f);
-            Fonts.MEDIUM.draw(empty, px + (pw - ew) * 0.5f, listTop + listH * 0.5f - 3.0f, 6.0f, this.color(255, 255, 255, 90, a));
+        finally {
+            Render2D.popScissor(graphics);
         }
-        Render2D.popScissor(graphics);
         this.renderChatInput(graphics, panel, theme, listX, drawY + ph - 7.0f - 13.0f, listW, 13.0f, a);
     }
 
@@ -970,8 +982,12 @@ public final class RemoteGuiPanelRenderer {
     private final void renderChatInput(DrawContext graphics, RemoteGuiPanel panel, RemoteTheme theme, float x, float y, float w, float h, float a) {
         Render2D.rect(x, y, w, h, 4.0f, this.color(0, 0, 0, 40, a));
         Render2D.pushScissor(graphics, x, y, w - 15.0f, h);
-        Fonts.MEDIUM.draw(I18n.tr("Сообщение..."), x + 5.0f, y + (h - 7.0f) * 0.5f - 0.5f, 7.0f, this.color(255, 255, 255, 95, a));
-        Render2D.popScissor(graphics);
+        try {
+            Fonts.MEDIUM.draw(I18n.tr("Сообщение..."), x + 5.0f, y + (h - 7.0f) * 0.5f - 0.5f, 7.0f, this.color(255, 255, 255, 95, a));
+        }
+        finally {
+            Render2D.popScissor(graphics);
+        }
         float sendX = x + w - 7.5f - 5.0f;
         float sendY = y + (h - 7.5f) * 0.5f + 0.2f;
         float ownerMouseX = 80.0f + panel.smoothMouseX();
@@ -994,7 +1010,8 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final float chatBlockHeight(MessengerClient.Message message, boolean grouped, boolean mine) {
-        List<String> lines = chatWrapCache.getOrDefault(message.id(), List.of(message.text()));
+        String safeText = message.text() != null ? message.text() : "";
+        List<String> lines = chatWrapCache.getOrDefault(message.id(), List.of(safeText));
         float bubbleH = (float)lines.size() * 7.8f - 2.2f + 2.24f + 7.0f + this.chatQuoteExtra(message);
         float head = mine || grouped ? 0.0f : 14.0f;
         float edited = message.edited() ? 5.5f : 0.0f;
@@ -1002,7 +1019,9 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final void renderChatMessage(MessengerClient.Message message, boolean grouped, boolean mine, GuiShareRemoteState state, RemoteTheme theme, float x, float y, float w, float a) {
-        List<String> lines = chatWrapCache.getOrDefault(message.id(), List.of(message.text()));
+        String safeText = message.text() != null ? message.text() : "";
+        String safeUser = message.user() != null ? message.user() : "";
+        List<String> lines = chatWrapCache.getOrDefault(message.id(), List.of(safeText));
         float textW = 0.0f;
         for (String line : lines) {
             textW = Math.max(textW, Fonts.MEDIUM.width(line, 5.6f));
@@ -1017,7 +1036,13 @@ public final class RemoteGuiPanelRenderer {
         }
         float bubbleW = Math.min(maxBubbleW, contentW + 9.0f);
         float bubbleH = (float)lines.size() * 7.8f - 2.2f + 2.24f + 7.0f + quoteH;
-        String time = CHAT_TIME_FMT.format(Instant.ofEpochMilli(message.ts()).atZone(ZoneId.systemDefault()));
+        String time;
+        try {
+            time = CHAT_TIME_FMT.format(Instant.ofEpochMilli(message.ts()).atZone(ZoneId.systemDefault()));
+        }
+        catch (Exception ex) {
+            time = "";
+        }
         if (mine) {
             float bx = x + w - bubbleW;
             Render2D.rect(bx, y, bubbleW, bubbleH, 4.0f, theme.accentSoft(105.0f * a));
@@ -1036,8 +1061,8 @@ public final class RemoteGuiPanelRenderer {
         float bubbleY = y;
         if (!grouped) {
             this.drawChatAvatar(message, state, theme, x, y, a);
-            Fonts.MEDIUM.draw(message.user(), bubbleX, y + 1.5f, 5.6f, this.color(255, 255, 255, 217, a));
-            float nickW = Fonts.MEDIUM.width(message.user(), 5.6f);
+            Fonts.MEDIUM.draw(safeUser, bubbleX, y + 1.5f, 5.6f, this.color(255, 255, 255, 217, a));
+            float nickW = Fonts.MEDIUM.width(safeUser, 5.6f);
             Fonts.MEDIUM.draw(time, bubbleX + nickW + 4.0f, y + 2.6f, 4.6f, this.color(255, 255, 255, 97, a));
             bubbleY = y + 11.0f + 3.0f;
         }
@@ -1099,10 +1124,11 @@ public final class RemoteGuiPanelRenderer {
             return;
         }
         Render2D.rect(x, y, 11.0f, 11.0f, 5.5f, theme.accentSoft(70.0f * a));
-        if (((CharSequence)message.user()).length() == 0) {
+        String user = message.user();
+        if (user == null || user.isEmpty()) {
             string = "?";
         } else {
-            String string4 = message.user().substring(0, 1);
+            String string4 = user.substring(0, 1);
             Intrinsics.checkNotNullExpressionValue((Object)string4, (String)"substring(...)");
             String string5 = string4;
             Locale locale = Locale.ROOT;
@@ -1145,7 +1171,7 @@ public final class RemoteGuiPanelRenderer {
     private final void ensureChatWrap(float listW, List<MessengerClient.Message> msgs) {
         float wrapW = listW * 0.86f - 9.0f;
         for (MessengerClient.Message message : msgs) {
-            String text = message.text();
+            String text = message.text() != null ? message.text() : "";
             if (chatWrapCache.containsKey(message.id()) && Intrinsics.areEqual((Object)text, (Object)chatWrapText.get(message.id()))) continue;
             ((Map)chatWrapCache).put(message.id(), this.wrapChat(text, wrapW));
             ((Map)chatWrapText).put(message.id(), text);
@@ -1162,6 +1188,10 @@ public final class RemoteGuiPanelRenderer {
 
     private final List<String> wrapChat(String text, float maxW) {
         ArrayList<String> lines = new ArrayList<String>();
+        if (text == null || text.isEmpty()) {
+            lines.add("");
+            return lines;
+        }
         StringBuilder line = new StringBuilder();
         for (String word : text.split(" ")) {
             while (Fonts.MEDIUM.width(word, 5.6f) > maxW && word.length() > 1) {
@@ -1228,19 +1258,23 @@ public final class RemoteGuiPanelRenderer {
         float textVisibleW = Math.max(4.0f, innerRight - textStartX);
         float textY = y + (height - 7.0f) * 0.5f - 0.5f;
         Render2D.pushScissor(graphics, textStartX - 2.0f, y, textVisibleW + 2.0f, height);
-        if (((CharSequence)value).length() == 0) {
-            Fonts.MEDIUM.draw(I18n.tr("Поиск..."), textStartX, textY, 7.0f, this.color(255, 255, 255, focused ? 0 : 95, alpha));
-        } else {
-            float textW = Fonts.MEDIUM.width(value, 7.0f);
-            float xOffset = Math.max(0.0f, textW - textVisibleW + 4.0f);
-            Fonts.MEDIUM.draw(value, textStartX - xOffset, textY, 7.0f, this.color(255, 255, 255, 235, alpha));
-            if (focused) {
-                float pulse = (float)(Math.sin((double)System.currentTimeMillis() / 200.0) * 0.5 + 0.5);
-                float caretX = textStartX - xOffset + textW;
-                Render2D.rect(caretX, y + 2.5f, 0.6f, height - 5.0f, 0.0f, this.color(255, 255, 255, Math.round((float)70 + (float)185 * pulse), alpha));
+        try {
+            if (((CharSequence)value).length() == 0) {
+                Fonts.MEDIUM.draw(I18n.tr("Поиск..."), textStartX, textY, 7.0f, this.color(255, 255, 255, focused ? 0 : 95, alpha));
+            } else {
+                float textW = Fonts.MEDIUM.width(value, 7.0f);
+                float xOffset = Math.max(0.0f, textW - textVisibleW + 4.0f);
+                Fonts.MEDIUM.draw(value, textStartX - xOffset, textY, 7.0f, this.color(255, 255, 255, 235, alpha));
+                if (focused) {
+                    float pulse = (float)(Math.sin((double)System.currentTimeMillis() / 200.0) * 0.5 + 0.5);
+                    float caretX = textStartX - xOffset + textW;
+                    Render2D.rect(caretX, y + 2.5f, 0.6f, height - 5.0f, 0.0f, this.color(255, 255, 255, Math.round((float)70 + (float)185 * pulse), alpha));
+                }
             }
         }
-        Render2D.popScissor(graphics);
+        finally {
+            Render2D.popScissor(graphics);
+        }
     }
 
     private final void renderModuleCards(DrawContext graphics, float x, float y, RemoteGuiPanel panel, GuiShareRemoteState state, RemoteTheme theme, int paletteSlot, List<? extends Module> modules, float alpha) {
@@ -1261,139 +1295,153 @@ public final class RemoteGuiPanelRenderer {
         float mouseY = y + panel.smoothMouseY() - 22.0f;
         boolean mouseInList = state.open && StringsKt.isBlank((CharSequence)state.popupModule) && mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + scrollAreaH;
         Render2D.pushScissor(graphics, listX, listY - 4.0f, listW, scrollAreaH + 4.0f);
-        RoundedScissor.push(graphics, listX, listY - 4.0f, listW, scrollAreaH + 4.0f, 0.0f, 0.0f, 12.0f, 0.0f);
-        boolean cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, listX, listY, listW, scrollAreaH);
-        float slideOff = (1.0f - panel.categoryT()) * 8.0f;
-        float col0Top = 0.0f;
-        float col1Top = 0.0f;
-        int n = ((Collection)modules).size();
-        for (int idx = 0; idx < n; ++idx) {
-            boolean pinned;
-            String badgeText;
-            float contBot;
-            float bot;
-            float ma;
-            float rowAppear;
-            boolean hovered;
-            float top;
-            Module mod = modules.get(idx);
-            int col = idx % 2;
-            int row = idx / 2;
-            float cardH = this.baseCardHeight(mod, colW);
-            float f = top = col == 0 ? col0Top : col1Top;
-            if (col == 0) {
-                col0Top += cardH + 5.0f;
-            } else {
-                col1Top += cardH + 5.0f;
-            }
-            float cx = col == 0 ? c1x : c2x;
-            float cy = listY + 5.0f + top - scroll + slideOff;
-            boolean bl = hovered = mouseInList && mouseX >= cx && mouseX <= cx + colW && mouseY >= cy && mouseY <= cy + cardH;
-            if (cy + cardH < listY - (float)5 || cy > listY + scrollAreaH + (float)5 || (rowAppear = panel.rowAppear(row)) < 0.001f) continue;
-            float settleT = Math.min(1.0f, rowAppear / 0.6f);
-            float presence = settleT * settleT;
-            float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
-            float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
-            boolean cardAppearing = rowAppear < 0.999f;
-            float blurTop = Math.max(cy += (1.0f - settleT) * 6.0f, listY);
-            float blurBottom = Math.min(cy + cardH, listY + scrollAreaH);
-            boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cx, blurTop, colW, blurBottom - blurTop, presence, blurPhase);
-            boolean restricted = ServerRestrictions.isBlockedBy(mod, here);
-            float f2 = ma = restricted ? alpha * 0.35f : alpha;
-            if (cardAppearing) {
-                if (!compositeCard) {
-                    ma *= presence;
+        boolean cardBlurJob = false;
+        try {
+            RoundedScissor.push(graphics, listX, listY - 4.0f, listW, scrollAreaH + 4.0f, 0.0f, 0.0f, 12.0f, 0.0f);
+            try {
+                cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, listX, listY, listW, scrollAreaH);
+                float slideOff = (1.0f - panel.categoryT()) * 8.0f;
+                float col0Top = 0.0f;
+                float col1Top = 0.0f;
+                int n = ((Collection)modules).size();
+                for (int idx = 0; idx < n; ++idx) {
+                    boolean pinned;
+                    String badgeText;
+                    float contBot;
+                    float bot;
+                    float ma;
+                    float rowAppear;
+                    boolean hovered;
+                    float top;
+                    Module mod = modules.get(idx);
+                    int col = idx % 2;
+                    int row = idx / 2;
+                    float cardH = this.baseCardHeight(mod, colW);
+                    float f = top = col == 0 ? col0Top : col1Top;
+                    if (col == 0) {
+                        col0Top += cardH + 5.0f;
+                    } else {
+                        col1Top += cardH + 5.0f;
+                    }
+                    float cx = col == 0 ? c1x : c2x;
+                    float cy = listY + 5.0f + top - scroll + slideOff;
+                    boolean bl = hovered = mouseInList && mouseX >= cx && mouseX <= cx + colW && mouseY >= cy && mouseY <= cy + cardH;
+                    if (cy + cardH < listY - (float)5 || cy > listY + scrollAreaH + (float)5 || (rowAppear = panel.rowAppear(row)) < 0.001f) continue;
+                    float settleT = Math.min(1.0f, rowAppear / 0.6f);
+                    float presence = settleT * settleT;
+                    float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
+                    float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
+                    boolean cardAppearing = rowAppear < 0.999f;
+                    float blurTop = Math.max(cy += (1.0f - settleT) * 6.0f, listY);
+                    float blurBottom = Math.min(cy + cardH, listY + scrollAreaH);
+                    boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cx, blurTop, colW, blurBottom - blurTop, presence, blurPhase);
+                    boolean restricted = ServerRestrictions.isBlockedBy(mod, here);
+                    float f2 = ma = restricted ? alpha * 0.35f : alpha;
+                    if (cardAppearing) {
+                        if (!compositeCard) {
+                            ma *= presence;
+                        }
+                        float cardScale = 0.85f + 0.15f * settleT;
+                        float ox = cx + colW * 0.5f;
+                        float oy = cy + cardH * 0.5f;
+                        graphics.getMatrices().pushMatrix();
+                        graphics.getMatrices().translate(ox, oy);
+                        graphics.getMatrices().scale(cardScale, cardScale);
+                        graphics.getMatrices().translate(-ox, -oy);
+                    }
+                    try {
+                        float cardAlpha = ma;
+                        float rbr = 6.0f;
+                        float rtr = 6.0f;
+                        if (col == 1 && (bot = cy + cardH) > (contBot = listY + scrollAreaH) - (float)16) {
+                            float t = Math.max(0.0f, Math.min(1.0f, (bot - (contBot - (float)16)) / 16.0f));
+                            rbr = 6.0f + 6.0f * t;
+                        }
+                        float enableT = this.enableAnim(identity, mod.getName(), enabled.contains(mod.getName()));
+                        float hoverT = hovered ? 1.0f : 0.0f;
+                        float cardLift = Math.max(hoverT, enableT * 0.65f);
+                        this.drawGlassCardRemote(theme, paletteSlot, cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, cardAlpha, cardLift);
+                        int overlayTop = this.rgba(255, 255, 255, (7.0f + 5.0f * hoverT) * cardAlpha);
+                        int overlayBottom = this.rgba(255, 255, 255, 1.5f * cardAlpha);
+                        Render2D.rect(cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, overlayTop, overlayTop, overlayBottom, overlayBottom);
+                        if (enableT > 0.01f) {
+                            int ga = theme.gradientA(22.0f * enableT * cardAlpha);
+                            int gb = theme.gradientB(22.0f * enableT * cardAlpha);
+                            Render2D.rect(cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, ga, gb, gb, ga);
+                        }
+                        int idleTop = this.rgba(255, 255, 255, (30.0f + 22.0f * hoverT) * cardAlpha);
+                        int idleBottom = this.rgba(255, 255, 255, (10.0f + 8.0f * hoverT) * cardAlpha);
+                        int outTop = ColorEngine.lerpColor(idleTop, theme.gradientA(78.0f * cardAlpha), enableT);
+                        int outBottom = ColorEngine.lerpColor(idleBottom, theme.gradientB(52.0f * cardAlpha), enableT);
+                        Render2D.outline(cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, 0.6f, outTop, outTop, outBottom, outBottom);
+                        float badgeSlot = 0.0f;
+                        String string = state.moduleBadges.get(mod.getName());
+                        if (string == null) {
+                            string = "";
+                        }
+                        if (!StringsKt.isBlank((CharSequence)(badgeText = string))) {
+                            float badgeW = Math.max(10.0f, Fonts.MEDIUM.width(badgeText, 5.5f) + 6.0f);
+                            float badgeX = cx + 8.0f;
+                            float badgeY = cy + 10.75f - 5.0f;
+                            Render2D.rect(badgeX, badgeY, badgeW, 10.0f, 3.0f, this.rgba(255, 255, 255, 16.0f * ma));
+                            Render2D.outline(badgeX, badgeY, badgeW, 10.0f, 3.0f, 0.5f, this.rgba(255, 255, 255, 30.0f * ma));
+                            float tw = Fonts.MEDIUM.width(badgeText, 5.5f);
+                            Fonts.MEDIUM.draw(badgeText, badgeX + (badgeW - tw) * 0.5f, badgeY + 1.75f, 5.5f, this.rgba(255, 255, 255, 205.0f * ma));
+                            badgeSlot = badgeW + 5.0f;
+                        }
+                        float nameX = cx + 8.0f + badgeSlot;
+                        Fonts.MEDIUM.draw(mod.getDisplayName(), nameX, cy + 7.0f, 7.5f, this.rgba(255, 255, 255, (160.0f + 95.0f * enableT) * ma));
+                        List<String> lines = this.descLines(mod, colW);
+                        if (!((Collection)lines).isEmpty()) {
+                            int clr = this.rgba(255, 255, 255, (78.0f + 27.0f * enableT) * ma);
+                            float ly = cy + 19.0f;
+                            for (String line : lines) {
+                                Fonts.MEDIUM.draw(line, cx + 8.0f, ly, 6.0f, clr);
+                                ly += 7.0f;
+                            }
+                        }
+                        if (!(pinned = ModuleListRenderer.Companion.isPinned(mod))) {
+                            float checkX = cx + colW - 8.5f - 8.0f;
+                            float checkY = cy + 10.75f - 4.25f;
+                            boolean checkHover = hovered && mouseX >= checkX - 2.0f && mouseX <= checkX + 8.5f + 2.0f && mouseY >= checkY - 2.0f && mouseY <= checkY + 8.5f + 2.0f;
+                            this.drawModuleCheckRemote(theme, checkX, checkY, enableT, ma, checkHover);
+                        }
+                        if (!((Collection)mod.getSettings().all()).isEmpty()) {
+                            float openT = Intrinsics.areEqual((Object)mod.getName(), (Object)state.popupModule) ? 1.0f : 0.0f;
+                            float gw = Fonts.KIMIKO.msdfWidth(GEAR_GLYPH, 7.0f);
+                            float gearX = ModuleListRenderer.Companion.settingsIconX(cx, colW, mod);
+                            float gearY = cy + 10.75f - 3.5f;
+                            boolean gearHover = hovered && mouseX >= gearX - 3.0f && mouseX <= gearX + gw + 3.0f && mouseY >= cy + 4.0f && mouseY <= cy + 17.5f;
+                            int gearClr = ColorEngine.lerpColor(this.rgba(255, 255, 255, (120.0f + (gearHover ? 105.0f : 0.0f)) * ma), theme.accentSoft(235.0f * ma), openT);
+                            Fonts.KIMIKO.msdf(GEAR_GLYPH, gearX, gearY, 7.0f, gearClr);
+                        }
+                    }
+                    finally {
+                        if (cardAppearing) {
+                            graphics.getMatrices().popMatrix();
+                        }
+                    }
                 }
-                float cardScale = 0.85f + 0.15f * settleT;
-                float ox = cx + colW * 0.5f;
-                float oy = cy + cardH * 0.5f;
-                graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(ox, oy);
-                graphics.getMatrices().scale(cardScale, cardScale);
-                graphics.getMatrices().translate(-ox, -oy);
+                panel.markAppearFrameDone();
             }
-            float cardAlpha = ma;
-            float rbr = 6.0f;
-            float rtr = 6.0f;
-            if (col == 1 && (bot = cy + cardH) > (contBot = listY + scrollAreaH) - (float)16) {
-                float t = Math.max(0.0f, Math.min(1.0f, (bot - (contBot - (float)16)) / 16.0f));
-                rtr = 6.0f + 6.0f * t;
+            finally {
+                RoundedScissor.pop();
             }
-            float enableT = this.enableAnim(identity, mod.getName(), enabled.contains(mod.getName()));
-            float hoverT = hovered ? 1.0f : 0.0f;
-            float cardLift = Math.max(hoverT, enableT * 0.65f);
-            this.drawGlassCardRemote(theme, paletteSlot, cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, cardAlpha, cardLift);
-            int overlayTop = this.rgba(255, 255, 255, (7.0f + 5.0f * hoverT) * cardAlpha);
-            int overlayBottom = this.rgba(255, 255, 255, 1.5f * cardAlpha);
-            Render2D.rect(cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, overlayTop, overlayTop, overlayBottom, overlayBottom);
-            if (enableT > 0.01f) {
-                int ga = theme.gradientA(22.0f * enableT * cardAlpha);
-                int gb = theme.gradientB(22.0f * enableT * cardAlpha);
-                Render2D.rect(cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, ga, gb, gb, ga);
-            }
-            int idleTop = this.rgba(255, 255, 255, (30.0f + 22.0f * hoverT) * cardAlpha);
-            int idleBottom = this.rgba(255, 255, 255, (10.0f + 8.0f * hoverT) * cardAlpha);
-            int outTop = ColorEngine.lerpColor(idleTop, theme.gradientA(78.0f * cardAlpha), enableT);
-            int outBottom = ColorEngine.lerpColor(idleBottom, theme.gradientB(52.0f * cardAlpha), enableT);
-            Render2D.outline(cx, cy, colW, cardH, 6.0f, rtr, rbr, 6.0f, 0.6f, outTop, outTop, outBottom, outBottom);
-            float badgeSlot = 0.0f;
-            String string = state.moduleBadges.get(mod.getName());
-            if (string == null) {
-                string = "";
-            }
-            if (!StringsKt.isBlank((CharSequence)(badgeText = string))) {
-                float badgeW = Math.max(10.0f, Fonts.MEDIUM.width(badgeText, 5.5f) + 6.0f);
-                float badgeX = cx + 8.0f;
-                float badgeY = cy + 10.75f - 5.0f;
-                Render2D.rect(badgeX, badgeY, badgeW, 10.0f, 3.0f, this.rgba(255, 255, 255, 16.0f * ma));
-                Render2D.outline(badgeX, badgeY, badgeW, 10.0f, 3.0f, 0.5f, this.rgba(255, 255, 255, 30.0f * ma));
-                float tw = Fonts.MEDIUM.width(badgeText, 5.5f);
-                Fonts.MEDIUM.draw(badgeText, badgeX + (badgeW - tw) * 0.5f, badgeY + 1.75f, 5.5f, this.rgba(255, 255, 255, 205.0f * ma));
-                badgeSlot = badgeW + 5.0f;
-            }
-            float nameX = cx + 8.0f + badgeSlot;
-            Fonts.MEDIUM.draw(mod.getDisplayName(), nameX, cy + 7.0f, 7.5f, this.rgba(255, 255, 255, (160.0f + 95.0f * enableT) * ma));
-            List<String> lines = this.descLines(mod, colW);
-            if (!((Collection)lines).isEmpty()) {
-                int clr = this.rgba(255, 255, 255, (78.0f + 27.0f * enableT) * ma);
-                float ly = cy + 19.0f;
-                for (String line : lines) {
-                    Fonts.MEDIUM.draw(line, cx + 8.0f, ly, 6.0f, clr);
-                    ly += 7.0f;
-                }
-            }
-            if (!(pinned = ModuleListRenderer.Companion.isPinned(mod))) {
-                float checkX = cx + colW - 8.5f - 8.0f;
-                float checkY = cy + 10.75f - 4.25f;
-                boolean checkHover = hovered && mouseX >= checkX - 2.0f && mouseX <= checkX + 8.5f + 2.0f && mouseY >= checkY - 2.0f && mouseY <= checkY + 8.5f + 2.0f;
-                this.drawModuleCheckRemote(theme, checkX, checkY, enableT, ma, checkHover);
-            }
-            if (!((Collection)mod.getSettings().all()).isEmpty()) {
-                float openT = Intrinsics.areEqual((Object)mod.getName(), (Object)state.popupModule) ? 1.0f : 0.0f;
-                float gw = Fonts.KIMIKO.msdfWidth(GEAR_GLYPH, 7.0f);
-                float gearX = ModuleListRenderer.Companion.settingsIconX(cx, colW, mod);
-                float gearY = cy + 10.75f - 3.5f;
-                boolean gearHover = hovered && mouseX >= gearX - 3.0f && mouseX <= gearX + gw + 3.0f && mouseY >= cy + 4.0f && mouseY <= cy + 17.5f;
-                int gearClr = ColorEngine.lerpColor(this.rgba(255, 255, 255, (120.0f + (gearHover ? 105.0f : 0.0f)) * ma), theme.accentSoft(235.0f * ma), openT);
-                Fonts.KIMIKO.msdf(GEAR_GLYPH, gearX, gearY, 7.0f, gearClr);
-            }
-            if (!cardAppearing) continue;
-            graphics.getMatrices().popMatrix();
         }
-        panel.markAppearFrameDone();
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
-        if (cardBlurJob) {
-            RemoteGuiWorld.endCardBlurJob(graphics);
+        finally {
+            Render2D.popScissor(graphics);
+            if (cardBlurJob) {
+                RemoteGuiWorld.endCardBlurJob(graphics);
+            }
         }
-        if (maxScroll > 0.5f) {
+        if (maxScroll > 0.5f && contentH > 0.0f) {
             float trackX = x + 430.0f - 7.5f;
             float effR = this.remoteEffectiveCornerRadius(theme, 12.0f, listW, 280.0f);
             float botExtra = Math.max(0.0f, RenderHelper.cornerEdgeInset(effR, 1.0f) + 1.5f - 3.0f);
             float trackY = listY + (float)3;
-            float trackH = scrollAreaH - (float)6 - botExtra;
-            float thumbH = Math.max(12.0f, trackH * (scrollAreaH / contentH));
-            float travel = Math.max(1.0f, trackH - thumbH);
+            float trackH = Math.max(1.0f, scrollAreaH - (float)6 - botExtra);
+            float thumbH = Math.min(trackH, Math.max(12.0f, trackH * (scrollAreaH / contentH)));
+            float travel = Math.max(0.0f, trackH - thumbH);
             float thumbY = trackY + travel * (scroll / maxScroll);
             Render2D.rect(trackX, trackY, 1.5f, trackH, 0.75f, this.rgba(255, 255, 255, 20.0f * alpha));
             this.remoteFillVertical(theme, trackX, thumbY, 1.5f, thumbH, 0.75f, 160.0f * alpha);
@@ -1420,82 +1468,96 @@ public final class RemoteGuiPanelRenderer {
         String identity = state.identityKey;
         String selected = state.selectedTheme;
         Render2D.pushScissor(graphics, listX, listY, listW, scrollAreaH);
-        RoundedScissor.push(graphics, listX, listY, listW, scrollAreaH, 0.0f, 12.0f, 12.0f, 0.0f);
-        boolean cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, listX, listY, listW, scrollAreaH);
-        float slideOff = (1.0f - panel.categoryT()) * 8.0f;
-        int n = themes.length;
-        for (int idx = 0; idx < n; ++idx) {
-            float contBot;
-            float bot;
-            float rowAppear;
-            Theme card = themes[idx];
-            int col = idx % 2;
-            int row = idx / 2;
-            float cx = col == 0 ? c1x : c2x;
-            float cy = listY + pad + (float)row * (cardH + gap) + slideOff - scroll;
-            if (cy + cardH < listY - 5.0f || cy > listY + scrollAreaH + 5.0f || (rowAppear = panel.rowAppear(row)) < 0.001f) continue;
-            float settleT = Math.min(1.0f, rowAppear / 0.6f);
-            float presence = settleT * settleT;
-            float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
-            float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
-            boolean cardAppearing = rowAppear < 0.999f;
-            float blurTop = Math.max(cy += (1.0f - settleT) * 6.0f, listY);
-            float blurBottom = Math.min(cy + cardH, listY + scrollAreaH);
-            boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cx, blurTop, colW, blurBottom - blurTop, presence, blurPhase);
-            float ma = alpha;
-            if (cardAppearing) {
-                if (!compositeCard) {
-                    ma *= presence;
+        boolean cardBlurJob = false;
+        try {
+            RoundedScissor.push(graphics, listX, listY, listW, scrollAreaH, 0.0f, 12.0f, 12.0f, 0.0f);
+            try {
+                cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, listX, listY, listW, scrollAreaH);
+                float slideOff = (1.0f - panel.categoryT()) * 8.0f;
+                int n = themes.length;
+                for (int idx = 0; idx < n; ++idx) {
+                    float contBot;
+                    float bot;
+                    float rowAppear;
+                    Theme card = themes[idx];
+                    int col = idx % 2;
+                    int row = idx / 2;
+                    float cx = col == 0 ? c1x : c2x;
+                    float cy = listY + pad + (float)row * (cardH + gap) + slideOff - scroll;
+                    if (cy + cardH < listY - 5.0f || cy > listY + scrollAreaH + 5.0f || (rowAppear = panel.rowAppear(row)) < 0.001f) continue;
+                    float settleT = Math.min(1.0f, rowAppear / 0.6f);
+                    float presence = settleT * settleT;
+                    float fadeT = rowAppear < 0.6f ? 0.0f : (rowAppear - 0.6f) / 0.4f;
+                    float blurPhase = 1.0f - fadeT * fadeT * (3.0f - 2.0f * fadeT);
+                    boolean cardAppearing = rowAppear < 0.999f;
+                    float blurTop = Math.max(cy += (1.0f - settleT) * 6.0f, listY);
+                    float blurBottom = Math.min(cy + cardH, listY + scrollAreaH);
+                    boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cx, blurTop, colW, blurBottom - blurTop, presence, blurPhase);
+                    float ma = alpha;
+                    if (cardAppearing) {
+                        if (!compositeCard) {
+                            ma *= presence;
+                        }
+                        float cardScale = 0.85f + 0.15f * settleT;
+                        float ox = cx + colW * 0.5f;
+                        float oy = cy + cardH * 0.5f;
+                        graphics.getMatrices().pushMatrix();
+                        graphics.getMatrices().translate(ox, oy);
+                        graphics.getMatrices().scale(cardScale, cardScale);
+                        graphics.getMatrices().translate(-ox, -oy);
+                    }
+                    try {
+                        float st = this.selectAnim(identity, card.name(), Intrinsics.areEqual((Object)card.name(), (Object)selected));
+                        float rbr = cardRadius;
+                        if (col == 1 && (bot = cy + cardH) > (contBot = listY + scrollAreaH) - 16.0f) {
+                            float t = this.clamp((bot - (contBot - 16.0f)) / 16.0f, 0.0f, 1.0f);
+                            rbr = cardRadius + (12.0f - cardRadius) * t;
+                        }
+                        this.drawGlassCardRemote(theme, paletteSlot, cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, ma, st * 0.65f);
+                        int overlayTop = this.rgba(255, 255, 255, 7.0f * ma);
+                        int overlayBottom = this.rgba(255, 255, 255, 1.5f * ma);
+                        Render2D.rect(cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, overlayTop, overlayTop, overlayBottom, overlayBottom);
+                        int cardA = card.gradientA() & 0xFFFFFF;
+                        int cardB = card.gradientB() & 0xFFFFFF;
+                        if (st > 0.01f) {
+                            Render2D.rect(cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, this.themeRgba(cardA, 22.0f * st * ma), this.themeRgba(cardB, 22.0f * st * ma), this.themeRgba(cardB, 22.0f * st * ma), this.themeRgba(cardA, 22.0f * st * ma));
+                        }
+                        int idleTop = this.rgba(255, 255, 255, 30.0f * ma);
+                        int idleBottom = this.rgba(255, 255, 255, 10.0f * ma);
+                        int outTop = ColorEngine.lerpColor(idleTop, this.themeRgba(cardA, 78.0f * ma), st);
+                        int outBottom = ColorEngine.lerpColor(idleBottom, this.themeRgba(cardB, 52.0f * ma), st);
+                        Render2D.outline(cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, 0.6f, outTop, outTop, outBottom, outBottom);
+                        Fonts.MEDIUM.draw(card.displayName(), cx + 8.0f, cy + 6.5f, 7.0f, this.rgba(255, 255, 255, (185.0f + 35.0f * st) * ma));
+                        if (st > 0.01f) {
+                            Render2D.rect(cx + colW - 9.5f, cy + 8.5f, 3.5f, 3.5f, 1.75f, this.themeRgba(card.accentBrightRgb(), 220.0f * st * ma));
+                        }
+                        int[] swatches = card.palette().length >= 2 ? card.palette() : card.shades();
+                        float swatchSize = 9.0f;
+                        float swatchGap = 3.0f;
+                        float swY = cy + cardH - swatchSize - 7.0f;
+                        int swatchCount = Math.min(swatches.length, 5);
+                        for (int s = 0; s < swatchCount; ++s) {
+                            float swX = cx + 8.0f + (float)s * (swatchSize + swatchGap);
+                            Render2D.rect(swX, swY, swatchSize, swatchSize, 3.0f, this.themeRgba(swatches[s], 235.0f * ma));
+                        }
+                    }
+                    finally {
+                        if (cardAppearing) {
+                            graphics.getMatrices().popMatrix();
+                        }
+                    }
                 }
-                float cardScale = 0.85f + 0.15f * settleT;
-                float ox = cx + colW * 0.5f;
-                float oy = cy + cardH * 0.5f;
-                graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(ox, oy);
-                graphics.getMatrices().scale(cardScale, cardScale);
-                graphics.getMatrices().translate(-ox, -oy);
+                panel.markAppearFrameDone();
             }
-            float st = this.selectAnim(identity, card.name(), Intrinsics.areEqual((Object)card.name(), (Object)selected));
-            float rbr = cardRadius;
-            if (col == 1 && (bot = cy + cardH) > (contBot = listY + scrollAreaH) - 16.0f) {
-                float t = this.clamp((bot - (contBot - 16.0f)) / 16.0f, 0.0f, 1.0f);
-                rbr = cardRadius + (12.0f - cardRadius) * t;
+            finally {
+                RoundedScissor.pop();
             }
-            this.drawGlassCardRemote(theme, paletteSlot, cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, ma, st * 0.65f);
-            int overlayTop = this.rgba(255, 255, 255, 7.0f * ma);
-            int overlayBottom = this.rgba(255, 255, 255, 1.5f * ma);
-            Render2D.rect(cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, overlayTop, overlayTop, overlayBottom, overlayBottom);
-            int cardA = card.gradientA() & 0xFFFFFF;
-            int cardB = card.gradientB() & 0xFFFFFF;
-            if (st > 0.01f) {
-                Render2D.rect(cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, this.themeRgba(cardA, 22.0f * st * ma), this.themeRgba(cardB, 22.0f * st * ma), this.themeRgba(cardB, 22.0f * st * ma), this.themeRgba(cardA, 22.0f * st * ma));
-            }
-            int idleTop = this.rgba(255, 255, 255, 30.0f * ma);
-            int idleBottom = this.rgba(255, 255, 255, 10.0f * ma);
-            int outTop = ColorEngine.lerpColor(idleTop, this.themeRgba(cardA, 78.0f * ma), st);
-            int outBottom = ColorEngine.lerpColor(idleBottom, this.themeRgba(cardB, 52.0f * ma), st);
-            Render2D.outline(cx, cy, colW, cardH, cardRadius, cardRadius, rbr, cardRadius, 0.6f, outTop, outTop, outBottom, outBottom);
-            Fonts.MEDIUM.draw(card.displayName(), cx + 8.0f, cy + 6.5f, 7.0f, this.rgba(255, 255, 255, (185.0f + 35.0f * st) * ma));
-            if (st > 0.01f) {
-                Render2D.rect(cx + colW - 9.5f, cy + 8.5f, 3.5f, 3.5f, 1.75f, this.themeRgba(card.accentBrightRgb(), 220.0f * st * ma));
-            }
-            int[] swatches = card.palette().length >= 2 ? card.palette() : card.shades();
-            float swatchSize = 9.0f;
-            float swatchGap = 3.0f;
-            float swY = cy + cardH - swatchSize - 7.0f;
-            int swatchCount = Math.min(swatches.length, 5);
-            for (int s = 0; s < swatchCount; ++s) {
-                float swX = cx + 8.0f + (float)s * (swatchSize + swatchGap);
-                Render2D.rect(swX, swY, swatchSize, swatchSize, 3.0f, this.themeRgba(swatches[s], 235.0f * ma));
-            }
-            if (!cardAppearing) continue;
-            graphics.getMatrices().popMatrix();
         }
-        panel.markAppearFrameDone();
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
-        if (cardBlurJob) {
-            RemoteGuiWorld.endCardBlurJob(graphics);
+        finally {
+            Render2D.popScissor(graphics);
+            if (cardBlurJob) {
+                RemoteGuiWorld.endCardBlurJob(graphics);
+            }
         }
         if (maxScroll > 0.5f) {
             float inset = 3.0f;
@@ -1531,63 +1593,77 @@ public final class RemoteGuiPanelRenderer {
         float scroll = this.clamp(panel.smoothEventsScroll(), 0.0f, maxScroll);
         float slideOff = (1.0f - panel.categoryT()) * 8.0f;
         Render2D.pushScissor(graphics, areaX, areaY, areaW, areaH);
-        RoundedScissor.push(graphics, areaX, areaY, areaW, areaH, 0.0f, 12.0f, 12.0f, 0.0f);
-        boolean cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, areaX, areaY, areaW, areaH);
-        float cardX = areaX + 5.0f;
-        float cardW = areaW - 10.0f;
-        float mouseX = x + panel.smoothMouseX();
-        float mouseY = y + panel.smoothMouseY() - 22.0f;
-        boolean mouseInList = state.open && mouseX >= areaX && mouseX <= areaX + areaW && mouseY >= areaY && mouseY <= areaY + areaH;
-        for (int i = 0; i < count; ++i) {
-            float hoverT;
-            float appear;
-            float rowY = areaY + 5.0f + (float)i * 36.0f - scroll + slideOff;
-            if (rowY + 31.0f < areaY - 5.0f || rowY > areaY + areaH + 5.0f || (appear = panel.rowAppear(i)) < 0.001f) continue;
-            float settleT = this.appearSettle(appear);
-            float presence = settleT * settleT;
-            float blurPhase = this.appearBlurPhase(appear);
-            float drawY = rowY + (1.0f - settleT) * 6.0f;
-            boolean cardAppearing = appear < 0.999f;
-            float blurTop = Math.max(drawY, areaY);
-            float blurBottom = Math.min(drawY + 31.0f, areaY + areaH);
-            boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cardX, blurTop, cardW, blurBottom - blurTop, presence, blurPhase);
-            float rowAlpha = alpha;
-            if (cardAppearing) {
-                if (!compositeCard) {
-                    rowAlpha *= presence;
+        boolean cardBlurJob = false;
+        try {
+            RoundedScissor.push(graphics, areaX, areaY, areaW, areaH, 0.0f, 12.0f, 12.0f, 0.0f);
+            try {
+                cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, areaX, areaY, areaW, areaH);
+                float cardX = areaX + 5.0f;
+                float cardW = areaW - 10.0f;
+                float mouseX = x + panel.smoothMouseX();
+                float mouseY = y + panel.smoothMouseY() - 22.0f;
+                boolean mouseInList = state.open && mouseX >= areaX && mouseX <= areaX + areaW && mouseY >= areaY && mouseY <= areaY + areaH;
+                for (int i = 0; i < count; ++i) {
+                    float hoverT;
+                    float appear;
+                    float rowY = areaY + 5.0f + (float)i * 36.0f - scroll + slideOff;
+                    if (rowY + 31.0f < areaY - 5.0f || rowY > areaY + areaH + 5.0f || (appear = panel.rowAppear(i)) < 0.001f) continue;
+                    float settleT = this.appearSettle(appear);
+                    float presence = settleT * settleT;
+                    float blurPhase = this.appearBlurPhase(appear);
+                    float drawY = rowY + (1.0f - settleT) * 6.0f;
+                    boolean cardAppearing = appear < 0.999f;
+                    float blurTop = Math.max(drawY, areaY);
+                    float blurBottom = Math.min(drawY + 31.0f, areaY + areaH);
+                    boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cardX, blurTop, cardW, blurBottom - blurTop, presence, blurPhase);
+                    float rowAlpha = alpha;
+                    if (cardAppearing) {
+                        if (!compositeCard) {
+                            rowAlpha *= presence;
+                        }
+                        float cardScale = 0.85f + 0.15f * settleT;
+                        float ox = cardX + cardW * 0.5f;
+                        float oy = drawY + 15.5f;
+                        graphics.getMatrices().pushMatrix();
+                        graphics.getMatrices().translate(ox, oy);
+                        graphics.getMatrices().scale(cardScale, cardScale);
+                        graphics.getMatrices().translate(-ox, -oy);
+                    }
+                    try {
+                        float bottomLimit = areaY + areaH;
+                        float f = hoverT = mouseInList && mouseX >= cardX && mouseX <= cardX + cardW && mouseY >= drawY && mouseY <= drawY + 31.0f ? 1.0f : 0.0f;
+                        if (mines) {
+                            this.renderMineCard(theme, paletteSlot, mineList.get(i), cardX, drawY, cardW, rowAlpha, bottomLimit, hoverT);
+                        } else {
+                            this.renderEventCard(theme, paletteSlot, events.get(i), cardX, drawY, cardW, rowAlpha, bottomLimit, hoverT);
+                        }
+                    }
+                    finally {
+                        if (cardAppearing) {
+                            graphics.getMatrices().popMatrix();
+                        }
+                    }
                 }
-                float cardScale = 0.85f + 0.15f * settleT;
-                float ox = cardX + cardW * 0.5f;
-                float oy = drawY + 15.5f;
-                graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(ox, oy);
-                graphics.getMatrices().scale(cardScale, cardScale);
-                graphics.getMatrices().translate(-ox, -oy);
+                panel.markAppearFrameDone();
             }
-            float bottomLimit = areaY + areaH;
-            float f = hoverT = mouseInList && mouseX >= cardX && mouseX <= cardX + cardW && mouseY >= drawY && mouseY <= drawY + 31.0f ? 1.0f : 0.0f;
-            if (mines) {
-                this.renderMineCard(theme, paletteSlot, mineList.get(i), cardX, drawY, cardW, rowAlpha, bottomLimit, hoverT);
-            } else {
-                this.renderEventCard(theme, paletteSlot, events.get(i), cardX, drawY, cardW, rowAlpha, bottomLimit, hoverT);
+            finally {
+                RoundedScissor.pop();
             }
-            if (!cardAppearing) continue;
-            graphics.getMatrices().popMatrix();
         }
-        panel.markAppearFrameDone();
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
-        if (cardBlurJob) {
-            RemoteGuiWorld.endCardBlurJob(graphics);
+        finally {
+            Render2D.popScissor(graphics);
+            if (cardBlurJob) {
+                RemoteGuiWorld.endCardBlurJob(graphics);
+            }
         }
         if (maxScroll > 0.5f) {
             float trackX = areaX + areaW - 2.5f;
             float effR = this.remoteEffectiveCornerRadius(theme, 12.0f, areaW, areaH);
             float inset = Math.max(0.0f, RenderHelper.cornerEdgeInset(effR, 1.0f) + 1.5f - 3.0f);
             float trackY = areaY + 3.0f + inset;
-            float trackH = areaH - 6.0f - inset * 2.0f;
-            float thumbH = Math.max(12.0f, trackH * (areaH / (contentH + 18.0f)));
-            float thumbY = trackY + (trackH - thumbH) * (scroll / maxScroll);
+            float trackH = Math.max(1.0f, areaH - 6.0f - inset * 2.0f);
+            float thumbH = Math.min(trackH, Math.max(12.0f, trackH * (areaH / Math.max(1.0f, contentH + 18.0f))));
+            float thumbY = trackY + Math.max(0.0f, trackH - thumbH) * (scroll / maxScroll);
             Render2D.rect(trackX, trackY, 1.5f, trackH, 0.75f, this.rgba(255, 255, 255, 20.0f * alpha));
             this.remoteFillVertical(theme, trackX, thumbY, 1.5f, thumbH, 0.75f, 160.0f * alpha);
         }
@@ -1601,19 +1677,27 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final List<FunTimeEvent> sortedEvents() {
-        ArrayList<FunTimeEvent> events = new ArrayList<>(FunTimeEventsClient.INSTANCE.snapshot().current());
+        List<FunTimeEvent> current = FunTimeEventsClient.INSTANCE.snapshot().current();
+        if (current == null || current.isEmpty()) {
+            return CollectionsKt.emptyList();
+        }
+        ArrayList<FunTimeEvent> events = new ArrayList<>(current);
         events.sort(Comparator
             .comparingInt((FunTimeEvent event) -> FunTimeEventsClient.INSTANCE.remainingSeconds(event))
             .thenComparingInt(FunTimeEvent::anarchy)
-            .thenComparing(FunTimeEvent::name));
+            .thenComparing(event -> event.name() != null ? event.name() : ""));
         return events;
     }
 
     private final List<FunTimeMine> sortedMines() {
-        ArrayList<FunTimeMine> mines = new ArrayList<>(FunTimeEventsClient.INSTANCE.minesSnapshot().mines());
+        List<FunTimeMine> rawMines = FunTimeEventsClient.INSTANCE.minesSnapshot().mines();
+        if (rawMines == null || rawMines.isEmpty()) {
+            return CollectionsKt.emptyList();
+        }
+        ArrayList<FunTimeMine> mines = new ArrayList<>(rawMines);
         mines.sort(Comparator
             .comparingInt((FunTimeMine mine) -> EventsRenderer.Companion.anarchyOf(mine))
-            .thenComparing(FunTimeMine::mineName));
+            .thenComparing(mine -> mine.mineName() != null ? mine.mineName() : ""));
         return mines;
     }
 
@@ -1639,12 +1723,22 @@ public final class RemoteGuiPanelRenderer {
         float buttonY = y + 5.0f;
         float buttonW = 31.0f;
         float buttonH = 21.0f;
-        int cTL = this.rgba(tint[0], tint[1], tint[2], 175.0f * alpha);
-        int cBR = this.rgba(tintBottom[0], tintBottom[1], tintBottom[2], 175.0f * alpha);
+        int tr = tint != null && tint.length >= 3 ? tint[0] : 255;
+        int tg = tint != null && tint.length >= 3 ? tint[1] : 255;
+        int tb = tint != null && tint.length >= 3 ? tint[2] : 255;
+        int br = tintBottom != null && tintBottom.length >= 3 ? tintBottom[0] : tr;
+        int bg = tintBottom != null && tintBottom.length >= 3 ? tintBottom[1] : tg;
+        int bb = tintBottom != null && tintBottom.length >= 3 ? tintBottom[2] : tb;
+        int cTL = this.rgba(tr, tg, tb, 175.0f * alpha);
+        int cBR = this.rgba(br, bg, bb, 175.0f * alpha);
         int cMid = ColorEngine.lerpColor(cTL, cBR, 0.5f);
         Render2D.rect(buttonX, buttonY, buttonW, buttonH, 4.0f, cTL, cMid, cBR, cMid);
-        float[] bounds = Fonts.EVENT_ICONS.msdfBounds(icon, 14.5f);
-        Fonts.EVENT_ICONS.msdf(icon, buttonX + buttonW * 0.5f - (bounds[0] + bounds[2]) * 0.5f, buttonY + buttonH * 0.5f - (bounds[1] + bounds[3]) * 0.5f, 14.5f, this.rgba(255, 255, 255, 235.0f * alpha));
+        if (icon != null && !icon.isEmpty()) {
+            float[] bounds = Fonts.EVENT_ICONS.msdfBounds(icon, 14.5f);
+            if (bounds != null && bounds.length >= 4) {
+                Fonts.EVENT_ICONS.msdf(icon, buttonX + buttonW * 0.5f - (bounds[0] + bounds[2]) * 0.5f, buttonY + buttonH * 0.5f - (bounds[1] + bounds[3]) * 0.5f, 14.5f, this.rgba(255, 255, 255, 235.0f * alpha));
+            }
+        }
     }
 
     private final void renderServerCardText(RemoteTheme theme, String anTag, String timer, String title, String detail, int detailColor, float x, float y, float w, float alpha) {
@@ -1670,7 +1764,7 @@ public final class RemoteGuiPanelRenderer {
         nArray = new int[]{style.r2(), style.g2(), style.b2()};
         this.renderServerCardBase(theme, paletteSlot, nArray2, nArray, style.icon(), x, y, w, alpha, bottomLimit, hoverT);
         String detail = EventsRenderer.Companion.eventRarityLabel(event.rarity());
-        this.renderServerCardText(theme, "/an" + event.anarchy(), I18n.tr("Идёт"), I18n.tr(event.name()), detail, this.rgba(255, 255, 255, 120.0f * alpha), x, y, w, alpha);
+        this.renderServerCardText(theme, "/an" + event.anarchy(), I18n.tr("Идёт"), I18n.tr(event.name() != null ? event.name() : ""), detail, this.rgba(255, 255, 255, 120.0f * alpha), x, y, w, alpha);
         CharSequence charSequence = detail;
         if (!(charSequence == null || StringsKt.isBlank((CharSequence)charSequence))) {
             float textX = x + 4.0f + 31.0f + 7.0f;
@@ -1683,20 +1777,26 @@ public final class RemoteGuiPanelRenderer {
         String string;
         String timer;
         int[] rc = EventsRenderer.Companion.rarityColor(mine.rarity());
+        if (rc == null || rc.length < 3) {
+            rc = new int[]{255, 255, 255};
+        }
         this.renderServerCardBase(theme, paletteSlot, rc, EventsRenderer.Companion.darker(rc), EVENT_ICON_PICKAXE, x, y, w, alpha, bottomLimit, hoverT);
         int anarchy = EventsRenderer.Companion.anarchyOf(mine);
         long remaining = FunTimeEventsClient.INSTANCE.remainingSeconds(mine);
         String string2 = timer = remaining > 0L ? EventsRenderer.Companion.formatTime((int)remaining) : I18n.tr("Обновляется");
-        if (StringsKt.isBlank((CharSequence)mine.serverRuName())) {
+        String serverRuName = mine.serverRuName();
+        if (serverRuName == null || StringsKt.isBlank((CharSequence)serverRuName)) {
             Object[] objectArray = new Object[]{anarchy};
             string = I18n.tr("Анархия-%d", objectArray);
         } else {
-            string = I18n.tr(mine.serverRuName());
+            string = I18n.tr(serverRuName);
         }
         String title = string;
-        Object detail = mine.rarity();
-        if (!StringsKt.isBlank((CharSequence)mine.nextRarity()) && !StringsKt.equals((String)mine.nextRarity(), (String)mine.rarity(), (boolean)true)) {
-            detail = (String)detail + "  \u2192  " + I18n.tr(mine.nextRarity());
+        String rarity = mine.rarity() != null ? mine.rarity() : "";
+        String nextRarity = mine.nextRarity();
+        Object detail = rarity;
+        if (nextRarity != null && !StringsKt.isBlank((CharSequence)nextRarity) && !StringsKt.equals((String)nextRarity, (String)rarity, (boolean)true)) {
+            detail = (String)detail + "  \u2192  " + I18n.tr(nextRarity);
         }
         this.renderServerCardText(theme, "/an" + anarchy, timer, title, (String)detail, this.rgba(rc[0], rc[1], rc[2], 200.0f * alpha), x, y, w, alpha);
     }
@@ -1705,7 +1805,7 @@ public final class RemoteGuiPanelRenderer {
         if (themeSelectAnims.size() > 512) {
             themeSelectAnims.clear();
         }
-        Decelerate anim = themeSelectAnims.computeIfAbsent(identity + "|" + themeName, k -> this.createAnim(180));
+        Decelerate anim = themeSelectAnims.computeIfAbsent(identity + "|" + themeName, k -> this.createAnim(220));
         anim.setDirection(on ? Direction.FORWARDS : Direction.BACKWARDS);
         Double d = anim.getOutput();
         return d != null ? (float)d.doubleValue() : 0.0f;
@@ -1723,7 +1823,7 @@ public final class RemoteGuiPanelRenderer {
         if (enableAnims.size() > 512) {
             enableAnims.clear();
         }
-        Decelerate anim = enableAnims.computeIfAbsent(identity + "|" + moduleName, k -> this.createAnim(180));
+        Decelerate anim = enableAnims.computeIfAbsent(identity + "|" + moduleName, k -> this.createAnim(220));
         anim.setDirection(on ? Direction.FORWARDS : Direction.BACKWARDS);
         Double d = anim.getOutput();
         return d != null ? (float)d.doubleValue() : 0.0f;
@@ -1742,18 +1842,27 @@ public final class RemoteGuiPanelRenderer {
     public static final void pruneIdentities(@NotNull Set<String> live) {
         Intrinsics.checkNotNullParameter(live, (String)"live");
         enableAnims.keySet().removeIf(k -> {
-            int idx = k.indexOf('|');
-            String id = idx != -1 ? k.substring(0, idx) : k;
+            int idx = k.lastIndexOf('|');
+            if (idx <= 0) {
+                return true;
+            }
+            String id = k.substring(0, idx);
             return !live.contains(id);
         });
         themeSelectAnims.keySet().removeIf(k -> {
-            int idx = k.indexOf('|');
-            String id = idx != -1 ? k.substring(0, idx) : k;
+            int idx = k.lastIndexOf('|');
+            if (idx <= 0) {
+                return true;
+            }
+            String id = k.substring(0, idx);
             return !live.contains(id);
         });
         listIndicators.keySet().removeIf(k -> {
-            int idx = k.indexOf('|');
-            String id = idx != -1 ? k.substring(0, idx) : k;
+            int idx = k.lastIndexOf('|');
+            if (idx <= 0) {
+                return true;
+            }
+            String id = k.substring(0, idx);
             return !live.contains(id);
         });
     }
@@ -1804,7 +1913,7 @@ public final class RemoteGuiPanelRenderer {
         float listW = 308.0f;
         float areaY = y + 5.0f + 30.0f;
         float areaH = 250.0f;
-        if (rows.isEmpty()) {
+        if (rows == null || rows.isEmpty()) {
             String msg = I18n.tr("Конфигов пока что нету");
             float size = 6.5f;
             float mw = Fonts.MEDIUM.width(msg, size);
@@ -1827,76 +1936,90 @@ public final class RemoteGuiPanelRenderer {
         float scroll = this.clamp(panel.smoothConfigsScroll(), 0.0f, maxScroll);
         float slideOff = (1.0f - panel.categoryT()) * 8.0f;
         Render2D.pushScissor(graphics, listX, areaY - 4.0f, listW, areaH + 4.0f);
-        RoundedScissor.push(graphics, listX, areaY - 4.0f, listW - 4.0f, areaH + 4.0f, 0.0f, 0.0f, 5.0f, 0.0f);
-        boolean cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, listX, areaY - 4.0f, listW, areaH + 4.0f);
-        float mouseX = x + panel.smoothMouseX();
-        float mouseY = y + panel.smoothMouseY() - 22.0f;
-        boolean mouseInList = state.open && mouseX >= listX && mouseX <= listX + listW && mouseY >= areaY && mouseY <= areaY + areaH;
-        float cursor = areaY + 2.0f - scroll + slideOff;
-        boolean anySection = false;
-        int cardIndex = 0;
-        int n = this.getCFG_SECTION_TITLES().length;
-        for (int kind = 0; kind < n; ++kind) {
-            if (this.configRowCount(rows, kind) == 0) continue;
-            if (anySection) {
-                cursor += 8.0f;
-            }
-            anySection = true;
-            if (cursor + 13.0f >= areaY - 6.0f && cursor <= areaY + areaH + 6.0f) {
-                this.drawConfigSection(this.getCFG_SECTION_TITLES()[kind], listX + 4.0f + 2.0f, cursor, alpha);
-            }
-            cursor += 13.0f;
-            for (GuiShareConfigRow row : rows) {
-                float appear;
-                if (row.kind != kind) continue;
-                float cx = listX + 4.0f;
-                float cw = listW - 8.0f;
-                float cy = cursor;
-                cursor += 38.0f;
-                if (cy + 34.0f < areaY - 6.0f || cy > areaY + areaH + 6.0f) continue;
-                if ((appear = panel.rowAppear(cardIndex++)) < 0.001f) continue;
-                float settleT = this.appearSettle(appear);
-                float presence = settleT * settleT;
-                float blurPhase = this.appearBlurPhase(appear);
-                float drawY = cy + (1.0f - settleT) * 6.0f;
-                boolean cardAppearing = appear < 0.999f;
-                float blurTop = Math.max(drawY, areaY);
-                float blurBottom = Math.min(drawY + 34.0f, areaY + areaH);
-                boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cx, blurTop, cw, blurBottom - blurTop, presence, blurPhase);
-                float ma = alpha;
-                if (cardAppearing) {
-                    if (!compositeCard) {
-                        ma *= presence;
+        boolean cardBlurJob = false;
+        try {
+            RoundedScissor.push(graphics, listX, areaY - 4.0f, listW - 4.0f, areaH + 4.0f, 0.0f, 0.0f, 5.0f, 0.0f);
+            try {
+                cardBlurJob = RemoteGuiWorld.beginCardBlurJob(graphics, listX, areaY - 4.0f, listW, areaH + 4.0f);
+                float mouseX = x + panel.smoothMouseX();
+                float mouseY = y + panel.smoothMouseY() - 22.0f;
+                boolean mouseInList = state.open && mouseX >= listX && mouseX <= listX + listW && mouseY >= areaY && mouseY <= areaY + areaH;
+                float cursor = areaY + 2.0f - scroll + slideOff;
+                boolean anySection = false;
+                int cardIndex = 0;
+                int n = this.getCFG_SECTION_TITLES().length;
+                for (int kind = 0; kind < n; ++kind) {
+                    if (this.configRowCount(rows, kind) == 0) continue;
+                    if (anySection) {
+                        cursor += 8.0f;
                     }
-                    float cardScale = 0.85f + 0.15f * settleT;
-                    float ox = cx + cw * 0.5f;
-                    float oy = drawY + 17.0f;
-                    graphics.getMatrices().pushMatrix();
-                    graphics.getMatrices().translate(ox, oy);
-                    graphics.getMatrices().scale(cardScale, cardScale);
-                    graphics.getMatrices().translate(-ox, -oy);
+                    anySection = true;
+                    if (cursor + 13.0f >= areaY - 6.0f && cursor <= areaY + areaH + 6.0f) {
+                        this.drawConfigSection(this.getCFG_SECTION_TITLES()[kind], listX + 4.0f + 2.0f, cursor, alpha);
+                    }
+                    cursor += 13.0f;
+                    for (GuiShareConfigRow row : rows) {
+                        float appear;
+                        if (row.kind != kind) continue;
+                        float cx = listX + 4.0f;
+                        float cw = listW - 8.0f;
+                        float cy = cursor;
+                        cursor += 38.0f;
+                        if (cy + 34.0f < areaY - 6.0f || cy > areaY + areaH + 6.0f) continue;
+                        if ((appear = panel.rowAppear(cardIndex++)) < 0.001f) continue;
+                        float settleT = this.appearSettle(appear);
+                        float presence = settleT * settleT;
+                        float blurPhase = this.appearBlurPhase(appear);
+                        float drawY = cy + (1.0f - settleT) * 6.0f;
+                        boolean cardAppearing = appear < 0.999f;
+                        float blurTop = Math.max(drawY, areaY);
+                        float blurBottom = Math.min(drawY + 34.0f, areaY + areaH);
+                        boolean compositeCard = cardAppearing && cardBlurJob && blurBottom - blurTop > 0.5f && RemoteGuiWorld.recordCardBlurRect(cx, blurTop, cw, blurBottom - blurTop, presence, blurPhase);
+                        float ma = alpha;
+                        if (cardAppearing) {
+                            if (!compositeCard) {
+                                ma *= presence;
+                            }
+                            float cardScale = 0.85f + 0.15f * settleT;
+                            float ox = cx + cw * 0.5f;
+                            float oy = drawY + 17.0f;
+                            graphics.getMatrices().pushMatrix();
+                            graphics.getMatrices().translate(ox, oy);
+                            graphics.getMatrices().scale(cardScale, cardScale);
+                            graphics.getMatrices().translate(-ox, -oy);
+                        }
+                        try {
+                            float hoverT = mouseInList && mouseX >= cx && mouseX <= cx + cw && mouseY >= drawY && mouseY <= drawY + 34.0f ? 1.0f : 0.0f;
+                            this.renderConfigCard(theme, paletteSlot, state, row, cx, drawY, cw, ma, areaY + areaH, hoverT);
+                        }
+                        finally {
+                            if (cardAppearing) {
+                                graphics.getMatrices().popMatrix();
+                            }
+                        }
+                    }
+                    cursor -= 4.0f;
                 }
-                float hoverT = mouseInList && mouseX >= cx && mouseX <= cx + cw && mouseY >= drawY && mouseY <= drawY + 34.0f ? 1.0f : 0.0f;
-                this.renderConfigCard(theme, paletteSlot, state, row, cx, drawY, cw, ma, areaY + areaH, hoverT);
-                if (!cardAppearing) continue;
-                graphics.getMatrices().popMatrix();
+                panel.markAppearFrameDone();
             }
-            cursor -= 4.0f;
+            finally {
+                RoundedScissor.pop();
+            }
         }
-        panel.markAppearFrameDone();
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
-        if (cardBlurJob) {
-            RemoteGuiWorld.endCardBlurJob(graphics);
+        finally {
+            Render2D.popScissor(graphics);
+            if (cardBlurJob) {
+                RemoteGuiWorld.endCardBlurJob(graphics);
+            }
         }
-        if (maxScroll > 0.5f) {
+        if (maxScroll > 0.5f && contentH > 0.0f) {
             float trackX = x + 430.0f - 7.5f;
             float effR = this.remoteEffectiveCornerRadius(theme, 12.0f, listW, 280.0f);
             float botExtra = Math.max(0.0f, RenderHelper.cornerEdgeInset(effR, 1.0f) + 1.5f - 3.0f);
             float trackY = areaY + 3.0f;
-            float trackH = areaH - 6.0f - botExtra;
-            float thumbH = Math.max(12.0f, trackH * (viewH / contentH));
-            float travel = Math.max(1.0f, trackH - thumbH);
+            float trackH = Math.max(1.0f, areaH - 6.0f - botExtra);
+            float thumbH = Math.min(trackH, Math.max(12.0f, trackH * (viewH / contentH)));
+            float travel = Math.max(0.0f, trackH - thumbH);
             float thumbY = trackY + travel * (scroll / maxScroll);
             Render2D.rect(trackX, trackY, 1.5f, trackH, 0.75f, this.rgba(255, 255, 255, 20.0f * alpha));
             this.remoteFillVertical(theme, trackX, thumbY, 1.5f, thumbH, 0.75f, 160.0f * alpha);
@@ -2005,7 +2128,7 @@ public final class RemoteGuiPanelRenderer {
             return;
         }
         Render2D.rect(x, y, 18.0f, 18.0f, radius, this.rgba(255, 255, 255, 18.0f * alpha));
-        if (StringsKt.isBlank((CharSequence)row.name)) {
+        if (row.name == null || StringsKt.isBlank((CharSequence)row.name)) {
             string = "?";
         } else {
             String string2 = row.name.substring(0, 1);
@@ -2244,35 +2367,39 @@ public final class RemoteGuiPanelRenderer {
         float scroll = this.clamp(panel.smoothPopupScroll(), 0.0f, maxScroll);
         float bodyY = py + 7.0f;
         Render2D.pushScissor(graphics, px, bodyY, width, bodyViewH);
-        float yy = bodyY - scroll;
-        if (!((Collection)rows).isEmpty()) {
-            rowX = px + 5.0f;
-            rowW = width - 10.0f;
-            for (GuiSharePopupRow row : rows) {
-                float sh = this.popupRowHeight(row);
-                if (yy + sh >= bodyY - 6.0f && yy <= bodyY + bodyViewH + 6.0f) {
-                    this.renderPopupRow(theme, row, rowX, yy, rowW, pa);
+        try {
+            float yy = bodyY - scroll;
+            if (!((Collection)rows).isEmpty()) {
+                rowX = px + 5.0f;
+                rowW = width - 10.0f;
+                for (GuiSharePopupRow row : rows) {
+                    float sh = this.popupRowHeight(row);
+                    if (yy + sh >= bodyY - 6.0f && yy <= bodyY + bodyViewH + 6.0f) {
+                        this.renderPopupRow(theme, row, rowX, yy, rowW, pa);
+                    }
+                    yy += sh + 4.0f;
                 }
-                yy += sh + 4.0f;
-            }
-        } else {
-            for (Setting setting : widgets) {
-                if (!setting.isVisible()) continue;
-                float sh = setting.height();
-                if (yy + sh >= bodyY - 6.0f && yy <= bodyY + bodyViewH + 6.0f) {
-                    Fonts.MEDIUM.draw(I18n.tr(setting.name()), px + 5.0f + 6.0f, yy + 4.2f, 6.5f, this.rgba(255, 255, 255, 200.0f * pa));
-                    float hintX = px + width - 5.0f - 4.0f - 19.1f - 6.0f;
-                    Render2D.rect(hintX, yy + 6.0f, 30.0f, 4.0f, 2.0f, this.rgba(255, 255, 255, 26.0f * pa));
-                    this.remoteFillHorizontal(theme, hintX, yy + 6.0f, 17.0f, 4.0f, 2.0f, 140.0f * pa);
+            } else {
+                for (Setting setting : widgets) {
+                    if (!setting.isVisible()) continue;
+                    float sh = setting.height();
+                    if (yy + sh >= bodyY - 6.0f && yy <= bodyY + bodyViewH + 6.0f) {
+                        Fonts.MEDIUM.draw(I18n.tr(setting.name()), px + 5.0f + 6.0f, yy + 4.2f, 6.5f, this.rgba(255, 255, 255, 200.0f * pa));
+                        float hintX = px + width - 5.0f - 4.0f - 19.1f - 6.0f;
+                        Render2D.rect(hintX, yy + 6.0f, 30.0f, 4.0f, 2.0f, this.rgba(255, 255, 255, 26.0f * pa));
+                        this.remoteFillHorizontal(theme, hintX, yy + 6.0f, 17.0f, 4.0f, 2.0f, 140.0f * pa);
+                    }
+                    yy += sh + 4.0f;
                 }
-                yy += sh + 4.0f;
             }
         }
-        Render2D.popScissor(graphics);
-        if (contentH > bodyViewH + 0.5f) {
+        finally {
+            Render2D.popScissor(graphics);
+        }
+        if (maxScroll > 0.5f && contentH > 0.0f && bodyViewH > 1.0f) {
             float trackX = px + width - 4.5f;
-            float thumbH = Math.max(12.0f, bodyViewH * (bodyViewH / contentH));
-            float thumbY = bodyY + (bodyViewH - thumbH) * (scroll / maxScroll);
+            float thumbH = Math.min(bodyViewH, Math.max(12.0f, bodyViewH * (bodyViewH / contentH)));
+            float thumbY = bodyY + Math.max(0.0f, bodyViewH - thumbH) * (scroll / maxScroll);
             Render2D.rect(trackX, bodyY, 1.5f, bodyViewH, 0.75f, this.rgba(255, 255, 255, 20.0f * pa));
             this.remoteFillVertical(theme, trackX, thumbY, 1.5f, thumbH, 0.75f, 160.0f * pa);
         }
@@ -2313,7 +2440,7 @@ public final class RemoteGuiPanelRenderer {
         float left = x + 6.0f;
         float right = left + buttonW + 5.0f;
         Fonts.MEDIUM.draw(bind.voice ? I18n.tr("Фраза") : I18n.tr("Бинд"), left, row1 + 3.5f, 6.0f, this.color(255, 255, 255, 220, alpha));
-        String key = bind.listening ? "..." : bind.key;
+        String key = bind.listening ? "..." : (bind.key != null ? bind.key : "None");
         float keyW = Math.max(40.0f, Fonts.MEDIUM.width(key, 6.0f) + 10.0f);
         float keyX = x + 108.0f - 6.0f - keyW;
         this.drawPopupBtnBg(theme, keyX, row1, keyW, 13.0f, alpha);
@@ -2323,7 +2450,8 @@ public final class RemoteGuiPanelRenderer {
         if (bind.voice) {
             float fullWidth = 96.0f;
             this.drawPopupBtnBg(theme, left, row3, fullWidth, 13.0f, alpha);
-            String action = StringsKt.isBlank((CharSequence)bind.action) ? I18n.tr("Скажи фразу") : I18n.tr(bind.action);
+            String rawAction = bind.action != null ? bind.action : "";
+            String action = StringsKt.isBlank((CharSequence)rawAction) ? I18n.tr("Скажи фразу") : I18n.tr(rawAction);
             float size = 6.0f;
             float textWidth = Fonts.MEDIUM.width(action, size);
             while (textWidth > fullWidth - 6.0f && size > 4.4f) {
@@ -2444,7 +2572,7 @@ public final class RemoteGuiPanelRenderer {
             if (glyphBottom <= top || itemY >= bottom) continue;
             float f3 = fade = scrollable ? Math.min(this.edgeAlpha(itemY, top, bottom), this.edgeAlpha(glyphBottom, top, bottom)) : 1.0f;
             if (fade <= 0.01f) continue;
-            boolean bl = selected = (row.selectedMask & 1 << i) != 0;
+            boolean bl = selected = i < 32 && (row.selectedMask & 1 << i) != 0;
             if (!single && selected) {
                 this.remoteFillHorizontal(theme, chipX, itemY, chipW, 11.6f, 2.5f, 220.0f * alpha);
             }
@@ -2465,7 +2593,8 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final int selectedIndex(GuiSharePopupRow row, int optionCount) {
-        for (int i = 0; i < optionCount; ++i) {
+        int limit = Math.min(optionCount, 32);
+        for (int i = 0; i < limit; ++i) {
             if ((row.selectedMask & 1 << i) == 0) continue;
             return i;
         }
@@ -2666,7 +2795,7 @@ public final class RemoteGuiPanelRenderer {
         float fieldY = y + (16.0f - fieldH) * 0.5f;
         RenderHelper.drawName(row.name, x, y, fieldX - (x + 6.0f) - 4.0f, pa);
         Render2D.rect(fieldX, fieldY, fieldW, fieldH, 3.0f, this.rgba(0, 0, 0, 60.0f * pa));
-        String draw = row.value;
+        String draw = row.value != null ? row.value : "";
         float maxTextW = fieldW - 10.0f;
         // Recode by ShadowTLS: the substring result was dropped by the decompiler —
         // wide values used to hang the render thread here.
@@ -2702,6 +2831,9 @@ public final class RemoteGuiPanelRenderer {
             list = CollectionsKt.emptyList();
         }
         List widgets = list;
+        if (popupWidgetsCache.size() > 256) {
+            popupWidgetsCache.clear();
+        }
         ((Map)popupWidgetsCache).put(key, widgets);
         return widgets;
     }
@@ -2771,6 +2903,9 @@ public final class RemoteGuiPanelRenderer {
         }
         List<String> lines = this.descLines(module, colW);
         float h = lines.isEmpty() ? 22.0f : 19.0f + (float)lines.size() * 7.0f + 7.0f;
+        if (heightCache.size() > 512) {
+            heightCache.clear();
+        }
         ((Map)heightCache).put(key, Float.valueOf(h));
         return h;
     }
@@ -2802,7 +2937,7 @@ public final class RemoteGuiPanelRenderer {
         }
         String raw = module.getDisplayDescription();
         ArrayList<String> lines = new ArrayList<String>();
-        if (((CharSequence)raw).length() > 0) {
+        if (raw != null && !raw.isEmpty()) {
             float maxW = colW - 16.0f - 4.0f;
             StringBuilder line = new StringBuilder();
             for (String word : raw.split(" ")) {
@@ -2821,6 +2956,9 @@ public final class RemoteGuiPanelRenderer {
             if (((CharSequence)line).length() > 0) {
                 lines.add(line.toString());
             }
+        }
+        if (descCache.size() > 512) {
+            descCache.clear();
         }
         ((Map)descCache).put(key, lines);
         return lines;
@@ -2861,6 +2999,9 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final char iconChar(Category category) {
+        if (category == null) {
+            return '?';
+        }
         return switch (WhenMappings.$EnumSwitchMapping$0[category.ordinal()]) {
             case 1 -> 'p';
             case 2 -> 'j';
@@ -2868,12 +3009,12 @@ public final class RemoteGuiPanelRenderer {
             case 4 -> 'i';
             case 5 -> 'w';
             case 6 -> 'B';
-            default -> throw new NoWhenBranchMatchedException();
+            default -> '?';
         };
     }
 
     private final int mixRgb(int from, int to, float t) {
-        float tt = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        float tt = !Float.isFinite(t) || t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
         int ar = from >>> 16 & 0xFF;
         int ag = from >>> 8 & 0xFF;
         int ab = from & 0xFF;
@@ -2887,27 +3028,45 @@ public final class RemoteGuiPanelRenderer {
     }
 
     private final float clamp(float value, float min, float max) {
+        if (!Float.isFinite(value)) {
+            return min;
+        }
         return Math.max(min, Math.min(max, value));
     }
 
     private final int clamp255(float value) {
+        if (!Float.isFinite(value)) {
+            return 0;
+        }
         return Math.max(0, Math.min(255, MathKt.roundToInt((float)value)));
     }
 
     private final int rgba(int red, int green, int blue, float alpha) {
+        if (!Float.isFinite(alpha)) {
+            return 0;
+        }
         int a = Math.max(0, Math.min(255, (int)alpha));
         if (a <= 0) {
             return 0;
         }
-        return new Color(red, green, blue, a).getRGB();
+        int r = Math.max(0, Math.min(255, red));
+        int g = Math.max(0, Math.min(255, green));
+        int b = Math.max(0, Math.min(255, blue));
+        return a << 24 | r << 16 | g << 8 | b;
     }
 
     private final int color(int red, int green, int blue, int alpha, float multiplier) {
+        if (!Float.isFinite(multiplier)) {
+            return 0;
+        }
         int fadedAlpha = Math.max(0, Math.min(255, MathKt.roundToInt((float)((float)alpha * multiplier))));
         if (fadedAlpha <= 0) {
             return 0;
         }
-        return new Color(red, green, blue, fadedAlpha).getRGB();
+        int r = Math.max(0, Math.min(255, red));
+        int g = Math.max(0, Math.min(255, green));
+        int b = Math.max(0, Math.min(255, blue));
+        return fadedAlpha << 24 | r << 16 | g << 8 | b;
     }
 
     private static final int sortedEvents$lambda$0(FunTimeEvent event) {

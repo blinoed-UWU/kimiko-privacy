@@ -157,7 +157,7 @@ public final class FireflyField {
     private final boolean trySpawn(ClientWorld level, Vec3d camPos, float radius) {
         int bz;
         double angle = this.random.nextDouble() * Math.PI * 2.0;
-        double dist = (double)3.0f + Math.sqrt(this.random.nextDouble()) * (double)(radius - 3.0f);
+        double dist = (double)3.0f + Math.sqrt(this.random.nextDouble()) * (double)Math.max(0.0f, radius - 3.0f);
         int bx = MathHelper.floor((double)(camPos.x + Math.cos(angle) * dist));
         if (!level.isChunkLoaded(bx >> 4, (bz = MathHelper.floor((double)(camPos.z + Math.sin(angle) * dist))) >> 4)) {
             return false;
@@ -233,9 +233,7 @@ public final class FireflyField {
         RenderLayer renderLayer2 = ClientPipelines.WORLD_PARTICLES_GLOW.apply(GLOW_TEXTURE);
         Intrinsics.checkNotNullExpressionValue((Object)renderLayer2, (String)"apply(...)");
         RenderLayer renderType = renderLayer2;
-        VertexConsumer vertexConsumer2 = provider.getBuffer(renderType);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
         float fadeStart = radius * 0.7f;
         float fadeRange = Math.max(1.0f, radius + 6.0f - fadeStart);
         for (Firefly fly : this.flies) {
@@ -249,20 +247,29 @@ public final class FireflyField {
             double ry = fly.getY() - camPos.y;
             double rz = fly.getZ() - camPos.z;
             if (rx * (double)forward.x() + ry * (double)forward.y() + rz * (double)forward.z() < -1.0 || (glow = lifeFade * (distFade = 1.0f - MathHelper.clamp((float)(((dist = (float)Math.sqrt(rx * rx + ry * ry + rz * rz)) - fadeStart) / fadeRange), (float)0.0f, (float)1.0f)) * (blink = this.blinkCurve((float)(this.clock * (double)fly.getBlinkSpeed() + (double)fly.getBlinkPhase()), fly.getBlinkDuty())) * alpha) <= 0.01f) continue;
+            if (consumer == null) {
+                consumer = provider.getBuffer(renderType);
+            }
             int base = primaryColor == secondaryColor ? primaryColor : ColorEngine.lerpColor(primaryColor, secondaryColor, fly.getTint());
             int core = ColorEngine.lerpColor(base, -1, 0.55f);
             float s = size * fly.getScale();
             float haloAlpha = MathHelper.clamp((float)(glow * intensity * 0.32f), (float)0.0f, (float)1.0f);
             float coreAlpha = MathHelper.clamp((float)(glow * Math.min(1.0f, intensity * 0.5f + 0.5f)), (float)0.0f, (float)1.0f);
             stack.push();
-            stack.translate(rx, ry, rz);
-            stack.multiply((Quaternionfc)rotation);
-            MatrixStack.Entry pose = stack.peek();
-            this.quad(consumer, pose, s * 3.2f, this.withAlpha(base, haloAlpha));
-            this.quad(consumer, pose, s, this.withAlpha(core, coreAlpha));
-            stack.pop();
+            try {
+                stack.translate(rx, ry, rz);
+                stack.multiply((Quaternionfc)rotation);
+                MatrixStack.Entry pose = stack.peek();
+                this.quad(consumer, pose, s * 3.2f, this.withAlpha(base, haloAlpha));
+                this.quad(consumer, pose, s, this.withAlpha(core, coreAlpha));
+            }
+            finally {
+                stack.pop();
+            }
         }
-        provider.draw(renderType);
+        if (consumer != null) {
+            provider.draw(renderType);
+        }
     }
 
     private final float blinkCurve(float t, float duty) {

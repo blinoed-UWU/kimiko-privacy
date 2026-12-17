@@ -46,7 +46,7 @@ public class OptMediaArtist extends Structure {
     }
 
     public byte[] getAlbumArt() {
-        if (this.albumArtPng != null && this.albumArtSize > 0) {
+        if (this.albumArtPng != null && this.albumArtSize > 0 && this.albumArtSize <= 32 * 1024 * 1024) {
             try {
                 return this.albumArtPng.getByteArray(0L, this.albumArtSize);
             } catch (Throwable t) {

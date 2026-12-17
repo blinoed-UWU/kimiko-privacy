@@ -113,6 +113,12 @@ extends Module {
         companionInstance = this;
     }
 
+    @Override
+    protected void onDisable() {
+        this.cachedPattern = null;
+        this.patternCacheAt = 0L;
+    }
+
     @EventHandler
     public final void onTextFactory(@NotNull TextFactoryEvent event) {
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
@@ -203,6 +209,7 @@ extends Module {
         }
         HashSet<String> online = new HashSet<>();
         for (PlayerListEntry info : conn.getPlayerList()) {
+            if (info == null) continue;
             GameProfile profile = info.getProfile();
             if (profile == null || profile.name() == null) continue;
             String name = profile.name();
@@ -306,7 +313,7 @@ extends Module {
                 return name;
             }
             String label = inst.customRank.getSelected();
-            if (((CharSequence)label).length() == 0 || Intrinsics.areEqual((Object)label, (Object)"Выкл")) {
+            if (label == null || label.isEmpty() || Intrinsics.areEqual((Object)label, (Object)"Выкл")) {
                 return name;
             }
             Text text2 = ReallyWorldRanks.applySelfRank(name, label);
@@ -333,7 +340,7 @@ extends Module {
                 return message;
             }
             String label = inst.customRank.getSelected();
-            if (((CharSequence)label).length() == 0 || Intrinsics.areEqual((Object)label, (Object)"Выкл")) {
+            if (label == null || label.isEmpty() || Intrinsics.areEqual((Object)label, (Object)"Выкл")) {
                 return message;
             }
             ClientPlayerEntity player = inst.mc.player;

@@ -40,6 +40,8 @@ public final class VoiceLevels {
     private static final float GAIN_DOWN = 0.25f;
 
     public final void reset() {
+        this.noiseDb = -60.0f;
+        this.speechDb = -30.0f;
         this.started = false;
         this.voiced = false;
         this.gain = 1.0f;
@@ -47,6 +49,12 @@ public final class VoiceLevels {
     }
 
     public final void update(float rms, float prob) {
+        if (!Float.isFinite(rms) || rms < 0.0f) {
+            rms = 0.0f;
+        }
+        if (!Float.isFinite(prob)) {
+            prob = 0.0f;
+        }
         float db = 20.0f * (float)Math.log10(Math.max(rms, 1.0E-7f));
         if (!this.started) {
             this.started = true;

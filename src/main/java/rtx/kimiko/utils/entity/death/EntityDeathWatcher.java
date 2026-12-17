@@ -16,6 +16,7 @@ package rtx.kimiko.utils.entity.death;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import kotlin.Metadata;
 import kotlin.jvm.JvmStatic;
 import kotlin.jvm.internal.Intrinsics;
@@ -47,11 +48,17 @@ public final class EntityDeathWatcher {
     @JvmStatic
     public static final void register(@NotNull Listener listener) {
         Intrinsics.checkNotNullParameter((Object)listener, (String)"listener");
-        if (!listeners.contains(listener)) {
-            listeners.add(listener);
+        boolean shouldSubscribe = false;
+        synchronized (listeners) {
+            if (!listeners.contains(listener)) {
+                listeners.add(listener);
+            }
+            if (!subscribed) {
+                subscribed = true;
+                shouldSubscribe = true;
+            }
         }
-        if (!subscribed) {
-            subscribed = true;
+        if (shouldSubscribe) {
             EventBus.Companion.get().subscribe(INSTANCE);
         }
     }
@@ -72,11 +79,11 @@ public final class EntityDeathWatcher {
         double distance = 0.0;
         boolean aggressive = false;
         boolean any = false;
-        Iterator<Listener> iterator = listeners.iterator();
-        Intrinsics.checkNotNullExpressionValue(iterator, (String)"iterator(...)");
-        Iterator<Listener> iterator2 = iterator;
-        while (iterator2.hasNext()) {
-            Listener listener = (Listener) (iterator2.next());
+        List<Listener> snapshot;
+        synchronized (listeners) {
+            snapshot = new ArrayList<Listener>(listeners);
+        }
+        for (Listener listener : snapshot) {
             if (!listener.deathWatchActive()) continue;
             any = true;
             distance = Math.max(distance, listener.deathWatchDistance());
@@ -124,11 +131,11 @@ public final class EntityDeathWatcher {
     }
 
     private final void dispatch(LivingEntity victim) {
-        Iterator<Listener> iterator = listeners.iterator();
-        Intrinsics.checkNotNullExpressionValue(iterator, (String)"iterator(...)");
-        Iterator<Listener> iterator2 = iterator;
-        while (iterator2.hasNext()) {
-            Listener listener = (Listener) (iterator2.next());
+        List<Listener> snapshot;
+        synchronized (listeners) {
+            snapshot = new ArrayList<Listener>(listeners);
+        }
+        for (Listener listener : snapshot) {
             if (!listener.deathWatchActive()) continue;
             listener.onEntityDeath(victim);
         }

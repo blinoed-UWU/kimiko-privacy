@@ -366,15 +366,16 @@ public final class GuiLayerBlurRenderer {
             return;
         }
         try {
+            TextureFormat depthFormat = main.getDepthAttachment().getFormat();
             GpuTexture current = worldDepthCopy;
-            if (current != null && (current.getWidth(0) != main.textureWidth || current.getHeight(0) != main.textureHeight)) {
+            if (current != null && (current.isClosed() || worldDepthCopyView == null || worldDepthCopyView.isClosed() || current.getWidth(0) != main.textureWidth || current.getHeight(0) != main.textureHeight || current.getFormat() != depthFormat)) {
                 INSTANCE.closeWorldDepthCopy();
             }
             if (worldDepthCopy == null) {
                 GpuDevice gpuDevice = RenderSystem.getDevice();
                 Intrinsics.checkNotNullExpressionValue((Object)gpuDevice, (String)"getDevice(...)");
                 GpuDevice device = gpuDevice;
-                GpuTexture gpuTexture = worldDepthCopy = device.createTexture(GuiLayerBlurRenderer::snapshotWorldDepth$lambda$0, 5, TextureFormat.DEPTH32, main.textureWidth, main.textureHeight, 1, 1);
+                GpuTexture gpuTexture = worldDepthCopy = device.createTexture(GuiLayerBlurRenderer::snapshotWorldDepth$lambda$0, 5, depthFormat, main.textureWidth, main.textureHeight, 1, 1);
                 Intrinsics.checkNotNull((Object)gpuTexture);
                 worldDepthCopyView = device.createTextureView(gpuTexture);
             }
@@ -408,15 +409,16 @@ public final class GuiLayerBlurRenderer {
             return;
         }
         try {
+            TextureFormat depthFormat = main.getDepthAttachment().getFormat();
             GpuTexture current = handDepthCopy;
-            if (current != null && (current.getWidth(0) != main.textureWidth || current.getHeight(0) != main.textureHeight)) {
+            if (current != null && (current.isClosed() || handDepthCopyView == null || handDepthCopyView.isClosed() || current.getWidth(0) != main.textureWidth || current.getHeight(0) != main.textureHeight || current.getFormat() != depthFormat)) {
                 INSTANCE.closeHandDepthCopy();
             }
             if (handDepthCopy == null) {
                 GpuDevice gpuDevice = RenderSystem.getDevice();
                 Intrinsics.checkNotNullExpressionValue((Object)gpuDevice, (String)"getDevice(...)");
                 GpuDevice device = gpuDevice;
-                GpuTexture gpuTexture = handDepthCopy = device.createTexture(GuiLayerBlurRenderer::snapshotHandDepth$lambda$0, 5, TextureFormat.DEPTH32, main.textureWidth, main.textureHeight, 1, 1);
+                GpuTexture gpuTexture = handDepthCopy = device.createTexture(GuiLayerBlurRenderer::snapshotHandDepth$lambda$0, 5, depthFormat, main.textureWidth, main.textureHeight, 1, 1);
                 Intrinsics.checkNotNull((Object)gpuTexture);
                 handDepthCopyView = device.createTextureView(gpuTexture);
             }
@@ -451,7 +453,7 @@ public final class GuiLayerBlurRenderer {
         }
         try {
             GpuTexture current = preCompositeColor;
-            if (current != null && (current.getWidth(0) != main.textureWidth || current.getHeight(0) != main.textureHeight)) {
+            if (current != null && (current.isClosed() || preCompositeColorView == null || preCompositeColorView.isClosed() || current.getWidth(0) != main.textureWidth || current.getHeight(0) != main.textureHeight)) {
                 this.closePreCompositeColor();
             }
             if (preCompositeColor == null) {
@@ -687,6 +689,7 @@ public final class GuiLayerBlurRenderer {
             finally {
                 AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
             }
+            return;
         }
         Supplier<String> supplier = GuiLayerBlurRenderer::drawRemoteQuad$lambda$2;
         GpuTextureView gpuTextureView = main.getColorAttachmentView();
@@ -1331,6 +1334,7 @@ public final class GuiLayerBlurRenderer {
     public static final void shutdown() {
         captureActive = false;
         INSTANCE.closeTargets();
+        INSTANCE.closeBuffers();
     }
 
     /*
@@ -1549,7 +1553,7 @@ public final class GuiLayerBlurRenderer {
     }
 
     private final boolean ensurePipelines() {
-        if (blurPipeline != null && compositePipeline != null && worldCompositePipeline != null && worldBackdropPipeline != null && shardPipeline != null && worldSlotsPipeline != null && slotBlitPipeline != null && blurUniform != null && compositeUniform != null && worldQuadUniform != null && shardVertexBuffer != null && worldSlotsUniform != null && slotBlitUniform != null) {
+        if (blurPipeline != null && compositePipeline != null && worldCompositePipeline != null && worldOccludedPipeline != null && worldBackdropPipeline != null && shardPipeline != null && shardOccludedPipeline != null && worldSlotsPipeline != null && slotBlitPipeline != null && blurUniform != null && !blurUniform.isClosed() && compositeUniform != null && !compositeUniform.isClosed() && worldQuadUniform != null && !worldQuadUniform.isClosed() && shardVertexBuffer != null && !shardVertexBuffer.isClosed() && shardVertexData != null && worldSlotsUniform != null && !worldSlotsUniform.isClosed() && slotBlitUniform != null && !slotBlitUniform.isClosed()) {
             return true;
         }
         if (blurPipeline == null) {
@@ -1579,28 +1583,32 @@ public final class GuiLayerBlurRenderer {
         if (slotBlitPipeline == null) {
             slotBlitPipeline = RenderPipelines.register((RenderPipeline)RenderPipeline.builder((RenderPipeline.Snippet[])new RenderPipeline.Snippet[0]).withLocation(SLOT_BLIT_PIPELINE_ID).withVertexShader(FULLSCREEN).withFragmentShader(SLOT_BLIT_SHADER).withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES).withSampler("uGui").withUniform("SlotBlitData", UniformType.UNIFORM_BUFFER).withBlend(new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA)).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withCull(false).build());
         }
-        if (shardVertexBuffer == null) {
-            shardVertexBuffer = RenderSystem.getDevice().createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$0, 40, 44928L);
+        GpuDevice device = RenderSystem.tryGetDevice();
+        if (device == null) {
+            return false;
+        }
+        if (shardVertexBuffer == null || shardVertexBuffer.isClosed()) {
+            shardVertexBuffer = device.createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$0, 40, 44928L);
         }
         if (shardVertexData == null) {
             shardVertexData = ByteBuffer.allocateDirect(44928).order(ByteOrder.nativeOrder());
         }
-        if (blurUniform == null) {
-            blurUniform = RenderSystem.getDevice().createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$1, 136, 16L);
+        if (blurUniform == null || blurUniform.isClosed()) {
+            blurUniform = device.createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$1, 136, 16L);
         }
-        if (compositeUniform == null) {
-            compositeUniform = RenderSystem.getDevice().createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$2, 136, 16L);
+        if (compositeUniform == null || compositeUniform.isClosed()) {
+            compositeUniform = device.createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$2, 136, 16L);
         }
-        if (worldQuadUniform == null) {
-            worldQuadUniform = RenderSystem.getDevice().createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$3, 136, 96L);
+        if (worldQuadUniform == null || worldQuadUniform.isClosed()) {
+            worldQuadUniform = device.createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$3, 136, 96L);
         }
-        if (worldSlotsUniform == null) {
-            worldSlotsUniform = RenderSystem.getDevice().createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$4, 136, 512L);
+        if (worldSlotsUniform == null || worldSlotsUniform.isClosed()) {
+            worldSlotsUniform = device.createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$4, 136, 512L);
         }
-        if (slotBlitUniform == null) {
-            slotBlitUniform = RenderSystem.getDevice().createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$5, 136, 64L);
+        if (slotBlitUniform == null || slotBlitUniform.isClosed()) {
+            slotBlitUniform = device.createBuffer(GuiLayerBlurRenderer::ensurePipelines$lambda$5, 136, 64L);
         }
-        return blurPipeline != null && compositePipeline != null && worldCompositePipeline != null && worldBackdropPipeline != null && shardPipeline != null && worldSlotsPipeline != null && slotBlitPipeline != null && blurUniform != null && compositeUniform != null && worldQuadUniform != null && shardVertexBuffer != null && shardVertexData != null && worldSlotsUniform != null && slotBlitUniform != null;
+        return blurPipeline != null && compositePipeline != null && worldCompositePipeline != null && worldOccludedPipeline != null && worldBackdropPipeline != null && shardPipeline != null && shardOccludedPipeline != null && worldSlotsPipeline != null && slotBlitPipeline != null && blurUniform != null && !blurUniform.isClosed() && compositeUniform != null && !compositeUniform.isClosed() && worldQuadUniform != null && !worldQuadUniform.isClosed() && shardVertexBuffer != null && !shardVertexBuffer.isClosed() && shardVertexData != null && worldSlotsUniform != null && !worldSlotsUniform.isClosed() && slotBlitUniform != null && !slotBlitUniform.isClosed();
     }
 
     private final boolean ensureTargets(int width, int height) {
@@ -1662,6 +1670,34 @@ public final class GuiLayerBlurRenderer {
         disabledAfterError = true;
         captureActive = false;
         this.closeTargets();
+        this.closeBuffers();
+    }
+
+    private final void closeBuffers() {
+        if (shardVertexBuffer != null) {
+            shardVertexBuffer.close();
+            shardVertexBuffer = null;
+        }
+        if (blurUniform != null) {
+            blurUniform.close();
+            blurUniform = null;
+        }
+        if (compositeUniform != null) {
+            compositeUniform.close();
+            compositeUniform = null;
+        }
+        if (worldQuadUniform != null) {
+            worldQuadUniform.close();
+            worldQuadUniform = null;
+        }
+        if (worldSlotsUniform != null) {
+            worldSlotsUniform.close();
+            worldSlotsUniform = null;
+        }
+        if (slotBlitUniform != null) {
+            slotBlitUniform.close();
+            slotBlitUniform = null;
+        }
     }
 
     private final RenderPipeline markerPipeline(String name) {

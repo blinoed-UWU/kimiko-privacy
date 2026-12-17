@@ -67,7 +67,8 @@ public abstract class FogRendererAmbienceMixin {
                 args.set(i, (Object)Float.valueOf(value * factor));
             }
         }
-        if ((ambience = Ambience.getInstance()) != null && MinecraftClient.getInstance().gameRenderer.getCamera().getSubmersionType() == CameraSubmersionType.NONE) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if ((ambience = Ambience.getInstance()) != null && mc != null && mc.gameRenderer != null && mc.gameRenderer.getCamera() != null && mc.gameRenderer.getCamera().getSubmersionType() == CameraSubmersionType.NONE) {
             if (ambience.isCustomFogActive()) {
                 for (i = 3; i <= 6; ++i) {
                     value = ((Float)args.get(i)).floatValue();

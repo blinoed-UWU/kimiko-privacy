@@ -36,19 +36,26 @@ public final class ZippyRenderState
 implements SimpleGuiElementRenderState {
     @NotNull
     private final BuiltZippy zippy;
+    @Nullable
+    private final ScreenRect scissorArea;
     @NotNull
     private final Matrix3x2f pose;
-    @NotNull
+    @Nullable
     private final ScreenRect bounds;
 
     public ZippyRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltZippy zippy) {
+        this(pose, zippy, null);
+    }
+
+    public ZippyRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltZippy zippy, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
         Intrinsics.checkNotNullParameter((Object)zippy, (String)"zippy");
         this.zippy = zippy;
+        this.scissorArea = scissorArea;
         this.pose = PoseCache.snapshot(pose);
-        ScreenRect screenRect2 = new ScreenRect(Math.round(this.zippy.x()), Math.round(this.zippy.y()), Math.round(this.zippy.width()), Math.round(this.zippy.height())).transformEachVertex((Matrix3x2fc)this.pose);
-        Intrinsics.checkNotNullExpressionValue((Object)screenRect2, (String)"transformMaxBounds(...)");
-        this.bounds = screenRect2;
+        ScreenRect transformed = new ScreenRect(Math.round(this.zippy.x()), Math.round(this.zippy.y()), Math.round(this.zippy.width()), Math.round(this.zippy.height())).transformEachVertex((Matrix3x2fc)this.pose);
+        Intrinsics.checkNotNullExpressionValue((Object)transformed, (String)"transformMaxBounds(...)");
+        this.bounds = this.scissorArea == null ? transformed : this.scissorArea.intersection(transformed);
     }
 
     public void setupVertices(@NotNull VertexConsumer consumer) {
@@ -85,7 +92,7 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect scissorArea() {
-        return null;
+        return this.scissorArea;
     }
 
     @Nullable

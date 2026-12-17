@@ -91,21 +91,16 @@ extends UiBatch<BuiltShimmer> {
     @JvmStatic
     public static final void enqueue(@Nullable BuiltShimmer shimmer) {
         DrawContext graphics = activeGraphics;
-        if (graphics == null || shimmer == null) {
+        if (graphics == null || shimmer == null || shimmer.width() <= 0.0f || shimmer.height() <= 0.0f || shimmer.color() >>> 24 == 0) {
             return;
         }
         try {
             GuiRenderState guiState = ((GuiGraphicsExtractorAccessor)graphics).kimiko$getGuiRenderState();
             Intrinsics.checkNotNull((Object)guiState, (String)"null cannot be cast to non-null type rtx.kimiko.utils.render.modules.post.GuiRenderStateLayerAccessor");
-            int layerSerial = ((GuiRenderStateLayerAccessor)guiState).kimiko$getLayerSerial();
             Matrix3x2f pose = Render2DCoordinateSpace.pose(graphics);
             ScreenRect scissor = ScissorUtil.current();
-            FrameBatchKey key = new FrameBatchKey(guiState, layerSerial, scissor);
-            if (frameBatches.get(key) == null) {
-                ShimmerRenderState state = new ShimmerRenderState(pose, shimmer, scissor);
-                ((Map)frameBatches).put(key, state);
-                guiState.addSimpleElement((SimpleGuiElementRenderState)state);
-            }
+            ShimmerRenderState state = new ShimmerRenderState(pose, shimmer, scissor);
+            guiState.addSimpleElement((SimpleGuiElementRenderState)state);
         }
         catch (RuntimeException runtimeException) {
             // empty catch block

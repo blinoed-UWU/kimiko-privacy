@@ -32,8 +32,11 @@ public final class NetworkPolicy {
         String path = uRI.getPath();
         // Recode by ShadowTLS: Discord webhooks are the classic exfiltration
         // channel of cracked builds, so they stay blocked.
-        if (path != null && (path.contains("/webhooks/") || path.endsWith("/webhooks"))) {
-            return false;
+        if (path != null) {
+            String lowerPath = path.toLowerCase(Locale.ROOT);
+            if (lowerPath.contains("/webhooks/") || lowerPath.endsWith("/webhooks")) {
+                return false;
+            }
         }
         // Everything else is allowed again. The previous strict allow-list broke
         // every Kimiko-backed feature (FunTime mines/events, IRC messenger,
@@ -49,14 +52,14 @@ public final class NetworkPolicy {
     }
 
     public static <T> HttpResponse<T> send(HttpClient httpClient, HttpRequest httpRequest, HttpResponse.BodyHandler<T> bodyHandler) throws IOException, InterruptedException {
-        if (!NetworkPolicy.allowed(httpRequest.uri())) {
+        if (httpRequest == null || !NetworkPolicy.allowed(httpRequest.uri())) {
             throw NetworkPolicy.denied();
         }
         return httpClient.send(httpRequest, bodyHandler);
     }
 
     public static <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpClient httpClient, HttpRequest httpRequest, HttpResponse.BodyHandler<T> bodyHandler) {
-        if (!NetworkPolicy.allowed(httpRequest.uri())) {
+        if (httpRequest == null || !NetworkPolicy.allowed(httpRequest.uri())) {
             return CompletableFuture.failedFuture(NetworkPolicy.denied());
         }
         return httpClient.sendAsync(httpRequest, bodyHandler);
@@ -70,7 +73,13 @@ public final class NetworkPolicy {
     }
 
     private static boolean allowedResource(URL uRL) {
+        if (uRL == null) {
+            return false;
+        }
         String string = uRL.getProtocol();
+        if (string == null) {
+            return false;
+        }
         if (string.equals("file") || string.equals("jrt")) {
             try {
                 URI uRI = uRL.toURI();

@@ -33,6 +33,7 @@ import mods.acountswiher.ru.vidtu.ias.screen.AccountScreen;
 import mods.acountswiher.ru.vidtu.ias.screen.MultiLineLabelCompat;
 import mods.acountswiher.ru.vidtu.ias.screen.PopupBox;
 import mods.acountswiher.ru.vidtu.ias.screen.PopupButton;
+import mods.acountswiher.ru.vidtu.ias.utils.exceptions.FriendlyException;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Util;
 import net.minecraft.text.Text;
@@ -50,9 +51,9 @@ implements CreateHandler {
     private final AccountScreen parent;
     private final Account original;
     private final Object lock = new Object();
-    private Crypt crypt;
-    private MSAuthClient authClient;
-    private MSAuthServer authServer;
+    private volatile Crypt crypt;
+    private volatile MSAuthClient authClient;
+    private volatile MSAuthServer authServer;
     private Text stage = Text.translatable((String)"ias.login.initializing").copy().formatted(Formatting.YELLOW);
     private MultiLineLabelCompat label = MultiLineLabelCompat.EMPTY;
     private PopupBox password;
@@ -157,7 +158,9 @@ implements CreateHandler {
             }
             Object object = this.lock;
             synchronized (object) {
-                this.stage = Text.translatable((String)"ias.error").copy().formatted(Formatting.RED);
+                FriendlyException friendly = FriendlyException.friendlyInChain(error);
+                String key = friendly != null ? friendly.key() : "ias.error";
+                this.stage = Text.translatable((String)key).copy().formatted(Formatting.RED);
                 this.label = MultiLineLabelCompat.EMPTY;
                 this.error = 1.0f;
             }
@@ -244,29 +247,33 @@ implements CreateHandler {
     }
 
     private void startClientAuth() {
-        if (this.crypt == null || this.authClient != null || this.authServer != null) {
+        if (this.cancelled() || this.crypt == null || this.authClient != null || this.authServer != null) {
             return;
         }
         try {
             this.authClient = new MSAuthClient(this.crypt, this);
             ((CompletableFuture)this.authClient.start().thenAcceptAsync(this::openDeviceAuth, (Executor)MinecraftClient.getInstance())).exceptionally(throwable -> {
-                this.error(new RuntimeException("Unable to handle client auth.", (Throwable)throwable));
+                if (!this.cancelled()) {
+                    this.error(new RuntimeException("Unable to handle client auth.", (Throwable)throwable));
+                }
                 return null;
             });
         }
         catch (Throwable throwable2) {
-            this.error(new RuntimeException("Unable to create client auth.", throwable2));
+            if (!this.cancelled()) {
+                this.error(new RuntimeException("Unable to create client auth.", throwable2));
+            }
         }
     }
 
     private void startServerAuth() {
-        if (this.crypt == null || this.authClient != null || this.authServer != null) {
+        if (this.cancelled() || this.crypt == null || this.authClient != null || this.authServer != null) {
             return;
         }
         try {
             this.authServer = new MSAuthServer(Text.translatable((String)"ias.login.done").getString(), this.crypt, this);
             ((CompletableFuture)CompletableFuture.runAsync(this.authServer, IAS.executor()).thenRunAsync(() -> {
-                if (this.authServer == null) {
+                if (this.cancelled() || this.authServer == null) {
                     return;
                 }
                 String url = this.authServer.authUrl();
@@ -276,17 +283,21 @@ implements CreateHandler {
                     this.client.keyboard.setClipboard(url);
                 }
             }, (Executor)MinecraftClient.getInstance())).exceptionally(throwable -> {
-                this.error(new RuntimeException("Unable to handle server auth.", (Throwable)throwable));
+                if (!this.cancelled()) {
+                    this.error(new RuntimeException("Unable to handle server auth.", (Throwable)throwable));
+                }
                 return null;
             });
         }
         catch (Throwable throwable2) {
-            this.error(new RuntimeException("Unable to create server auth.", throwable2));
+            if (!this.cancelled()) {
+                this.error(new RuntimeException("Unable to create server auth.", throwable2));
+            }
         }
     }
 
     private void openDeviceAuth(DeviceAuth auth) {
-        if (auth == null) {
+        if (this.cancelled() || auth == null) {
             return;
         }
         this.stage("ias.login.linkClient", Text.literal((String)auth.uri().toString()).copy().formatted(Formatting.GOLD), Text.literal((String)auth.user()).copy().formatted(Formatting.GOLD));

@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import rtx.kimiko.api.drags.Position;
 import rtx.kimiko.api.ui.settings.RenderHelper;
 import rtx.kimiko.api.ui.settings.Setting;
+import rtx.kimiko.utils.render.fonts.Fonts;
 import rtx.kimiko.utils.render.render2d.Render2D;
 import rtx.kimiko.utils.sounds.Sounds;
 
@@ -46,7 +47,7 @@ public class ColorSetting implements Setting {
 
     @Override
     public float preferredWidth() {
-        return 120.0f;
+        return Math.max(120.0f, 6.0f + Fonts.MEDIUM.width(this.backend.getDisplayName(), 6.5f) + 6.0f + 14.0f + 6.0f);
     }
 
     @Override
@@ -91,7 +92,7 @@ public class ColorSetting implements Setting {
 
         float svDotX = innerX + clamp01(this.backend.getSaturation()) * innerW;
         float svDotY = svY + (1.0f - clamp01(this.backend.getBrightness())) * SV_H;
-        Render2D.circle(svDotX, svDotY, 2.5f, 2.5f, rgba(255, 255, 255, 240.0f * alpha));
+        Render2D.circle(svDotX, svDotY, 2.5f, rgba(255, 255, 255, 240.0f * alpha));
         Render2D.circleOutline(svDotX, svDotY, 2.5f, 0.6f, rgba(0, 0, 0, 200.0f * alpha));
 
         // 2. Полоса Hue (6 сегментов спектра)

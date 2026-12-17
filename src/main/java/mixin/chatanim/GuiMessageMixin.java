@@ -24,7 +24,8 @@ import rtx.kimiko.api.modules.impl.Visuals.BetterMinecraft;
 public abstract class GuiMessageMixin {
     @Inject(method={"indicator"}, at={@At(value="HEAD")}, cancellable=true)
     private void kimiko$chatAnimRemoveIndicator(CallbackInfoReturnable<MessageIndicator> cir) {
-        if (BetterMinecraft.chatAnimationsEnabled() && ModConfig.getConfig().removeMessageIndicator) {
+        ModConfig config = ModConfig.getConfig();
+        if (BetterMinecraft.chatAnimationsEnabled() && config != null && config.removeMessageIndicator) {
             cir.setReturnValue(null);
         }
     }

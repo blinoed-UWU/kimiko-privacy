@@ -254,7 +254,15 @@ public final class HandShaderPreview {
         try {
             GpuBuffer uniform;
             GpuTexture current = texture;
-            if (current == null || current.isClosed()) {
+            if (current == null || current.isClosed() || textureView == null || textureView.isClosed()) {
+                GpuTextureView oldView = textureView;
+                if (oldView != null && !oldView.isClosed()) {
+                    oldView.close();
+                }
+                textureView = null;
+                if (current != null && !current.isClosed()) {
+                    current.close();
+                }
                 GpuTexture gpuTexture = texture = device.createTexture(HandShaderPreview::ensureResources$lambda$0, 12, TextureFormat.RGBA8, 320, 320, 1, 1);
                 Intrinsics.checkNotNull((Object)gpuTexture);
                 textureView = device.createTextureView(gpuTexture);

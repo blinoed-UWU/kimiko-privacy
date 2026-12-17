@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import kotlin.jvm.JvmStatic;
 import kotlin.jvm.internal.DefaultConstructorMarker;
@@ -27,7 +28,7 @@ public class HandShaderProgram {
     public static final Companion Companion = new Companion(null);
     private static final Pattern MAIN_IMAGE = Pattern.compile("\\bmainImage\\s*\\(");
     private static final Pattern OWN_MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(");
-    private static int serial;
+    private static final AtomicInteger serial = new AtomicInteger();
 
     private static final String HEADER_WORLD = String.join("\n",
             "#version 150",
@@ -318,7 +319,7 @@ public class HandShaderProgram {
                 return failed(log);
             }
 
-            int idNum = ++serial;
+            int idNum = serial.incrementAndGet();
             String fragPath = "post/handshader/" + (preview ? "preview_" : "world_") + idNum;
             RenderPipeline pipeline;
             try {
@@ -362,11 +363,16 @@ public class HandShaderProgram {
                 if (shader == 0) {
                     return null;
                 }
-                GL20C.glShaderSource(shader, source);
-                GL20C.glCompileShader(shader);
-                int status = GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS);
-                String log = GL20C.glGetShaderInfoLog(shader, 8192);
-                GL20C.glDeleteShader(shader);
+                int status;
+                String log;
+                try {
+                    GL20C.glShaderSource(shader, source);
+                    GL20C.glCompileShader(shader);
+                    status = GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS);
+                    log = GL20C.glGetShaderInfoLog(shader, 8192);
+                } finally {
+                    GL20C.glDeleteShader(shader);
+                }
                 if (status == 1) {
                     return null;
                 }

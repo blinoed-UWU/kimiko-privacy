@@ -97,8 +97,8 @@ public final class KillEffectDeathMemoryTracker {
             }
             memory.observe(minecraft);
             if (!memory.getTriggered() && memory.shouldTrigger(minecraft)) {
-                this.onTrigger.accept(memory.getEntity());
                 memory.markTriggered();
+                this.onTrigger.accept(memory.getEntity());
             }
             if (!memory.shouldDiscard(minecraft)) continue;
             iterator2.remove();

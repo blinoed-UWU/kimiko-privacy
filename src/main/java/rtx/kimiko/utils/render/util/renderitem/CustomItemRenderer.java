@@ -72,6 +72,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -152,7 +153,9 @@ implements AutoCloseable {
     @NotNull
     private final LinkedHashMap<FrameBatchKey, ItemRenderState> frameBatches = new LinkedHashMap(32);
     @NotNull
-    private final float[] preparedGlints = new float[4096];
+    private final float[] preparedGlints = new float[2048];
+    @NotNull
+    private final ByteBuffer uniformStaging = ByteBuffer.allocateDirect(32768).order(ByteOrder.nativeOrder());
     private int preparedQuadCount;
     @Nullable
     private DrawContext activeGraphics;
@@ -161,10 +164,10 @@ implements AutoCloseable {
     private boolean paramsDirty;
     @NotNull
     private static final int[] EMPTY_TINTS = new int[0];
-    private static final int MAX_ITEM_QUADS = 4096;
+    private static final int MAX_ITEM_QUADS = 2048;
     private static final int MAX_GEOMETRY_CACHE_ENTRIES = 512;
     private static final int FLOATS_PER_PARAM = 4;
-    private static final int UNIFORM_BYTES = 65536;
+    private static final int UNIFORM_BYTES = 32768;
     private static final float MIN_VISIBLE_AREA = 2.0E-6f;
     private static final float MIN_BOUNDS_SPAN = 1.0E-4f;
     private static final float PRESERVED_MODEL_SCALE_CAP = 1.08f;
@@ -220,37 +223,18 @@ implements AutoCloseable {
         }
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
     public final void prepareBuffers() {
         if (this.preparedQuadCount == 0 || !this.paramsDirty) {
             return;
         }
-        GpuBuffer gpuBuffer = this.ensureWritableParamsBuffer();
-        if (gpuBuffer == null) {
+        GpuBuffer buffer = this.ensureWritableParamsBuffer();
+        if (buffer == null) {
             return;
         }
-        GpuBuffer buffer = gpuBuffer;
         try {
-            AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
-            Throwable throwable = null;
-            try {
-                MemoryStack stack = (MemoryStack)autoCloseable;
-                boolean bl = false;
-                Intrinsics.checkNotNull((Object)stack);
-                ByteBuffer uniformData = this.buildUniformData(stack);
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(0L, (long)uniformData.remaining()), uniformData);
-                this.paramsDirty = false;
-                Unit unit = Unit.INSTANCE;
-            }
-            catch (Throwable throwable2) {
-                throwable = throwable2;
-                throw throwable2;
-            }
-            finally {
-                AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
-            }
+            ByteBuffer uniformData = this.buildUniformData();
+            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(0L, (long)uniformData.remaining()), uniformData);
+            this.paramsDirty = false;
         }
         catch (RuntimeException ignored) {
             this.paramsDirty = true;
@@ -259,12 +243,11 @@ implements AutoCloseable {
 
     public final int reserve$rtx_kimiko_kimiko(float glintStrength) {
         int index = this.preparedQuadCount;
-        if (index == 4096) {
+        if (index >= MAX_ITEM_QUADS) {
             return -1;
         }
         this.preparedGlints[index] = glintStrength;
-        int n = this.preparedQuadCount;
-        this.preparedQuadCount = n + 1;
+        this.preparedQuadCount = index + 1;
         this.paramsDirty = true;
         return index;
     }
@@ -273,10 +256,8 @@ implements AutoCloseable {
         if (graphics == null || item == null || !item.visible()) {
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
-        if (minecraft.getItemModelManager() == null) {
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null || minecraft.getItemModelManager() == null) {
             return;
         }
         try {
@@ -476,68 +457,53 @@ implements AutoCloseable {
         }
         TextureManager textureManager = textureManager2;
         AbstractTexture texture = textureManager.getTexture(atlas);
-        if (texture == null || texture.getGlTextureView() == null) {
+        GpuTextureView gpuTextureView = texture != null ? texture.getGlTextureView() : null;
+        if (texture == null || gpuTextureView == null) {
             return null;
         }
         CachedTexture cached = this.textures.get(atlas);
-        if (cached != null && cached.getTexture() == texture) {
+        if (cached != null && cached.getTexture() == texture && cached.getView() == gpuTextureView) {
             return cached.getValue();
         }
-        GpuTextureView gpuTextureView = texture.getGlTextureView();
-        Intrinsics.checkNotNull((Object)gpuTextureView);
         TextureSetup textureSetup2 = TextureSetup.of((GpuTextureView)gpuTextureView, (GpuSampler)RenderSystem.getSamplerCache().get(FilterMode.NEAREST));
         Intrinsics.checkNotNullExpressionValue((Object)textureSetup2, (String)"singleTexture(...)");
         TextureSetup setup = textureSetup2;
         ItemTexture value = new ItemTexture(atlas, setup);
-        ((Map)this.textures).put(atlas, new CachedTexture(texture, value));
+        ((Map)this.textures).put(atlas, new CachedTexture(texture, gpuTextureView, value));
         return value;
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
     private final GpuBuffer ensureParamsBuffer() {
-        GpuBuffer gpuBuffer;
-        if (!this.paramsDirty && this.paramsBuffer != null) {
+        if (!this.paramsDirty && this.paramsBuffer != null && !this.paramsBuffer.isClosed()) {
             return this.paramsBuffer;
         }
         this.prepareBuffers();
-        if (!this.paramsDirty && this.paramsBuffer != null) {
+        if (!this.paramsDirty && this.paramsBuffer != null && !this.paramsBuffer.isClosed()) {
             return this.paramsBuffer;
         }
         this.closeParamsBuffer();
-        AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
-        Throwable throwable = null;
         try {
-            GpuBuffer created;
-            MemoryStack stack = (MemoryStack)autoCloseable;
-            boolean bl = false;
-            Intrinsics.checkNotNull((Object)stack);
-            ByteBuffer uniformData = this.buildUniformData(stack);
-            GpuBuffer gpuBuffer2 = RenderSystem.getDevice().createBuffer(CustomItemRenderer::ensureParamsBuffer$lambda$0$0, 128, uniformData);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuBuffer2, (String)"createBuffer(...)");
-            this.paramsBuffer = created = gpuBuffer2;
+            ByteBuffer uniformData = this.buildUniformData();
+            GpuBuffer created = RenderSystem.getDevice().createBuffer(CustomItemRenderer::ensureParamsBuffer$lambda$0$0, 136, uniformData);
+            Intrinsics.checkNotNullExpressionValue((Object)created, (String)"createBuffer(...)");
+            this.paramsBuffer = created;
             this.paramsDirty = false;
-            gpuBuffer = created;
+            return created;
         }
-        catch (Throwable throwable2) {
-            throwable = throwable2;
-            throw throwable2;
+        catch (RuntimeException ignored) {
+            this.paramsDirty = true;
+            return null;
         }
-        finally {
-            AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
-        }
-        return gpuBuffer;
     }
 
     private final GpuBuffer ensureWritableParamsBuffer() {
         GpuBuffer current = this.paramsBuffer;
-        if (current != null && !current.isClosed() && current.size() >= 65536L) {
+        if (current != null && !current.isClosed() && (current.usage() & 8) != 0 && current.size() >= (long)UNIFORM_BYTES) {
             return current;
         }
         this.closeParamsBuffer();
         try {
-            GpuBuffer created = RenderSystem.getDevice().createBuffer(CustomItemRenderer::ensureWritableParamsBuffer$lambda$0, 136, 65536L);
+            GpuBuffer created = RenderSystem.getDevice().createBuffer(CustomItemRenderer::ensureWritableParamsBuffer$lambda$0, 136, (long)UNIFORM_BYTES);
             this.paramsBuffer = created;
             return created;
         }
@@ -546,10 +512,11 @@ implements AutoCloseable {
         }
     }
 
-    private final ByteBuffer buildUniformData(MemoryStack stack) {
-        ByteBuffer data = stack.calloc(65536);
+    private final ByteBuffer buildUniformData() {
+        ByteBuffer data = this.uniformStaging;
+        data.clear();
         float time = (float)(System.nanoTime() % 30000000000L) / 1.0E9f;
-        int n = this.preparedQuadCount;
+        int n = Math.min(this.preparedQuadCount, MAX_ITEM_QUADS);
         for (int i = 0; i < n; ++i) {
             int offset = i * 4 * 4;
             data.putFloat(offset, this.preparedGlints[i]);
@@ -557,8 +524,11 @@ implements AutoCloseable {
             data.putFloat(offset + 8, 0.0f);
             data.putFloat(offset + 12, 0.0f);
         }
+        for (int offset = n * 16; offset < UNIFORM_BYTES; offset += 8) {
+            data.putLong(offset, 0L);
+        }
         data.position(0);
-        Intrinsics.checkNotNull((Object)data);
+        data.limit(UNIFORM_BYTES);
         return data;
     }
 
@@ -701,19 +671,31 @@ implements AutoCloseable {
     private static final class CachedTexture {
         @NotNull
         private final AbstractTexture texture;
+        @Nullable
+        private final GpuTextureView view;
         @NotNull
         private final ItemTexture value;
 
-        public CachedTexture(@NotNull AbstractTexture texture, @NotNull ItemTexture value) {
+        public CachedTexture(@NotNull AbstractTexture texture, @Nullable GpuTextureView view, @NotNull ItemTexture value) {
             Intrinsics.checkNotNullParameter((Object)texture, (String)"texture");
             Intrinsics.checkNotNullParameter((Object)value, (String)"value");
             this.texture = texture;
+            this.view = view;
             this.value = value;
+        }
+
+        public CachedTexture(@NotNull AbstractTexture texture, @NotNull ItemTexture value) {
+            this(texture, texture.getGlTextureView(), value);
         }
 
         @NotNull
         public final AbstractTexture getTexture() {
             return this.texture;
+        }
+
+        @Nullable
+        public final GpuTextureView getView() {
+            return this.view;
         }
 
         @NotNull
@@ -804,10 +786,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            CustomItemRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (CustomItemRenderer.class) {
+                CustomItemRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

@@ -127,7 +127,8 @@ public final class JumpSoulsRenderer {
             RenderPipeline currentComposite = compositePipeline;
             GpuBuffer ground = groundUniform;
             GpuBuffer volume = volumeUniform;
-            if (currentPipeline == null || currentComposite == null || ground == null || volume == null || !INSTANCE.ensureTargets(renderTarget.textureWidth, renderTarget.textureHeight)) {
+            TextureFormat depthFormat = renderTarget.getDepthAttachment().getFormat();
+            if (currentPipeline == null || currentComposite == null || ground == null || volume == null || !INSTANCE.ensureTargets(renderTarget.textureWidth, renderTarget.textureHeight, depthFormat)) {
                 return;
             }
             boolean glowOn = uniform.length > 5 && uniform[5] > 0.001f;
@@ -213,6 +214,7 @@ public final class JumpSoulsRenderer {
             catch (Throwable throwable) {
                 disabledAfterError = true;
                 INSTANCE.closeTargets();
+                INSTANCE.closeUniforms();
             }
         }
         RenderProfiler.end(scope);
@@ -281,16 +283,20 @@ public final class JumpSoulsRenderer {
     }
 
     private final boolean ensureTargets(int width, int height) {
+        return this.ensureTargets(width, height, TextureFormat.DEPTH32);
+    }
+
+    private final boolean ensureTargets(int width, int height, TextureFormat depthFormat) {
         GpuDevice gpuDevice = RenderSystem.tryGetDevice();
-        if (gpuDevice == null) {
+        if (gpuDevice == null || depthFormat == null) {
             return false;
         }
         GpuDevice device = gpuDevice;
-        if (depthCopyTexture != null && glowTexture != null && targetWidth == width && targetHeight == height) {
+        if (depthCopyTexture != null && !depthCopyTexture.isClosed() && depthCopyTextureView != null && !depthCopyTextureView.isClosed() && glowTexture != null && !glowTexture.isClosed() && glowTextureView != null && !glowTextureView.isClosed() && depthCopyTexture.getFormat() == depthFormat && targetWidth == width && targetHeight == height) {
             return true;
         }
         this.closeTargets();
-        GpuTexture gpuTexture = depthCopyTexture = device.createTexture(JumpSoulsRenderer::ensureTargets$lambda$0, 5, TextureFormat.DEPTH32, width, height, 1, 1);
+        GpuTexture gpuTexture = depthCopyTexture = device.createTexture(JumpSoulsRenderer::ensureTargets$lambda$0, 5, depthFormat, width, height, 1, 1);
         Intrinsics.checkNotNull((Object)gpuTexture);
         depthCopyTextureView = device.createTextureView(gpuTexture);
         GpuTexture gpuTexture2 = glowTexture = device.createTexture(JumpSoulsRenderer::ensureTargets$lambda$1, 12, TextureFormat.RGBA8, Math.max(1, width / 4), Math.max(1, height / 4), 1, 1);

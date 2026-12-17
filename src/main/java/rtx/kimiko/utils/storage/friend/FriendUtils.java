@@ -63,12 +63,15 @@ public final class FriendUtils {
     }
 
     private final synchronized void load() {
+        if (cache != null) {
+            return;
+        }
         java.util.concurrent.CopyOnWriteArrayList<String> list = new java.util.concurrent.CopyOnWriteArrayList<String>();
         try {
             JsonObject obj = RepositoryStorage.readObject(KEY);
             if (obj != null && obj.has("list") && obj.get("list").isJsonArray()) {
                 for (JsonElement el : obj.getAsJsonArray("list")) {
-                    if (el != null && !el.isJsonNull()) {
+                    if (el != null && el.isJsonPrimitive()) {
                         list.add(el.getAsString());
                     }
                 }
@@ -109,16 +112,21 @@ public final class FriendUtils {
         if (pureName != null && FriendUtils.isFriend(pureName)) {
             return true;
         }
-        return FriendUtils.isFriend(player.getName().getString());
+        return player.getName() != null && FriendUtils.isFriend(player.getName().getString());
     }
 
     @JvmStatic
     public static final void addFriendAndSave(@NotNull String name) {
         Intrinsics.checkNotNullParameter((Object)name, (String)"name");
         String trimmed = name.trim();
-        if (!trimmed.isEmpty() && !FriendUtils.isFriend(trimmed)) {
-            INSTANCE.get().add(trimmed);
-            INSTANCE.save();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        synchronized (INSTANCE) {
+            if (!FriendUtils.isFriend(trimmed)) {
+                INSTANCE.get().add(trimmed);
+                INSTANCE.save();
+            }
         }
     }
 
@@ -126,15 +134,19 @@ public final class FriendUtils {
     public static final void removeFriendAndSave(@Nullable String name) {
         if (name != null) {
             String trimmed = name.trim();
-            INSTANCE.get().removeIf(it -> it.equalsIgnoreCase(trimmed));
-            INSTANCE.save();
+            synchronized (INSTANCE) {
+                INSTANCE.get().removeIf(it -> it.equalsIgnoreCase(trimmed));
+                INSTANCE.save();
+            }
         }
     }
 
     @JvmStatic
     public static final void clearAndSave() {
-        INSTANCE.get().clear();
-        INSTANCE.save();
+        synchronized (INSTANCE) {
+            INSTANCE.get().clear();
+            INSTANCE.save();
+        }
     }
 
     @JvmStatic

@@ -28,7 +28,9 @@ import rtx.kimiko.api.modules.impl.Visuals.emotions.EmotionStateHolder;
 public abstract class AvatarRendererEmotionMixin {
     @Inject(method={"updateRenderState"}, at={@At(value="TAIL")}, require=0)
     private void kimiko$extractEmotion(PlayerLikeEntity entity, PlayerEntityRenderState state, float tickDelta, CallbackInfo ci) {
-        EmotionPlayback.fill((EmotionStateHolder)state, (Entity)entity);
+        if (state instanceof EmotionStateHolder) {
+            EmotionPlayback.fill((EmotionStateHolder)state, (Entity)entity);
+        }
     }
 }
 

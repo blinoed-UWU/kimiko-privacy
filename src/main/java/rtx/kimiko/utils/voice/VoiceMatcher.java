@@ -177,8 +177,14 @@ public final class VoiceMatcher {
     }
 
     private final float cost(float[] a, float[] b) {
-        float acc = 0.0f;
+        if (a == null || b == null) {
+            return INF;
+        }
         int n = Math.min(a.length, b.length);
+        if (n == 0) {
+            return INF;
+        }
+        float acc = 0.0f;
         for (int i = 0; i < n; ++i) {
             float d = a[i] - b[i];
             acc += d * d;

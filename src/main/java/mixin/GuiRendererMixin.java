@@ -66,10 +66,15 @@ public abstract class GuiRendererMixin {
     @Shadow
     @Final
     private List<?> draws;
+    @Unique
     private RenderPass kimiko$currentRenderPass;
+    @Unique
     private boolean kimiko$blurDrawActive;
+    @Unique
     private boolean kimiko$glowDrawActive;
+    @Unique
     private RenderPipeline kimiko$enginePipeline;
+    @Unique
     private boolean kimiko$itemDrawActive;
     @Unique
     private RenderProfiler.Scope kimiko$prepareScope;
@@ -223,10 +228,14 @@ public abstract class GuiRendererMixin {
             }
             Object object = layerTarget = (layered = HudLayerRenderer.beginDraw()) ? HudLayerRenderer.layerTarget() : null;
             if (layerTarget != null) {
-                if (begin + 1 < end) {
-                    original.call(new Object[]{instance, label, layerTarget, fog, transforms, indices, indexType, begin + 1, end});
+                try {
+                    if (begin + 1 < end) {
+                        original.call(new Object[]{instance, label, layerTarget, fog, transforms, indices, indexType, begin + 1, end});
+                    }
                 }
-                HudLayerRenderer.endDraw(target);
+                finally {
+                    HudLayerRenderer.endDraw(target);
+                }
             } else if (begin + 1 < end) {
                 original.call(new Object[]{instance, label, target, fog, transforms, indices, indexType, begin + 1, end});
             }

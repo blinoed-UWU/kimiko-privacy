@@ -55,94 +55,56 @@ public final class ConfigCodec {
     @JvmStatic
     @Nullable
     public static final String encode(@Nullable JsonObject root) {
-        String string;
         if (root == null) {
             return null;
         }
         try {
-            String string2 = root.toString();
-            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"toString(...)");
-            String string3 = string2;
-            Charset charset = StandardCharsets.UTF_8;
-            Intrinsics.checkNotNullExpressionValue((Object)charset, (String)"UTF_8");
-            byte[] byArray = string3.getBytes(charset);
-            Intrinsics.checkNotNullExpressionValue((Object)byArray, (String)"getBytes(...)");
-            byte[] raw = byArray;
-            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(64, raw.length / 4));
-            Closeable closeable = new GZIPOutputStream(out);
-            Throwable throwable = null;
-            try {
-                GZIPOutputStream gzip = (GZIPOutputStream)closeable;
-                boolean bl = false;
+            byte[] raw = root.toString().getBytes(StandardCharsets.UTF_8);
+            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(64, Math.min(65536, raw.length / 4)));
+            try (GZIPOutputStream gzip = new GZIPOutputStream(out)) {
                 gzip.write(raw);
-                Unit unit = Unit.INSTANCE;
             }
-            catch (Throwable throwable2) {
-                throwable = throwable2;
-                throw throwable2;
-            }
-            finally {
-                CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
-            }
-            string = Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray());
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray());
         }
         catch (Exception ex) {
-            string = null;
+            return null;
         }
-        return string;
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
     @JvmStatic
     @Nullable
     public static final JsonObject decode(@Nullable String payload) {
-        JsonObject jsonObject;
         if (payload == null || StringsKt.isBlank((CharSequence)payload)) {
             return null;
         }
         try {
             byte[] compressed = Base64.getUrlDecoder().decode(((Object)StringsKt.trim((CharSequence)payload)).toString());
-            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(64, compressed.length * 4));
+            if (compressed.length > MAX_DECODED_BYTES) {
+                return null;
+            }
+            int initialCapacity = Math.max(64, Math.min(65536, compressed.length * 4));
+            ByteArrayOutputStream out = new ByteArrayOutputStream(initialCapacity);
             byte[] buffer = new byte[8192];
             boolean overflow = false;
-            Closeable closeable = new GZIPInputStream(new ByteArrayInputStream(compressed));
-            Throwable throwable = null;
-            try {
-                block10: {
-                    GZIPInputStream gzip = (GZIPInputStream)closeable;
-                    boolean bl = false;
-                    int read = 0;
-                    do {
-                        int n;
-                        int it = n = gzip.read(buffer);
-                        boolean bl2 = false;
-                        read = it;
-                        if (n <= 0) break block10;
-                        out.write(buffer, 0, read);
-                    } while (out.size() <= 0x400000);
-                    overflow = true;
+            try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
+                int read;
+                while ((read = gzip.read(buffer)) != -1) {
+                    if (out.size() + read > MAX_DECODED_BYTES) {
+                        overflow = true;
+                        break;
+                    }
+                    out.write(buffer, 0, read);
                 }
-                Unit unit = Unit.INSTANCE;
-            }
-            catch (Throwable throwable2) {
-                throwable = throwable2;
-                throw throwable2;
-            }
-            finally {
-                CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
             }
             if (overflow) {
                 return null;
             }
-            JsonElement parsed = JsonParser.parseString((String)out.toString(StandardCharsets.UTF_8));
-            jsonObject = parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+            JsonElement parsed = JsonParser.parseString(out.toString(StandardCharsets.UTF_8));
+            return parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
         }
         catch (Exception ex) {
-            jsonObject = null;
+            return null;
         }
-        return jsonObject;
     }
 
     @JvmStatic
@@ -160,7 +122,7 @@ public final class ConfigCodec {
         char[] cArray = string2.toCharArray();
         Intrinsics.checkNotNullExpressionValue((Object)cArray, (String)"toCharArray(...)");
         for (char c : cArray) {
-            if (Character.isLetterOrDigit(c)) {
+            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
                 builder.append(c);
             }
             if (builder.length() >= 8) break;

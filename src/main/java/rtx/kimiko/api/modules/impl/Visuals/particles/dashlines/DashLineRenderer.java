@@ -64,28 +64,34 @@ public final class DashLineRenderer {
         Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
         MatrixStack.Entry pose = entry2;
         RenderLayer bodyLayer = ClientPipelines.WORLD_PARTICLES_COLOR;
-        VertexConsumer vertexConsumer2 = provider.getBuffer(bodyLayer);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer body = vertexConsumer2;
+        VertexConsumer body = null;
         for (DashLine line : members) {
             float fade = line.fade() * opacity;
             if (fade <= 0.003f || !this.build(line, cameraPos, fade)) continue;
+            if (body == null) {
+                body = provider.getBuffer(bodyLayer);
+            }
             this.emitBody(body, pose, headColor, tailColor);
         }
-        provider.draw(bodyLayer);
+        if (body != null) {
+            provider.draw(bodyLayer);
+        }
         if (glowStrength <= 0.002f) {
             return;
         }
         RenderLayer glowLayer = ClientPipelines.DASH_LINES_GLOW;
-        VertexConsumer vertexConsumer3 = provider.getBuffer(glowLayer);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer3, (String)"getBuffer(...)");
-        VertexConsumer glow = vertexConsumer3;
+        VertexConsumer glow = null;
         for (DashLine line : members) {
             float fade = line.fade() * glowStrength;
             if (fade <= 0.003f || !this.build(line, cameraPos, fade)) continue;
+            if (glow == null) {
+                glow = provider.getBuffer(glowLayer);
+            }
             this.emitGlow(glow, pose, headColor, tailColor);
         }
-        provider.draw(glowLayer);
+        if (glow != null) {
+            provider.draw(glowLayer);
+        }
     }
 
     private final boolean build(DashLine line, Vec3d cameraPos, float fade) {

@@ -137,9 +137,10 @@ extends Draggable {
         if (alpha <= 0.01f) {
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.options == null) {
+            return;
+        }
         boolean showMouse = module == null || module.showMouse.getValue();
         boolean showCps = module != null && module.showCps.getValue();
         boolean showSpace = module == null || module.showSpace.getValue();
@@ -151,35 +152,43 @@ extends Draggable {
         float originX = x + w * 0.5f;
         float originY = y + h * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        Render2D.beginFrame(graphics);
-        float rowY = y;
-        KeyBinding keyBinding2 = mc.options.forwardKey;
-        Intrinsics.checkNotNullExpressionValue((Object)keyBinding2, (String)"keyUp");
-        this.drawKey(0, x + 22.0f + 2.5f, rowY, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding2), 8.5f, mc.options.forwardKey.isPressed(), alpha);
-        KeyBinding keyBinding3 = mc.options.leftKey;
-        Intrinsics.checkNotNullExpressionValue((Object)keyBinding3, (String)"keyLeft");
-        this.drawKey(1, x, rowY += 24.5f, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding3), 8.5f, mc.options.leftKey.isPressed(), alpha);
-        KeyBinding keyBinding4 = mc.options.backKey;
-        Intrinsics.checkNotNullExpressionValue((Object)keyBinding4, (String)"keyDown");
-        this.drawKey(2, x + 22.0f + 2.5f, rowY, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding4), 8.5f, mc.options.backKey.isPressed(), alpha);
-        KeyBinding keyBinding5 = mc.options.rightKey;
-        Intrinsics.checkNotNullExpressionValue((Object)keyBinding5, (String)"keyRight");
-        this.drawKey(3, x + 49.0f, rowY, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding5), 8.5f, mc.options.rightKey.isPressed(), alpha);
-        rowY += 24.5f;
-        if (showMouse) {
-            float mouseW = (w - 2.5f) * 0.5f;
-            this.drawKey(4, x, rowY, mouseW, 16.0f, KeyStrokesComp.Companion.mouseLabel(module, true, showCps), 7.0f, mc.options.attackKey.isPressed(), alpha);
-            this.drawKey(5, x + mouseW + 2.5f, rowY, mouseW, 16.0f, KeyStrokesComp.Companion.mouseLabel(module, false, showCps), 7.0f, mc.options.useKey.isPressed(), alpha);
-            rowY += 18.5f;
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            Render2D.beginFrame(graphics);
+            try {
+                float rowY = y;
+                KeyBinding keyBinding2 = mc.options.forwardKey;
+                Intrinsics.checkNotNullExpressionValue((Object)keyBinding2, (String)"keyUp");
+                this.drawKey(0, x + 22.0f + 2.5f, rowY, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding2), 8.5f, mc.options.forwardKey.isPressed(), alpha);
+                KeyBinding keyBinding3 = mc.options.leftKey;
+                Intrinsics.checkNotNullExpressionValue((Object)keyBinding3, (String)"keyLeft");
+                this.drawKey(1, x, rowY += 24.5f, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding3), 8.5f, mc.options.leftKey.isPressed(), alpha);
+                KeyBinding keyBinding4 = mc.options.backKey;
+                Intrinsics.checkNotNullExpressionValue((Object)keyBinding4, (String)"keyDown");
+                this.drawKey(2, x + 22.0f + 2.5f, rowY, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding4), 8.5f, mc.options.backKey.isPressed(), alpha);
+                KeyBinding keyBinding5 = mc.options.rightKey;
+                Intrinsics.checkNotNullExpressionValue((Object)keyBinding5, (String)"keyRight");
+                this.drawKey(3, x + 49.0f, rowY, 22.0f, 22.0f, KeyStrokesComp.Companion.keyLabel(keyBinding5), 8.5f, mc.options.rightKey.isPressed(), alpha);
+                rowY += 24.5f;
+                if (showMouse) {
+                    float mouseW = (w - 2.5f) * 0.5f;
+                    this.drawKey(4, x, rowY, mouseW, 16.0f, KeyStrokesComp.Companion.mouseLabel(module, true, showCps), 7.0f, mc.options.attackKey.isPressed(), alpha);
+                    this.drawKey(5, x + mouseW + 2.5f, rowY, mouseW, 16.0f, KeyStrokesComp.Companion.mouseLabel(module, false, showCps), 7.0f, mc.options.useKey.isPressed(), alpha);
+                    rowY += 18.5f;
+                }
+                if (showSpace) {
+                    this.drawKey(6, x, rowY, w, 14.5f, null, 0.0f, mc.options.jumpKey.isPressed(), alpha);
+                }
+            }
+            finally {
+                Render2D.flush();
+            }
         }
-        if (showSpace) {
-            this.drawKey(6, x, rowY, w, 14.5f, null, 0.0f, mc.options.jumpKey.isPressed(), alpha);
+        finally {
+            graphics.getMatrices().popMatrix();
         }
-        Render2D.flush();
-        graphics.getMatrices().popMatrix();
     }
 
     private final void drawKey(int index, float kx, float ky, float kw, float kh, String label, float fontSize, boolean down, float alpha) {

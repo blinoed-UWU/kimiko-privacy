@@ -111,7 +111,7 @@ extends UiBatch<BuiltOutline360> {
     protected void bindExtraUniforms(@NotNull RenderPass pass) {
         block0: {
             Intrinsics.checkNotNullParameter((Object)pass, (String)"pass");
-            GpuBuffer gpuBuffer = rangesBuffer;
+            GpuBuffer gpuBuffer = this.ensureRangesBuffer();
             if (gpuBuffer == null) break block0;
             GpuBuffer it = gpuBuffer;
             boolean bl = false;

@@ -126,6 +126,8 @@ extends Module {
     private float centerV;
     private float centerLin;
     private float axisV;
+    @Nullable
+    private ClientWorld lastWorld;
     @NotNull
     private static final String COLOR_RAINBOW = "Радуга";
     @NotNull
@@ -168,6 +170,7 @@ extends Module {
         this.lastPos = null;
         this.lastSpawnPos = null;
         this.nextBurstMs = 0L;
+        this.lastWorld = null;
         GlassVaporRenderer.clear();
     }
 
@@ -179,7 +182,16 @@ extends Module {
             this.drops.clear();
             this.lastPos = null;
             this.lastSpawnPos = null;
+            this.nextBurstMs = 0L;
+            this.lastWorld = null;
             return;
+        }
+        if (this.lastWorld != level) {
+            this.drops.clear();
+            this.lastPos = null;
+            this.lastSpawnPos = null;
+            this.nextBurstMs = 0L;
+            this.lastWorld = level;
         }
         long now = System.currentTimeMillis();
         Vec3d pos = MathUtils.interpolate((Entity)player);
@@ -247,7 +259,7 @@ extends Module {
                     wobbleT = 0.15f + 0.85f * r;
                 }
                 if (env <= 0.01f || rx <= 0.01f) continue;
-                float wobT = (float)now * 0.001f;
+                float wobT = (float)(now % 1000000L) * 0.001f;
                 float wx = (float)(Math.sin(wobT * d.getWobSpeed() + d.getPhase()) * (double)d.getWobAmp() * (double)wobbleT);
                 float wz = (float)(Math.cos(wobT * d.getWobSpeed() * 0.83f + d.getPhase() * 1.7f) * (double)d.getWobAmp() * (double)wobbleT);
                 float rxS = rx * 1.85f;
@@ -307,7 +319,7 @@ extends Module {
         d.setSpawnMs(now);
         d.setDelayMs(burstAt - now);
         d.setBurstMs(320.0f * (0.8f + 0.4f * GlassVapor.Companion.hashf(seed + 3L)));
-        d.setRiseMs(this.lifetime.getFloat() * (0.85f + 0.3f * GlassVapor.Companion.hashf(seed + 4L)));
+        d.setRiseMs(Math.max(1.0f, this.lifetime.getFloat() * (0.85f + 0.3f * GlassVapor.Companion.hashf(seed + 4L))));
         d.setDropR(this.blobSize.getFloat() * (0.75f + 0.5f * GlassVapor.Companion.hashf(seed + 6L)));
         d.setColorIndex((int)(seed * (long)30 % 360L));
         d.setRiseMul(0.85f + GlassVapor.Companion.hashf(seed + 7L) * 0.35f);
@@ -515,7 +527,7 @@ extends Module {
         }
 
         private final int getClientColor() {
-            float wave = (MathHelper.sin((double)((float)System.currentTimeMillis() / 520.0f)) + 1.0f) / 2.0f;
+            float wave = (MathHelper.sin((double)(System.currentTimeMillis() % 1000000L) / 520.0) + 1.0f) / 2.0f;
             return ColorEngine.lerpColor(CLIENT_COLOR_FIRST, CLIENT_COLOR_SECOND, wave);
         }
 
@@ -548,7 +560,8 @@ extends Module {
 
         private final float linDepth(float d, float near, float far) {
             float z = d * 2.0f - 1.0f;
-            return 2.0f * near * far / (far + near - z * (far - near));
+            float denom = far + near - z * (far - near);
+            return Math.abs(denom) < 1.0E-5f ? far : 2.0f * near * far / denom;
         }
 
         private final float smooth(float x) {

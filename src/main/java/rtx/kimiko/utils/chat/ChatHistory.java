@@ -63,6 +63,9 @@ public final class ChatHistory {
                     if (charSequence == null || StringsKt.isBlank((CharSequence)charSequence)) continue;
                     entries.add(line);
                 }
+                while (entries.size() > 200) {
+                    entries.remove(0);
+                }
             }
         }
         catch (IOException iOException) {

@@ -25,6 +25,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
@@ -37,6 +39,7 @@ import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import kotlin.Metadata;
 import kotlin.Unit;
 import kotlin.collections.CollectionsKt;
@@ -47,6 +50,7 @@ import kotlin.text.StringsKt;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import recovery.privacy.NetworkPolicy;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareBindPopup;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareChatState;
 import rtx.kimiko.api.modules.impl.Utils.guishare.GuiShareCloseState;
@@ -68,6 +72,20 @@ public final class GuiShareClient {
     private final StringBuilder packetBuffer = new StringBuilder();
     @NotNull
     private final ConcurrentHashMap<String, GuiShareRemoteState> remoteStates = new ConcurrentHashMap();
+    @NotNull
+    private final AtomicLong connectionGen = new AtomicLong(0L);
+    @NotNull
+    private final Object sendLock = new Object();
+    private boolean sendInFlight;
+    @Nullable
+    private WebSocket activeSendSocket;
+    @Nullable
+    private WebSocket pendingSocket;
+    @Nullable
+    private String pendingPayload;
+    private volatile boolean helloSent;
+    private static final int MAX_PACKET_BUFFER_CHARS = 524288;
+    private static final int MAX_REMOTE_STATES = 256;
     @Nullable
     private volatile WebSocket socket;
     private volatile boolean manualClose;
@@ -165,40 +183,37 @@ public final class GuiShareClient {
         this.minecraftUsername = this.normalize(minecraftUsername, 32);
         this.identityKey = this.buildIdentityKey(this.profileUsername, this.minecraftUsername);
         this.world = this.normalize(world, 64);
-        this.x = x;
-        this.y = y;
-        this.z = z;
+        this.x = GuiShareClient.finiteDouble(x, 0.0);
+        this.y = GuiShareClient.finiteDouble(y, 0.0);
+        this.z = GuiShareClient.finiteDouble(z, 0.0);
         this.open = open;
         Vec3d vec3d2 = anchor;
-        if (vec3d2 == null) {
+        if (vec3d2 == null || !Double.isFinite(vec3d2.x) || !Double.isFinite(vec3d2.y) || !Double.isFinite(vec3d2.z)) {
             Vec3d vec3d3 = Vec3d.ZERO;
             vec3d2 = vec3d3;
             Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"ZERO");
         }
         this.anchor = vec3d2;
-        this.yaw = yaw;
-        this.pitch = pitch;
+        this.yaw = GuiShareClient.finiteFloat(yaw, 0.0f);
+        this.pitch = GuiShareClient.finiteFloat(pitch, 0.0f);
         this.category = this.normalize(category, 32);
         this.eventsSub = eventsSub;
-        this.eventsScroll = eventsScroll;
-        this.listScroll = listScroll;
-        this.mouseX = mouseX;
-        this.mouseY = mouseY;
+        this.eventsScroll = GuiShareClient.finiteFloat(eventsScroll, 0.0f);
+        this.listScroll = GuiShareClient.finiteFloat(listScroll, 0.0f);
+        this.mouseX = GuiShareClient.finiteFloat(mouseX, 0.0f);
+        this.mouseY = GuiShareClient.finiteFloat(mouseY, 0.0f);
         this.popupModule = this.normalize(popupModule, 32);
-        this.popupScroll = popupScroll;
-        this.popupX = popupX;
-        this.popupY = popupY;
-        this.popupRows = popupRows != null ? popupRows : CollectionsKt.emptyList();
+        this.popupScroll = GuiShareClient.finiteFloat(popupScroll, 0.0f);
+        this.popupX = GuiShareClient.finiteFloat(popupX, 0.0f);
+        this.popupY = GuiShareClient.finiteFloat(popupY, 0.0f);
+        this.popupRows = popupRows != null ? new ArrayList<GuiSharePopupRow>(popupRows) : CollectionsKt.emptyList();
         if ((guiShareBindPopup = bindPopup) == null) {
             guiShareBindPopup = GuiShareBindPopup.HIDDEN;
         }
         this.bindPopup = guiShareBindPopup;
         this.search = this.normalize(search, 32);
         this.searchFocused = searchFocused;
-        List list3 = enabledModules;
-        if (list3 == null) {
-            list3 = CollectionsKt.emptyList();
-        }
+        List list3 = enabledModules != null ? new ArrayList<String>(enabledModules) : CollectionsKt.emptyList();
         this.enabledModules = list3;
         this.moduleBadges = moduleBadges == null ? MapsKt.emptyMap() : (Map)new HashMap<String, String>(moduleBadges);
         this.role = this.normalize(role, 24);
@@ -209,14 +224,12 @@ public final class GuiShareClient {
         }
         this.theme = guiShareThemeState;
         this.selectedTheme = this.normalize(selectedTheme, 32);
-        this.themesScroll = themesScroll;
+        this.themesScroll = GuiShareClient.finiteFloat(themesScroll, 0.0f);
         this.chat = chat != null ? chat : GuiShareChatState.HIDDEN;
-        if ((list = configs) == null) {
-            list = CollectionsKt.emptyList();
-        }
+        list = configs != null ? new ArrayList<GuiShareConfigRow>(configs) : CollectionsKt.emptyList();
         this.configs = list;
-        this.configsScroll = configsScroll;
-        this.screenHeight = screenHeight;
+        this.configsScroll = GuiShareClient.finiteFloat(configsScroll, 0.0f);
+        this.screenHeight = GuiShareClient.finiteFloat(screenHeight, 0.0f);
     }
 
     public final synchronized void connect(@NotNull String string, int n) {
@@ -225,20 +238,45 @@ public final class GuiShareClient {
         if (this.connecting.get() || this.connected.get()) {
             return;
         }
+        if (string == null || StringsKt.isBlank((CharSequence)string) || n <= 0 || n > 65535) {
+            return;
+        }
+        URI uri;
+        try {
+            uri = URI.create("ws://" + string.trim() + ":" + n);
+        }
+        catch (Exception ex) {
+            return;
+        }
+        long gen = this.connectionGen.incrementAndGet();
         this.manualClose = false;
+        this.helloSent = false;
+        this.clearPacketBuffer();
+        this.resetSendQueue();
         this.connecting.set(true);
-        java.net.URI uri = java.net.URI.create("ws://" + string + ":" + n);
-        this.httpClient.newWebSocketBuilder()
-                .buildAsync(uri, (WebSocket.Listener)new SocketListener())
-                .whenComplete((webSocket, throwable) -> connect$lambda$0(this, webSocket, throwable));
+        try {
+            NetworkPolicy.webSocket(this.httpClient.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(6L)), uri, (WebSocket.Listener)new SocketListener(gen))
+                    .whenComplete((webSocket, throwable) -> connect$lambda$0(this, gen, webSocket, throwable));
+        }
+        catch (Exception ex) {
+            if (this.connectionGen.get() == gen) {
+                this.connecting.set(false);
+                this.connected.set(false);
+                this.socket = null;
+            }
+        }
     }
 
     public final synchronized void disconnect(@NotNull String reason) {
         Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
+        this.connectionGen.incrementAndGet();
         this.manualClose = true;
+        this.helloSent = false;
         this.connecting.set(false);
         this.connected.set(false);
         this.remoteStates.clear();
+        this.clearPacketBuffer();
+        this.resetSendQueue();
         WebSocket current = this.socket;
         this.socket = null;
         if (current != null) {
@@ -246,7 +284,12 @@ public final class GuiShareClient {
                 current.sendClose(1000, this.normalize(reason, 120));
             }
             catch (Exception exception) {
-                // empty catch block
+                try {
+                    current.abort();
+                }
+                catch (Exception ignored) {
+                    // empty catch block
+                }
             }
         }
     }
@@ -265,7 +308,7 @@ public final class GuiShareClient {
     }
 
     public final void pushState() {
-        this.sendPacket("state");
+        this.sendPacket(this.helloSent ? "state" : "hello");
     }
 
     private final boolean hasLocalIdentity() {
@@ -287,36 +330,38 @@ public final class GuiShareClient {
         packet.addProperty("p", this.profileUsername);
         packet.addProperty("n", this.minecraftUsername);
         packet.addProperty("w", this.world);
-        packet.addProperty("x", (Number)this.x);
-        packet.addProperty("y", (Number)this.y);
-        packet.addProperty("z", (Number)this.z);
+        packet.addProperty("x", (Number)GuiShareClient.finiteDouble(this.x, 0.0));
+        packet.addProperty("y", (Number)GuiShareClient.finiteDouble(this.y, 0.0));
+        packet.addProperty("z", (Number)GuiShareClient.finiteDouble(this.z, 0.0));
         packet.addProperty("o", Boolean.valueOf(this.open));
-        packet.addProperty("ax", (Number)this.anchor.x);
-        packet.addProperty("ay", (Number)this.anchor.y);
-        packet.addProperty("az", (Number)this.anchor.z);
-        packet.addProperty("ry", (Number)Float.valueOf(this.yaw));
-        packet.addProperty("rp", (Number)Float.valueOf(this.pitch));
+        Vec3d currentAnchor = this.anchor;
+        packet.addProperty("ax", (Number)GuiShareClient.finiteDouble(currentAnchor != null ? currentAnchor.x : 0.0, 0.0));
+        packet.addProperty("ay", (Number)GuiShareClient.finiteDouble(currentAnchor != null ? currentAnchor.y : 0.0, 0.0));
+        packet.addProperty("az", (Number)GuiShareClient.finiteDouble(currentAnchor != null ? currentAnchor.z : 0.0, 0.0));
+        packet.addProperty("ry", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.yaw, 0.0f)));
+        packet.addProperty("rp", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.pitch, 0.0f)));
         packet.addProperty("c", this.category);
         packet.addProperty("es", (Number)this.eventsSub);
-        packet.addProperty("ec", (Number)Float.valueOf(this.eventsScroll));
-        packet.addProperty("sc", (Number)Float.valueOf(this.listScroll));
-        packet.addProperty("mx", (Number)Float.valueOf(this.mouseX));
-        packet.addProperty("my", (Number)Float.valueOf(this.mouseY));
+        packet.addProperty("ec", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.eventsScroll, 0.0f)));
+        packet.addProperty("sc", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.listScroll, 0.0f)));
+        packet.addProperty("mx", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.mouseX, 0.0f)));
+        packet.addProperty("my", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.mouseY, 0.0f)));
         packet.addProperty("pm", this.popupModule);
-        packet.addProperty("ps", (Number)Float.valueOf(this.popupScroll));
-        packet.addProperty("px", (Number)Float.valueOf(this.popupX));
-        packet.addProperty("py", (Number)Float.valueOf(this.popupY));
+        packet.addProperty("ps", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.popupScroll, 0.0f)));
+        packet.addProperty("px", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.popupX, 0.0f)));
+        packet.addProperty("py", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.popupY, 0.0f)));
         List<GuiSharePopupRow> rows = this.popupRows;
         if (!((Collection)rows).isEmpty()) {
             JsonArray rowsArray = new JsonArray();
             int limit = Math.min(rows.size(), 28);
             for (int i = 0; i < limit; ++i) {
                 GuiSharePopupRow row = rows.get(i);
+                if (row == null) continue;
                 JsonObject entry = new JsonObject();
                 entry.addProperty("t", row.type);
                 entry.addProperty("n", row.name);
                 entry.addProperty("v", row.value);
-                entry.addProperty("f", (Number)Float.valueOf(row.fraction));
+                entry.addProperty("f", (Number)Float.valueOf(GuiShareClient.finiteFloat(row.fraction, 0.0f)));
                 entry.addProperty("r", (Number)row.rgb);
                 if (row.open) {
                     entry.addProperty("o", (Number)1);
@@ -344,24 +389,24 @@ public final class GuiShareClient {
             packet.addProperty("bt", Boolean.valueOf(bind.voice));
             packet.addProperty("bh", Boolean.valueOf(bind.hold));
             packet.addProperty("bl", Boolean.valueOf(bind.listening));
-            packet.addProperty("bx", (Number)Float.valueOf(bind.x));
-            packet.addProperty("by", (Number)Float.valueOf(bind.y));
+            packet.addProperty("bx", (Number)Float.valueOf(GuiShareClient.finiteFloat(bind.x, 0.0f)));
+            packet.addProperty("by", (Number)Float.valueOf(GuiShareClient.finiteFloat(bind.y, 0.0f)));
         }
         GuiShareCloseState close = this.closeState;
         if (close.active) {
             packet.addProperty("ka", (Number)1);
-            packet.addProperty("kv", (Number)Float.valueOf(close.openness));
-            packet.addProperty("kp", (Number)Float.valueOf(close.shatterProgress));
-            packet.addProperty("kc", (Number)Float.valueOf(close.screenScale));
+            packet.addProperty("kv", (Number)Float.valueOf(GuiShareClient.finiteFloat(close.openness, 1.0f)));
+            packet.addProperty("kp", (Number)Float.valueOf(GuiShareClient.finiteFloat(close.shatterProgress, 0.0f)));
+            packet.addProperty("kc", (Number)Float.valueOf(GuiShareClient.finiteFloat(close.screenScale, 1.0f)));
             packet.addProperty("kd", String.valueOf(close.seed));
             JsonArray rect = new JsonArray();
-            rect.add((Number)Float.valueOf(close.rectX));
-            rect.add((Number)Float.valueOf(close.rectY));
-            rect.add((Number)Float.valueOf(close.rectW));
-            rect.add((Number)Float.valueOf(close.rectH));
-            rect.add((Number)Float.valueOf(close.rectPad));
-            rect.add((Number)Float.valueOf(close.screenW));
-            rect.add((Number)Float.valueOf(close.screenH));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.rectX, 0.0f)));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.rectY, 0.0f)));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.rectW, 0.0f)));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.rectH, 0.0f)));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.rectPad, 0.0f)));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.screenW, 0.0f)));
+            rect.add((Number)Float.valueOf(GuiShareClient.finiteFloat(close.screenH, 0.0f)));
             packet.add("kr", (JsonElement)rect);
         }
         packet.addProperty("q", this.search);
@@ -375,7 +420,7 @@ public final class GuiShareClient {
             String badge = this.normalize(value, 24);
             if (!(!StringsKt.isBlank((CharSequence)module)) || !(!StringsKt.isBlank((CharSequence)badge))) continue;
             badges.addProperty(module, badge);
-            if (++badgeCount < 80) continue;
+            if (++badgeCount >= 80) break;
         }
         if (badgeCount > 0) {
             packet.add("mb", (JsonElement)badges);
@@ -383,8 +428,8 @@ public final class GuiShareClient {
         packet.addProperty("ro", this.role);
         packet.addProperty("av", this.avatarUrl);
         packet.addProperty("th", this.selectedTheme);
-        packet.addProperty("hs", (Number)Float.valueOf(this.themesScroll));
-        packet.addProperty("sh", (Number)Float.valueOf(this.screenHeight));
+        packet.addProperty("hs", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.themesScroll, 0.0f)));
+        packet.addProperty("sh", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.screenHeight, 0.0f)));
         List<GuiShareConfigRow> configRows = this.configs;
         if (!((Collection)configRows).isEmpty()) {
             JsonArray jsonArray = new JsonArray();
@@ -408,17 +453,17 @@ public final class GuiShareClient {
                     entry.addProperty("a", (Number)1);
                 }
                 jsonArray.add((JsonElement)entry);
-                if (++written < 24) continue;
+                if (++written >= 24) break;
             }
             if (written > 0) {
                 packet.add("cl", (JsonElement)jsonArray);
-                packet.addProperty("cy", (Number)Float.valueOf(this.configsScroll));
+                packet.addProperty("cy", (Number)Float.valueOf(GuiShareClient.finiteFloat(this.configsScroll, 0.0f)));
             }
         }
         GuiShareChatState guiShareChatState = this.chat;
         if (guiShareChatState.messengerOpen) {
             packet.addProperty("mg", (Number)1);
-            packet.addProperty("mv", (Number)Float.valueOf(guiShareChatState.messengerScroll));
+            packet.addProperty("mv", (Number)Float.valueOf(GuiShareClient.finiteFloat(guiShareChatState.messengerScroll, 0.0f)));
             packet.addProperty("ms", (Number)Math.max(0, Math.min(99, guiShareChatState.selectedCount)));
         }
         if (guiShareChatState.headerModalOpen()) {
@@ -427,11 +472,107 @@ public final class GuiShareClient {
         this.theme.writeTo(packet);
         JsonArray enabled = new JsonArray();
         for (String module : this.enabledModules) {
-            if (!(!StringsKt.isBlank((CharSequence)module))) continue;
+            if (module == null || StringsKt.isBlank((CharSequence)module)) continue;
             enabled.add(module);
         }
         packet.add("en", (JsonElement)enabled);
-        current.sendText(this.gson.toJson((JsonElement)packet), true);
+        try {
+            String payload = this.gson.toJson((JsonElement)packet);
+            if (Intrinsics.areEqual((Object)"hello", (Object)type)) {
+                this.helloSent = true;
+            }
+            this.enqueueSend(current, payload);
+        }
+        catch (Exception exception) {
+            // empty catch block
+        }
+    }
+
+    private final void enqueueSend(WebSocket target, String payload) {
+        boolean startNow;
+        synchronized (this.sendLock) {
+            if (this.socket != target || !this.connected.get()) {
+                return;
+            }
+            if (this.sendInFlight && this.activeSendSocket == target) {
+                this.pendingSocket = target;
+                this.pendingPayload = payload;
+                startNow = false;
+            } else {
+                this.sendInFlight = true;
+                this.activeSendSocket = target;
+                this.pendingSocket = null;
+                this.pendingPayload = null;
+                startNow = true;
+            }
+        }
+        if (startNow) {
+            this.dispatchSend(target, payload);
+        }
+    }
+
+    private final void dispatchSend(WebSocket target, String payload) {
+        try {
+            target.sendText(payload, true).whenComplete((ws, err) -> {
+                WebSocket nextSocket = null;
+                String nextPayload = null;
+                synchronized (this.sendLock) {
+                    if (this.activeSendSocket != target) {
+                        return;
+                    }
+                    if (err != null || this.socket != target || !this.connected.get()) {
+                        this.sendInFlight = false;
+                        this.activeSendSocket = null;
+                        this.pendingSocket = null;
+                        this.pendingPayload = null;
+                    } else if (this.pendingPayload != null && this.pendingSocket == target) {
+                        nextSocket = this.pendingSocket;
+                        nextPayload = this.pendingPayload;
+                        this.pendingSocket = null;
+                        this.pendingPayload = null;
+                    } else {
+                        this.sendInFlight = false;
+                        this.activeSendSocket = null;
+                    }
+                }
+                if (nextSocket != null && nextPayload != null) {
+                    this.dispatchSend(nextSocket, nextPayload);
+                }
+            });
+        }
+        catch (Exception ex) {
+            synchronized (this.sendLock) {
+                if (this.activeSendSocket == target) {
+                    this.sendInFlight = false;
+                    this.activeSendSocket = null;
+                    this.pendingSocket = null;
+                    this.pendingPayload = null;
+                }
+            }
+        }
+    }
+
+    private final void resetSendQueue() {
+        synchronized (this.sendLock) {
+            this.sendInFlight = false;
+            this.activeSendSocket = null;
+            this.pendingSocket = null;
+            this.pendingPayload = null;
+        }
+    }
+
+    private final void clearPacketBuffer() {
+        synchronized (this.packetBuffer) {
+            this.packetBuffer.setLength(0);
+        }
+    }
+
+    private static double finiteDouble(double value, double fallback) {
+        return Double.isFinite(value) ? value : fallback;
+    }
+
+    private static float finiteFloat(float value, float fallback) {
+        return Float.isFinite(value) ? value : fallback;
     }
 
     private final void handlePacket(String rawPacket) {
@@ -481,6 +622,7 @@ public final class GuiShareClient {
                 identityKey = this.buildIdentityKey(profileUsername, minecraftUsername);
             }
             if (StringsKt.isBlank((CharSequence)identityKey) || StringsKt.isBlank((CharSequence)profileUsername) || StringsKt.isBlank((CharSequence)minecraftUsername)) continue;
+            if (this.remoteStates.size() >= MAX_REMOTE_STATES && !this.remoteStates.containsKey(identityKey)) continue;
             List<GuiSharePopupRow> popupRows = this.readPopupRows(state);
             GuiShareBindPopup bindPopup = this.readBindPopup(state);
             GuiShareCloseState closeState = this.readCloseState(state);
@@ -490,6 +632,7 @@ public final class GuiShareClient {
                 Iterator iterator3 = (Iterator) (state.getAsJsonArray("en").iterator());
                 while (iterator3.hasNext()) {
                     String value;
+                    if (enabled.size() >= 256) break;
                     JsonElement moduleName = (JsonElement)iterator3.next();
                     if (!moduleName.isJsonPrimitive() || !(!StringsKt.isBlank((CharSequence)(value = this.normalize(moduleName.getAsString(), 32))))) continue;
                     enabled.add(value);
@@ -556,7 +699,10 @@ public final class GuiShareClient {
             for (int i = 0; i < n; ++i) {
                 if (i >= array.size()) continue;
                 try {
-                    rect[i] = array.get(i).getAsFloat();
+                    float value = array.get(i).getAsFloat();
+                    if (Float.isFinite(value)) {
+                        rect[i] = value;
+                    }
                     continue;
                 }
                 catch (RuntimeException runtimeException) {
@@ -671,7 +817,15 @@ public final class GuiShareClient {
     private final boolean readBoolean(JsonObject objectObj, String key) {
         if (objectObj.has(key) && objectObj.get(key).isJsonPrimitive()) {
             try {
-                return objectObj.get(key).getAsBoolean();
+                JsonPrimitive primitive = objectObj.getAsJsonPrimitive(key);
+                if (primitive.isBoolean()) {
+                    return primitive.getAsBoolean();
+                }
+                if (primitive.isNumber()) {
+                    return primitive.getAsDouble() > 0.5;
+                }
+                String text = primitive.getAsString();
+                return "true".equalsIgnoreCase(text) || "1".equals(text);
             }
             catch (Exception exception) {
                 // empty catch block
@@ -683,7 +837,10 @@ public final class GuiShareClient {
     private final double readDouble(JsonObject objectObj, String key, double fallback) {
         if (objectObj.has(key) && objectObj.get(key).isJsonPrimitive()) {
             try {
-                return objectObj.get(key).getAsDouble();
+                double value = objectObj.get(key).getAsDouble();
+                if (Double.isFinite(value)) {
+                    return value;
+                }
             }
             catch (Exception exception) {
                 // empty catch block
@@ -692,15 +849,30 @@ public final class GuiShareClient {
         return fallback;
     }
 
-    private static final Unit connect$lambda$0(GuiShareClient this$0, WebSocket webSocket, Throwable throwable) {
+    private static final Unit connect$lambda$0(GuiShareClient this$0, long gen, WebSocket webSocket, Throwable throwable) {
+        if (this$0.manualClose || this$0.connectionGen.get() != gen) {
+            if (webSocket != null) {
+                try {
+                    webSocket.abort();
+                }
+                catch (Exception ignored) {
+                    // empty catch block
+                }
+            }
+            return Unit.INSTANCE;
+        }
         if (throwable != null) {
             this$0.connecting.set(false);
             this$0.connected.set(false);
+            this$0.helloSent = false;
             this$0.socket = null;
+            this$0.resetSendQueue();
             this$0.remoteStates.clear();
             return Unit.INSTANCE;
         }
-        this$0.socket = webSocket;
+        if (webSocket != null) {
+            this$0.socket = webSocket;
+        }
         return Unit.INSTANCE;
     }
 
@@ -711,9 +883,28 @@ public final class GuiShareClient {
     @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u0000D\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0000\n\u0002\u0010\u0002\n\u0002\b\u0002\n\u0002\u0010\r\n\u0000\n\u0002\u0010\u000b\n\u0000\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0010\b\n\u0000\n\u0002\u0010\u000e\n\u0002\b\u0003\n\u0002\u0010\u0003\n\u0002\b\u0004\b\u0082\u0004\u0018\u00002\u00020\u0001B\u0007\u00a2\u0006\u0004\b\u0002\u0010\u0003J\u0017\u0010\u0007\u001a\u00020\u00062\u0006\u0010\u0005\u001a\u00020\u0004H\u0016\u00a2\u0006\u0004\b\u0007\u0010\bJ-\u0010\u000e\u001a\b\u0012\u0002\b\u0003\u0018\u00010\r2\u0006\u0010\u0005\u001a\u00020\u00042\u0006\u0010\n\u001a\u00020\t2\u0006\u0010\f\u001a\u00020\u000bH\u0016\u00a2\u0006\u0004\b\u000e\u0010\u000fJ-\u0010\u0014\u001a\b\u0012\u0002\b\u0003\u0018\u00010\r2\u0006\u0010\u0005\u001a\u00020\u00042\u0006\u0010\u0011\u001a\u00020\u00102\u0006\u0010\u0013\u001a\u00020\u0012H\u0016\u00a2\u0006\u0004\b\u0014\u0010\u0015J\u001f\u0010\u0018\u001a\u00020\u00062\u0006\u0010\u0005\u001a\u00020\u00042\u0006\u0010\u0017\u001a\u00020\u0016H\u0016\u00a2\u0006\u0004\b\u0018\u0010\u0019\u00a8\u0006\u001a"}, d2={"Lrtx/kimiko/api/modules/impl/Utils/guishare/GuiShareClient$SocketListener;", "Ljava/net/http/WebSocket$Listener;", "<init>", "(Lrtx/kimiko/api/modules/impl/Utils/guishare/GuiShareClient;)V", "Ljava/net/http/WebSocket;", "webSocket", "", "onOpen", "(Ljava/net/http/WebSocket;)V", "", "data", "", "last", "Ljava/util/concurrent/CompletionStage;", "onText", "(Ljava/net/http/WebSocket;Ljava/lang/CharSequence;Z)Ljava/util/concurrent/CompletionStage;", "", "statusCode", "", "reason", "onClose", "(Ljava/net/http/WebSocket;ILjava/lang/String;)Ljava/util/concurrent/CompletionStage;", "", "error", "onError", "(Ljava/net/http/WebSocket;Ljava/lang/Throwable;)V", "rtx.kimiko:kimiko"})
     private final class SocketListener
     implements WebSocket.Listener {
+        private final long gen;
+        private boolean oversizedFrame;
+
+        SocketListener(long gen) {
+            this.gen = gen;
+        }
+
         @Override
         public void onOpen(@NotNull WebSocket webSocket) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
+            if (GuiShareClient.this.manualClose || GuiShareClient.this.connectionGen.get() != this.gen) {
+                try {
+                    webSocket.abort();
+                }
+                catch (Exception ignored) {
+                    // empty catch block
+                }
+                return;
+            }
+            GuiShareClient.this.clearPacketBuffer();
+            GuiShareClient.this.resetSendQueue();
+            GuiShareClient.this.helloSent = false;
             GuiShareClient.this.socket = webSocket;
             GuiShareClient.this.connecting.set(false);
             GuiShareClient.this.connected.set(true);
@@ -729,20 +920,25 @@ public final class GuiShareClient {
         public CompletionStage<?> onText(@NotNull WebSocket webSocket, @NotNull CharSequence data, boolean last) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)data, (String)"data");
+            if (GuiShareClient.this.manualClose || GuiShareClient.this.connectionGen.get() != this.gen) {
+                return null;
+            }
+            String packet = null;
             StringBuilder stringBuilder = GuiShareClient.this.packetBuffer;
-            GuiShareClient guiShareClient = GuiShareClient.this;
-            StringBuilder stringBuilder2 = stringBuilder;
-            synchronized (stringBuilder2) {
-                boolean bl = false;
-                guiShareClient.packetBuffer.append(data);
-                if (last) {
-                    String string = guiShareClient.packetBuffer.toString();
-                    Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");
-                    String packet = string;
-                    guiShareClient.packetBuffer.setLength(0);
-                    guiShareClient.handlePacket(packet);
+            synchronized (stringBuilder) {
+                if (this.oversizedFrame || stringBuilder.length() + data.length() > MAX_PACKET_BUFFER_CHARS) {
+                    stringBuilder.setLength(0);
+                    this.oversizedFrame = !last;
+                } else {
+                    stringBuilder.append(data);
+                    if (last) {
+                        packet = stringBuilder.toString();
+                        stringBuilder.setLength(0);
+                    }
                 }
-                Unit unit = Unit.INSTANCE;
+            }
+            if (packet != null) {
+                GuiShareClient.this.handlePacket(packet);
             }
             webSocket.request(1L);
             return null;
@@ -753,10 +949,15 @@ public final class GuiShareClient {
         public CompletionStage<?> onClose(@NotNull WebSocket webSocket, int statusCode, @NotNull String reason) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)reason, (String)"reason");
-            GuiShareClient.this.connecting.set(false);
-            GuiShareClient.this.connected.set(false);
-            GuiShareClient.this.socket = null;
-            GuiShareClient.this.remoteStates.clear();
+            if (GuiShareClient.this.connectionGen.get() == this.gen) {
+                GuiShareClient.this.connecting.set(false);
+                GuiShareClient.this.connected.set(false);
+                GuiShareClient.this.helloSent = false;
+                GuiShareClient.this.socket = null;
+                GuiShareClient.this.clearPacketBuffer();
+                GuiShareClient.this.resetSendQueue();
+                GuiShareClient.this.remoteStates.clear();
+            }
             return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
         }
 
@@ -764,11 +965,16 @@ public final class GuiShareClient {
         public void onError(@NotNull WebSocket webSocket, @NotNull Throwable error) {
             Intrinsics.checkNotNullParameter((Object)webSocket, (String)"webSocket");
             Intrinsics.checkNotNullParameter((Object)error, (String)"error");
-            GuiShareClient.this.connecting.set(false);
-            GuiShareClient.this.connected.set(false);
-            GuiShareClient.this.socket = null;
-            if (!GuiShareClient.this.manualClose) {
-                GuiShareClient.this.remoteStates.clear();
+            if (GuiShareClient.this.connectionGen.get() == this.gen) {
+                GuiShareClient.this.connecting.set(false);
+                GuiShareClient.this.connected.set(false);
+                GuiShareClient.this.helloSent = false;
+                GuiShareClient.this.socket = null;
+                GuiShareClient.this.clearPacketBuffer();
+                GuiShareClient.this.resetSendQueue();
+                if (!GuiShareClient.this.manualClose) {
+                    GuiShareClient.this.remoteStates.clear();
+                }
             }
         }
     }

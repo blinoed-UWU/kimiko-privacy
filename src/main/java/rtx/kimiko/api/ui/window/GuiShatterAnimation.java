@@ -603,7 +603,7 @@ public final class GuiShatterAnimation {
                 int corners = Math.min(24, staticVertices.size());
                 int alpha = MathKt.roundToInt((float)(shardAlpha * 255.0f));
                 int t = 1;
-                while (t + 1 < corners && vertices + 3 <= 1848) {
+                while (t + 1 < corners && vertices + 3 <= 1848 && out.remaining() >= 72) {
                     this.putCurledVertex(out, staticVertices.get(0), offsetX, offsetY, pivotX, pivotY, yawSin, yawCos, pitchSin, pitchCos, bowlZ, alpha, safeScale, worldMode, remap);
                     this.putCurledVertex(out, staticVertices.get(t), offsetX, offsetY, pivotX, pivotY, yawSin, yawCos, pitchSin, pitchCos, bowlZ, alpha, safeScale, worldMode, remap);
                     this.putCurledVertex(out, staticVertices.get(t + 1), offsetX, offsetY, pivotX, pivotY, yawSin, yawCos, pitchSin, pitchCos, bowlZ, alpha, safeScale, worldMode, remap);

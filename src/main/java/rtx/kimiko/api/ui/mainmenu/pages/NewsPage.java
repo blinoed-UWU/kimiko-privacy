@@ -95,10 +95,6 @@ public class NewsPage extends MenuPage {
         float py = this.y + (1.0f - MenuTheme.ease(s0)) * 16.0f;
         MenuTheme.panel(this.x, py, this.w, this.h, MenuTheme.PANEL_RADIUS, alpha * s0 * 0.92f);
 
-        // Заголовок и подзаголовок
-        Fonts.BOLD.draw(I18n.tr("НОВОСТИ РЕМЕЙКА"), this.x + 18.0f, py + 14.0f, 6.0f, MenuTheme.white(255.0f, alpha * s0));
-        Fonts.MEDIUM.draw(I18n.tr("Актуальная информация и список изменений Kimiko Privacy Remake"), this.x + 18.0f, py + 29.0f, 4.6f, MenuTheme.inkMuted(alpha * s0));
-
         // Чип версии справа
         String vBadge = "Kimiko v1.5 Privacy";
         float vBadgeW = Fonts.SEMIBOLD.width(vBadge, 4.6f) + 14.0f;
@@ -106,28 +102,62 @@ public class NewsPage extends MenuPage {
         Render2D.rect(vBadgeX, py + 16.0f, vBadgeW, 14.0f, 7.0f, MenuTheme.accent(35.0f, alpha * s0));
         Fonts.SEMIBOLD.draw(vBadge, vBadgeX + 7.0f, py + 20.0f, 4.6f, MenuTheme.accentBright(235.0f, alpha * s0));
 
+        // Заголовок и подзаголовок (защищены от наложения на бейдж)
+        float headerMaxW = Math.max(80.0f, vBadgeX - (this.x + 18.0f) - 10.0f);
+        String headerTitle = I18n.tr("НОВОСТИ РЕМЕЙКА");
+        Fonts.BOLD.draw(headerTitle, this.x + 18.0f, py + 14.0f, 6.0f, MenuTheme.white(255.0f, alpha * s0));
+        String headerSub = I18n.tr("Актуальная информация и список изменений Kimiko Privacy Remake");
+        float subSize = 4.6f;
+        while (Fonts.MEDIUM.width(headerSub, subSize) > headerMaxW && subSize > 3.2f) {
+            subSize -= 0.15f;
+        }
+        Fonts.MEDIUM.draw(headerSub, this.x + 18.0f, py + 29.0f, subSize, MenuTheme.inkMuted(alpha * s0));
+
         MenuTheme.hairline(this.x + 18.0f, py + 42.0f, this.w - 36.0f, alpha * s0 * 0.7f);
 
-        // Список новостей со скроллингом
+        // Список новостей со скроллингом и динамической высотой карточек
         float listTop = py + 48.0f;
         float listH = this.h - 56.0f;
-        float cardW = this.w - 36.0f;
-        float cardH = 68.0f;
+        float cardW = Math.max(80.0f, this.w - 36.0f);
+        float iconBoxSize = 34.0f;
+        float textOffsetX = 12.0f + iconBoxSize + 14.0f;
+        float maxTextW = Math.max(60.0f, cardW - textOffsetX - 16.0f);
         float gap = 8.0f;
+        float descFontSize = 4.4f;
+        float descLineH = 10.5f;
 
-        this.contentHeight = this.items.size() * (cardH + gap) - gap;
+        List<List<String>> wrappedAll = new ArrayList<>(this.items.size());
+        float[] cardHeights = new float[this.items.size()];
+        float totalH = 0.0f;
+        for (int i = 0; i < this.items.size(); i++) {
+            NewsItem item = this.items.get(i);
+            List<String> descLines = wrapText(item.description, descFontSize, maxTextW);
+            wrappedAll.add(descLines);
+            float cardH = Math.max(66.0f, 44.0f + descLines.size() * descLineH + 6.0f);
+            cardHeights[i] = cardH;
+            totalH += cardH;
+            if (i < this.items.size() - 1) {
+                totalH += gap;
+            }
+        }
+
+        this.contentHeight = totalH;
         float maxScroll = Math.max(0.0f, this.contentHeight - listH);
         this.scrollTarget = Math.max(0.0f, Math.min(maxScroll, this.scrollTarget));
         this.scroll = MenuTheme.approach(this.scroll, this.scrollTarget, dt, 14.0f);
+        this.scroll = Math.max(0.0f, Math.min(maxScroll, this.scroll));
 
         if (listH > 5.0f) {
             Render2D.pushScissor(graphics, this.x + 14.0f, listTop, this.w - 28.0f, listH);
             RoundedScissor.push(graphics, this.x + 14.0f, listTop, this.w - 28.0f, listH, 6.0f, 6.0f, 6.0f, 6.0f);
             try {
+                float cursorY = listTop - this.scroll;
                 for (int i = 0; i < this.items.size(); i++) {
                     NewsItem item = this.items.get(i);
+                    float cardH = cardHeights[i];
                     float cx = this.x + 18.0f;
-                    float cy = listTop + i * (cardH + gap) - this.scroll;
+                    float cy = cursorY;
+                    cursorY += cardH + gap;
 
                     if (cy + cardH < listTop - 10.0f || cy > listTop + listH + 10.0f) {
                         continue;
@@ -140,7 +170,6 @@ public class NewsPage extends MenuPage {
                     MenuTheme.card(cx, cy, cardW, cardH, 9.0f, alpha * s1 * (0.6f + 0.35f * item.hover), item.hover * 0.8f);
 
                     // Иконка слева
-                    float iconBoxSize = 34.0f;
                     float iconX = cx + 12.0f;
                     float iconY = cy + (cardH - iconBoxSize) * 0.5f;
                     Render2D.rect(iconX, iconY, iconBoxSize, iconBoxSize, 8.0f, MenuTheme.accent(20.0f + 16.0f * item.hover, alpha * s1));
@@ -151,8 +180,7 @@ public class NewsPage extends MenuPage {
                     item.iconFont.msdf(item.iconGlyph, iconX + (iconBoxSize - glyphW) * 0.5f, iconY + (iconBoxSize - glyphSize) * 0.5f + 0.5f, glyphSize, MenuTheme.accentBright(240.0f, alpha * s1));
 
                     // Контент справа
-                    float textX = iconX + iconBoxSize + 14.0f;
-                    float maxTextW = cardW - (textX - cx) - 16.0f;
+                    float textX = cx + textOffsetX;
 
                     // Тег и дата
                     float tagSize = 4.0f;
@@ -163,15 +191,19 @@ public class NewsPage extends MenuPage {
 
                     Fonts.MEDIUM.draw(item.date, textX + tagW + 8.0f, cy + 12.5f, 4.2f, MenuTheme.inkFaint(alpha * s1));
 
-                    // Заголовок
-                    Fonts.BOLD.draw(item.title, textX, cy + 24.0f, 5.8f, MenuTheme.white(255.0f, alpha * s1));
+                    // Заголовок (масштабируется на узких экранах)
+                    float titleSize = 5.8f;
+                    while (Fonts.BOLD.width(item.title, titleSize) > maxTextW && titleSize > 4.2f) {
+                        titleSize -= 0.2f;
+                    }
+                    Fonts.BOLD.draw(item.title, textX, cy + 24.0f, titleSize, MenuTheme.white(255.0f, alpha * s1));
 
-                    // Описание (с разбивкой на строки)
-                    List<String> descLines = wrapText(item.description, 4.4f, maxTextW);
+                    // Полное описание с переносом всех строк без обрезки
+                    List<String> descLines = wrappedAll.get(i);
                     float lineY = cy + 39.0f;
-                    for (int l = 0; l < Math.min(2, descLines.size()); l++) {
-                        Fonts.MEDIUM.draw(descLines.get(l), textX, lineY, 4.4f, MenuTheme.inkMuted(alpha * s1));
-                        lineY += 10.0f;
+                    for (int l = 0; l < descLines.size(); l++) {
+                        Fonts.MEDIUM.draw(descLines.get(l), textX, lineY, descFontSize, MenuTheme.inkMuted(alpha * s1));
+                        lineY += descLineH;
                     }
                 }
             } finally {
@@ -181,7 +213,7 @@ public class NewsPage extends MenuPage {
         }
 
         // Полоса прокрутки
-        if (maxScroll > 0.5f) {
+        if (maxScroll > 0.5f && listH > 20.0f) {
             float barH = Math.max(20.0f, listH * (listH / Math.max(1.0f, this.contentHeight)));
             float barY = listTop + (listH - barH) * (this.scroll / maxScroll);
             Render2D.rect(this.x + this.w - 10.0f, listTop, 2.0f, listH, 1.0f, MenuTheme.white(12.0f, alpha * s1));
@@ -203,9 +235,15 @@ public class NewsPage extends MenuPage {
 
     private List<String> wrapText(String text, float size, float maxWidth) {
         List<String> lines = new ArrayList<>();
-        String[] words = text.split(" ");
+        if (text == null || text.isEmpty()) {
+            return lines;
+        }
+        String[] words = text.trim().split("\\s+");
         StringBuilder current = new StringBuilder();
         for (String word : words) {
+            if (word.isEmpty()) {
+                continue;
+            }
             if (current.length() == 0) {
                 current.append(word);
             } else {

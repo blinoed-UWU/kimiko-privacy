@@ -74,8 +74,8 @@ extends SpecialGuiElementRenderer<HotbarItemPipState> {
 
     public HotbarItemPipRenderer(@NotNull VertexConsumerProvider.Immediate bufferSource) {
         super(bufferSource);
-        this.slots = new SlotRenderer[9];
-        for (int i = 0; i < 9; i++) {
+        this.slots = new SlotRenderer[10];
+        for (int i = 0; i < 10; i++) {
             this.slots[i] = new SlotRenderer(bufferSource);
         }
     }

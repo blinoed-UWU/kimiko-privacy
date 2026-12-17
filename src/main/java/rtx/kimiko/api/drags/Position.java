@@ -107,44 +107,54 @@ public final class Position {
 
         @JvmStatic
         public final float clampX(float x, float width, float margin) {
-            float zoom = Render2DCoordinateSpace.uiZoom();
+            float zoom = Math.max(0.01f, Render2DCoordinateSpace.uiZoom());
             float center = this.screenWidth() * 0.5f;
             float half = center / zoom;
             float minValue = center - half + margin;
             float maxValue = Math.max(minValue, center + half - width - margin);
+            if (!Float.isFinite(x)) {
+                return minValue;
+            }
             return Math.max(minValue, Math.min(maxValue, x));
         }
 
         @JvmStatic
         public final float clampY(float y, float height, float margin) {
-            float zoom = Render2DCoordinateSpace.uiZoom();
+            float zoom = Math.max(0.01f, Render2DCoordinateSpace.uiZoom());
             float center = this.screenHeight() * 0.5f;
             float half = center / zoom;
             float minValue = center - half + margin;
             float maxValue = Math.max(minValue, center + half - height - margin);
+            if (!Float.isFinite(y)) {
+                return minValue;
+            }
             return Math.max(minValue, Math.min(maxValue, y));
         }
 
         @JvmStatic
         public final float screenWidth() {
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
-            if (mc.getWindow() == null) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null || mc.getWindow() == null) {
                 return 960.0f;
             }
-            return (float)mc.getWindow().getFramebufferWidth() / Render2DCoordinateSpace.designGuiScale();
+            float scale = Render2DCoordinateSpace.designGuiScale();
+            if (!(scale > 0.0f) || !Float.isFinite(scale)) {
+                return 960.0f;
+            }
+            return (float)mc.getWindow().getFramebufferWidth() / scale;
         }
 
         @JvmStatic
         public final float screenHeight() {
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
-            if (mc.getWindow() == null) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc == null || mc.getWindow() == null) {
                 return 540.0f;
             }
-            return (float)mc.getWindow().getFramebufferHeight() / Render2DCoordinateSpace.designGuiScale();
+            float scale = Render2DCoordinateSpace.designGuiScale();
+            if (!(scale > 0.0f) || !Float.isFinite(scale)) {
+                return 540.0f;
+            }
+            return (float)mc.getWindow().getFramebufferHeight() / scale;
         }
 
         @JvmStatic

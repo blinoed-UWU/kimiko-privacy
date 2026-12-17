@@ -155,6 +155,7 @@ public enum CustomPetVariant {
                 case "fisherman" -> FISHERMAN;
                 case "traveler", "торговец", "merchant", "traveller" -> MERCHANT;
                 case "sorcerer", "колдун", "witch" -> SORCERER;
+                case "robot", "робот" -> ROBOT;
                 default -> NITWIT;
             };
         }

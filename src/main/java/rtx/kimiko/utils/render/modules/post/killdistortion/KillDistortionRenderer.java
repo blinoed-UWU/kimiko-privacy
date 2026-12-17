@@ -108,7 +108,8 @@ public final class KillDistortionRenderer {
         INSTANCE.init();
         RenderPipeline currentPipeline = pipeline;
         GpuBuffer currentUniform = uniformBuffer;
-        if (currentPipeline == null || currentUniform == null || !INSTANCE.ensureSceneCopy(renderTarget.textureWidth, renderTarget.textureHeight)) {
+        TextureFormat depthFormat = renderTarget.getDepthAttachment().getFormat();
+        if (currentPipeline == null || currentUniform == null || !INSTANCE.ensureSceneCopy(renderTarget.textureWidth, renderTarget.textureHeight, depthFormat)) {
             return;
         }
         try {
@@ -171,6 +172,7 @@ public final class KillDistortionRenderer {
         catch (Throwable throwable) {
             disabledAfterError = true;
             INSTANCE.closeTargets();
+            INSTANCE.closeUniform();
         }
     }
 
@@ -190,25 +192,28 @@ public final class KillDistortionRenderer {
         }
         catch (Throwable throwable) {
             disabledAfterError = true;
-            pipeline = null;
             this.closeUniform();
         }
     }
 
     private final boolean ensureSceneCopy(int width, int height) {
+        return this.ensureSceneCopy(width, height, TextureFormat.DEPTH32);
+    }
+
+    private final boolean ensureSceneCopy(int width, int height, TextureFormat depthFormat) {
         GpuDevice gpuDevice = RenderSystem.tryGetDevice();
-        if (gpuDevice == null) {
+        if (gpuDevice == null || depthFormat == null) {
             return false;
         }
         GpuDevice device = gpuDevice;
-        if (sceneCopyTexture != null && sceneWidth == width && sceneHeight == height) {
+        if (sceneCopyTexture != null && !sceneCopyTexture.isClosed() && sceneCopyTextureView != null && !sceneCopyTextureView.isClosed() && depthCopyTexture != null && !depthCopyTexture.isClosed() && depthCopyTextureView != null && !depthCopyTextureView.isClosed() && depthCopyTexture.getFormat() == depthFormat && sceneWidth == width && sceneHeight == height) {
             return true;
         }
         this.closeTargets();
         GpuTexture gpuTexture = sceneCopyTexture = device.createTexture(KillDistortionRenderer::ensureSceneCopy$lambda$0, 5, TextureFormat.RGBA8, width, height, 1, 1);
         Intrinsics.checkNotNull((Object)gpuTexture);
         sceneCopyTextureView = device.createTextureView(gpuTexture);
-        GpuTexture gpuTexture2 = depthCopyTexture = device.createTexture(KillDistortionRenderer::ensureSceneCopy$lambda$1, 5, TextureFormat.DEPTH32, width, height, 1, 1);
+        GpuTexture gpuTexture2 = depthCopyTexture = device.createTexture(KillDistortionRenderer::ensureSceneCopy$lambda$1, 5, depthFormat, width, height, 1, 1);
         Intrinsics.checkNotNull((Object)gpuTexture2);
         depthCopyTextureView = device.createTextureView(gpuTexture2);
         sceneWidth = width;

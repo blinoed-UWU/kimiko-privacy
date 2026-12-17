@@ -54,7 +54,9 @@ extends Screen {
     }
 
     public void close() {
-        this.client.setScreen((Screen)this.parent);
+        if (this.client != null) {
+            this.client.setScreen((Screen)this.parent);
+        }
     }
 
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {

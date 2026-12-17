@@ -244,7 +244,7 @@ public final class HudHeaderRenderer {
 
         private final float[] textBounds(Fonts font, String text, float size) {
             float[] bounds = font.msdfBounds(text, size);
-            if (bounds.length >= 4 && bounds[3] - bounds[1] > 0.0f) {
+            if (bounds != null && bounds.length >= 4 && bounds[3] - bounds[1] > 0.0f) {
                 return bounds;
             }
             float[] fArray = new float[]{0.0f, 0.0f, font.msdfWidth(text, size), size};
@@ -265,8 +265,8 @@ public final class HudHeaderRenderer {
                 String string = text.substring(0, nextIndex);
                 float endX = font.msdfWidth(string, size);
                 float[] glyphBounds = font.msdfBounds(glyphText, size);
-                float left = penX + (glyphBounds.length >= 4 ? glyphBounds[0] : 0.0f);
-                float right = penX + (glyphBounds.length >= 4 ? glyphBounds[2] : font.msdfWidth(glyphText, size));
+                float left = penX + (glyphBounds != null && glyphBounds.length >= 4 ? glyphBounds[0] : 0.0f);
+                float right = penX + (glyphBounds != null && glyphBounds.length >= 4 ? glyphBounds[2] : font.msdfWidth(glyphText, size));
                 result.add(new TitleGlyph(glyphText, penX, left, right));
                 penX = endX;
                 index = nextIndex;

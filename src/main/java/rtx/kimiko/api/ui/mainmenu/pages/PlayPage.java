@@ -212,6 +212,10 @@ extends MenuPage {
             float textSize = 5.1f;
             float glyphW = Fonts.I2.msdfWidth(glyphs[i], glyphSize);
             float textW = Fonts.SEMIBOLD.width(labels[i], textSize);
+            while (glyphW + 5.5f + textW > itemW - 8.0f && textSize > 3.4f) {
+                textSize -= 0.2f;
+                textW = Fonts.SEMIBOLD.width(labels[i], textSize);
+            }
             float startX = ix + (itemW - (glyphW + 5.5f + textW)) * 0.5f;
             float centerY = qy + qh * 0.5f;
             int color = i == labels.length - 1 ? MenuTheme.mix(MenuTheme.white(140.0f, alpha), MenuTheme.fade(-36219, alpha), hover) : MenuTheme.white(150.0f + 90.0f * hover, alpha);
@@ -341,7 +345,7 @@ extends MenuPage {
         if (!((Collection)this.servers).isEmpty() && mouseX >= this.rightX && mouseX <= this.rightX + this.rightW) {
             float rowH = 38.0f;
             float rowY = this.cardTop + 34.0f;
-            float maxServerY = this.cardTop + this.cardH * 2.0f + MenuTheme.GAP - 32.0f;
+            float maxServerY = this.cardTop + (this.h - 32.0f) - 32.0f;
             int n = ((Collection)this.servers).size();
             for (int i = 0; i < n; ++i) {
                 float ry = rowY + (float)i * (rowH + 5.0f);

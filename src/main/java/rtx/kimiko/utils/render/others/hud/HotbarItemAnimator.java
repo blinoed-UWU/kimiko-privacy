@@ -294,18 +294,30 @@ public final class HotbarItemAnimator {
         if (!active) {
             return;
         }
-        graphics.createNewRootLayer();
-        INSTANCE.submitItems(graphics);
-        graphics.createNewRootLayer();
-        float nativeScale = (float)Render2DCoordinateSpace.guiScale() / Render2DCoordinateSpace.designGuiScale();
-        graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().scale(nativeScale);
-        Render2D.beginFrame(graphics);
-        INSTANCE.drawDecorations();
-        INSTANCE.drawIndicator(graphics);
-        Render2D.flush();
-        graphics.getMatrices().popMatrix();
-        INSTANCE.clearDeferred();
+        try {
+            graphics.createNewRootLayer();
+            INSTANCE.submitItems(graphics);
+            graphics.createNewRootLayer();
+            float nativeScale = (float)Render2DCoordinateSpace.guiScale() / Render2DCoordinateSpace.designGuiScale();
+            graphics.getMatrices().pushMatrix();
+            try {
+                graphics.getMatrices().scale(nativeScale);
+                Render2D.beginFrame(graphics);
+                try {
+                    INSTANCE.drawDecorations();
+                    INSTANCE.drawIndicator(graphics);
+                }
+                finally {
+                    Render2D.flush();
+                }
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
+        }
+        finally {
+            INSTANCE.clearDeferred();
+        }
     }
 
     private final void submitItems(DrawContext graphics) {

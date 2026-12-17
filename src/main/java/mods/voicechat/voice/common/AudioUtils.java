@@ -51,9 +51,10 @@ public class AudioUtils {
     }
 
     public static short[] stereoFloatsToMonoShortsNormalized(float[] audioData) {
-        short[] shortAudioData = new short[audioData.length / 2];
-        for (int i = 0; i < audioData.length; i += 2) {
-            shortAudioData[i / 2] = (short)Math.max(Math.min((audioData[i] + audioData[i + 1]) / 2.0f * 32767.0f, 32766.0f), -32767.0f);
+        int frames = audioData.length / 2;
+        short[] shortAudioData = new short[frames];
+        for (int i = 0; i < frames; ++i) {
+            shortAudioData[i] = (short)Math.max(Math.min((audioData[i * 2] + audioData[i * 2 + 1]) / 2.0f * 32767.0f, 32766.0f), -32767.0f);
         }
         return shortAudioData;
     }
@@ -103,10 +104,21 @@ public class AudioUtils {
     }
 
     public static double getHighestAudioLevel(short[] samples) {
+        if (samples == null || samples.length == 0) {
+            return -127.0;
+        }
         int highest = 0;
         for (short sample : samples) {
-            if (Math.abs(sample) <= highest) continue;
-            highest = (short)Math.abs(sample);
+            int abs = Math.abs((int)sample);
+            if (abs > highest) {
+                highest = abs;
+            }
+        }
+        if (highest == 0) {
+            return -127.0;
+        }
+        if (highest >= 32768) {
+            return 0.0;
         }
         return AudioUtils.sampleDb((short)highest);
     }
@@ -162,8 +174,7 @@ public class AudioUtils {
         for (int i = 0; i < result.length; ++i) {
             int sample = 0;
             for (short[] audio : audioParts) {
-                if (audio == null) {
-                    sample += 0;
+                if (audio == null || i >= audio.length) {
                     continue;
                 }
                 sample += audio[i];

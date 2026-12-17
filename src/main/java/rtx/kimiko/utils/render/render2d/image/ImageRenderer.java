@@ -159,10 +159,8 @@ implements AutoCloseable {
             return null;
         }
         TextureManager textureManager = textureManager2;
-        AbstractTexture abstractTexture3 = textureManager.getTexture(id);
-        Intrinsics.checkNotNullExpressionValue((Object)abstractTexture3, (String)"getTexture(...)");
-        AbstractTexture texture = abstractTexture3;
-        if (texture.getGlTextureView() == null || texture.getGlTexture() == null) {
+        AbstractTexture texture = textureManager.getTexture(id);
+        if (texture == null || texture.getGlTextureView() == null || texture.getGlTexture() == null) {
             return null;
         }
         GpuTextureView gpuTextureView = texture.getGlTextureView();
@@ -208,7 +206,12 @@ implements AutoCloseable {
                 String string3 = ((String)path).substring(slash + 1);
                 Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"substring(...)");
                 String resourcePath = string3;
-                return Identifier.of((String)namespace, (String)resourcePath);
+                try {
+                    return Identifier.of((String)namespace, (String)resourcePath);
+                }
+                catch (RuntimeException ignored) {
+                    return null;
+                }
             }
         }
         if (String.valueOf(((CharSequence)path)).indexOf((char)':') >= 0) {
@@ -220,7 +223,12 @@ implements AutoCloseable {
         if (!String.valueOf(((CharSequence)path)).contains(".")) {
             path = (String)path + ".png";
         }
-        return Identifier.of((String)Kimiko.Companion.namespace(), (String)path);
+        try {
+            return Identifier.of((String)Kimiko.Companion.namespace(), (String)path);
+        }
+        catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     public final void invalidate() {
@@ -389,10 +397,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            ImageRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (ImageRenderer.class) {
+                ImageRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

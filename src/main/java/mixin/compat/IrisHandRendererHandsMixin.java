@@ -25,7 +25,7 @@ public abstract class IrisHandRendererHandsMixin {
         IrisShaderCompat.beginHandDepthCapture();
     }
 
-    @Inject(method={"renderSolid", "renderTranslucent"}, at={@At(value="TAIL")}, remap=false, require=0)
+    @Inject(method={"renderSolid", "renderTranslucent"}, at={@At(value="RETURN")}, remap=false, require=0)
     private void kimiko$endHandsFlameDepthCapture(CallbackInfo ci) {
         IrisShaderCompat.endHandDepthCapture();
     }

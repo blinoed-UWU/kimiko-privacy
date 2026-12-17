@@ -217,7 +217,7 @@ public final class ThemeWaveUniform {
 
     private final GpuBuffer ensureBuffer() {
         GpuBuffer current = buffer;
-        if (current != null && !current.isClosed() && current.size() >= 1040L) {
+        if (current != null && !current.isClosed() && (current.usage() & 8) != 0 && current.size() >= 1040L) {
             return current;
         }
         if (createFailed) {
@@ -230,7 +230,6 @@ public final class ThemeWaveUniform {
             return created;
         }
         catch (RuntimeException ignored) {
-            createFailed = true;
             return null;
         }
     }

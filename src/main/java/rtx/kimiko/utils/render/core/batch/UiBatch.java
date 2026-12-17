@@ -52,6 +52,7 @@ implements AutoCloseable {
     private final Object[] items;
     private final int pageBytes;
     private final int totalBytes;
+    private final int bufferBytes;
     @NotNull
     private final ByteBuffer hostBuffer;
     @Nullable
@@ -71,6 +72,7 @@ implements AutoCloseable {
         this.items = new Object[this.pageSize * this.maxPages];
         this.pageBytes = this.layout.byteSize(this.pageSize);
         this.totalBytes = this.pageBytes * this.maxPages;
+        this.bufferBytes = this.maxPages <= 1 ? ((this.totalBytes + 255) & ~255) : this.totalBytes;
         ByteBuffer byteBuffer = ByteBuffer.allocateDirect(this.totalBytes).order(ByteOrder.nativeOrder());
         Intrinsics.checkNotNullExpressionValue((Object)byteBuffer, (String)"order(...)");
         this.hostBuffer = byteBuffer;
@@ -223,11 +225,12 @@ implements AutoCloseable {
         if (pass == null || this.allocator.used() <= 0) {
             return;
         }
-        if (this.dirty) {
+        if (this.dirty || this.gpuBuffer == null || this.gpuBuffer.isClosed()) {
+            this.dirty = true;
             this.prepareBuffers();
         }
         GpuBuffer gpuBuffer = this.gpuBuffer;
-        if (gpuBuffer == null) {
+        if (gpuBuffer == null || gpuBuffer.isClosed()) {
             return;
         }
         GpuBuffer buffer = gpuBuffer;
@@ -236,6 +239,9 @@ implements AutoCloseable {
         } else {
             RenderPipeline renderPipeline = pipeline;
             int page = renderPipeline == null ? 0 : this.pageIndexOf(renderPipeline);
+            if (page < 0 || page >= this.maxPages) {
+                return;
+            }
             pass.setUniform(this.uniformName, buffer.slice((long)page * (long)this.pageBytes, (long)this.pageBytes));
         }
         this.bindExtraUniforms(pass);
@@ -243,12 +249,12 @@ implements AutoCloseable {
 
     private final GpuBuffer ensureBuffer() {
         GpuBuffer current = this.gpuBuffer;
-        if (current != null && !current.isClosed() && current.size() >= (long)this.totalBytes) {
+        if (current != null && !current.isClosed() && current.size() >= (long)this.bufferBytes) {
             return current;
         }
         this.closeBuffer();
         try {
-            GpuBuffer created = RenderSystem.getDevice().createBuffer(() -> UiBatch.ensureBuffer$lambda$0(this), 136, (long)this.totalBytes);
+            GpuBuffer created = RenderSystem.getDevice().createBuffer(() -> UiBatch.ensureBuffer$lambda$0(this), 136, (long)this.bufferBytes);
             this.gpuBuffer = created;
             return created;
         }

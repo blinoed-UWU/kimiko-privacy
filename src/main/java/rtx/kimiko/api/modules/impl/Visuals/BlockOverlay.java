@@ -93,6 +93,8 @@ extends Module {
     private Box fadeFromBox;
     @Nullable
     private Box fadeToBox;
+    @Nullable
+    private ClientWorld lastWorld;
     private static final long FADE_DURATION_MS = 220L;
     private static final long MOVE_DURATION_MS = 160L;
     private static final int DARK_SECOND_COLOR = new Color(16, 16, 16, 75).getRGB();
@@ -115,6 +117,7 @@ extends Module {
 
     @Override
     protected void onDisable() {
+        this.lastWorld = null;
         this.reset();
     }
 
@@ -131,8 +134,13 @@ extends Module {
         this.previousDamage = this.damage;
         ClientPlayerInteractionManager gameMode = this.mc.interactionManager;
         if (this.mc.player == null || this.mc.world == null || gameMode == null) {
+            this.lastWorld = null;
             this.reset();
             return;
+        }
+        if (this.lastWorld != this.mc.world) {
+            this.reset();
+            this.lastWorld = this.mc.world;
         }
         MultiPlayerGameModeAccessor accessor = (MultiPlayerGameModeAccessor)gameMode;
         BlockPos currentPos = accessor.kimiko$getDestroyBlockPos();
@@ -207,6 +215,9 @@ extends Module {
         int[] outline = this.resolveColors(alpha);
         int[] cross = BlockOverlay.Companion.multiplyRgb(outline, 0.2f);
         int[] fill = BlockOverlay.Companion.multiplyRgb(outline, 0.03f);
+        if (event.getCamera() == null && this.mc.gameRenderer == null) {
+            return;
+        }
         Vec3d vec3d2 = event.getCamera() != null ? event.getCamera().getCameraPos() : this.mc.gameRenderer.getCamera().getCameraPos();
         Intrinsics.checkNotNull((Object)vec3d2);
         Vec3d cameraPos = vec3d2;
@@ -390,7 +401,13 @@ extends Module {
 
         private final int paletteFade(int speed, int index, int[] palette) {
             int count = palette.length;
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            if (count == 0) {
+                return -1;
+            }
+            if (count == 1) {
+                return palette[0] | 0xFF000000;
+            }
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             float position = (float)angle / 360.0f * (float)count;
             int first = (int)position % count;
             int second = (first + 1) % count;
@@ -400,7 +417,7 @@ extends Module {
         }
 
         private final int fade(int speed, int index, int first, int second) {
-            int angle = (int)((System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index) % 360L);
+            int angle = (int)Math.floorMod(System.currentTimeMillis() / (long)Math.max(1, speed) + (long)index, 360L);
             angle = angle >= 180 ? 360 - angle : angle;
             return ColorEngine.lerpColor(first, second, (float)angle / 180.0f);
         }

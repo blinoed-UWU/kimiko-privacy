@@ -45,7 +45,7 @@ public class Decelerate {
 
     public double getValue() {
         double elapsed = this.counter.getElapsed();
-        double progress = this.ms > 0L ? Math.min(elapsed / (double)this.ms, 1.0) : 1.0;
+        double progress = this.ms > 0L ? Math.max(0.0, Math.min(elapsed / (double)this.ms, 1.0)) : 1.0;
         double eased = 1.0 - (1.0 - progress) * (1.0 - progress);
         return this.direction == Direction.OUT ? this.value * (1.0 - eased) : this.value * eased;
     }

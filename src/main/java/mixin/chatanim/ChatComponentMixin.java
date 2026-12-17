@@ -52,12 +52,15 @@ public abstract class ChatComponentMixin {
     @Unique
     private float kimiko$chatAnimCalculateDisplacement() {
         ModConfig config = ModConfig.getConfig();
-        if (!BetterMinecraft.chatAnimationsEnabled() || !config.enableMessageAnimation || this.scrolledLines != 0) {
+        if (config == null || !BetterMinecraft.chatAnimationsEnabled() || !config.enableMessageAnimation || this.scrolledLines != 0) {
             return 0.0f;
         }
         float fadeTime = config.fadeTimeMessage;
+        if (fadeTime <= 0.0f) {
+            return 0.0f;
+        }
         float maxDisplacement = (float)this.getLineHeight() * 0.8f;
-        long lifetime = System.currentTimeMillis() - this.kimiko$chatAnimLastMessageTime;
+        long lifetime = Math.max(0L, System.currentTimeMillis() - this.kimiko$chatAnimLastMessageTime);
         float alpha = Math.min((float)lifetime / fadeTime, 1.0f);
         return maxDisplacement - alpha * maxDisplacement;
     }
@@ -65,13 +68,17 @@ public abstract class ChatComponentMixin {
     @WrapOperation(method={"render(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/font/TextRenderer;IIIZZ)V"}, at={@At(value="INVOKE", target="Lnet/minecraft/client/gui/hud/ChatHud;render(Lnet/minecraft/client/gui/hud/ChatHud$Backend;IIZ)V")})
     private void kimiko$chatAnimWrapRender(ChatHud instance, ChatHud.Backend queueMessage, int restrictedMessageWidth, int restrictedMessage, boolean focused, Operation<Void> original, @Local(argsOnly=true) DrawContext graphics) {
         float displacement = this.kimiko$chatAnimCalculateDisplacement();
-        if (displacement != 0.0f) {
+        if (displacement != 0.0f && graphics != null) {
             graphics.getMatrices().pushMatrix();
-            graphics.getMatrices().translate(0.0f, displacement);
-        }
-        original.call(new Object[]{instance, queueMessage, restrictedMessageWidth, restrictedMessage, focused});
-        if (displacement != 0.0f) {
-            graphics.getMatrices().popMatrix();
+            try {
+                graphics.getMatrices().translate(0.0f, displacement);
+                original.call(new Object[]{instance, queueMessage, restrictedMessageWidth, restrictedMessage, focused});
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
+        } else {
+            original.call(new Object[]{instance, queueMessage, restrictedMessageWidth, restrictedMessage, focused});
         }
     }
 

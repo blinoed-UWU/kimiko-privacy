@@ -205,24 +205,28 @@ extends BaseScreen {
         this.hoverDocs = Companion.access$approach((Companion)Companion, (float)this.hoverDocs, (float)(interact && Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)docsX, (float)docsY, (float)14.0f, (float)14.0f) ? 1.0f : 0.0f), (float)dt);
         this.hoverSave = Companion.access$approach((Companion)Companion, (float)this.hoverSave, (float)(interact && Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)rightX, (float)saveY, (float)78.0f, (float)14.0f) ? 1.0f : 0.0f), (float)dt);
         this.hoverApply = Companion.access$approach((Companion)Companion, (float)this.hoverApply, (float)(interact && Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)rightX, (float)applyY, (float)78.0f, (float)14.0f) ? 1.0f : 0.0f), (float)dt);
-        float createY = y + 30.0f + 198.0f - 34.0f + 17.5f;
+        float createY = y + 30.0f + 158.0f + 5.0f + 7.5f + 11.0f + 4.0f;
         this.hoverCreate = Companion.access$approach((Companion)Companion, (float)this.hoverCreate, (float)(interact && Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)(x + 10.0f), (float)createY, (float)88.0f, (float)14.0f) ? 1.0f : 0.0f), (float)dt);
         Render2D.rect(-5.0f, -5.0f, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight(), 0.0f, Companion.access$color((Companion)Companion, (int)0, (int)0, (int)0, (int)50, (float)this.anim.dimAlpha()));
         this.anim.beginCaptureStratum(graphics);
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(cx, cy);
-        graphics.getMatrices().scale(scale, scale);
-        graphics.getMatrices().translate(-cx, -cy);
-        RectUtil.drawClientRect(x, y, 384.0f, 238.0f, 12.0f, alpha, 6.0f);
-        Fonts.SEMIBOLD.draw(I18n.tr("Шейдеры рук"), x + 10.0f, y + 10.0f, 8.0f, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)240, (float)alpha));
-        Fonts.MEDIUM.draw("GLSL", x + 10.0f + Fonts.SEMIBOLD.width(I18n.tr("Шейдеры рук"), 8.0f) + 6.0f, y + 12.5f, 5.0f, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)90, (float)alpha));
-        this.drawList(graphics, x, y, mx, my, interact, alpha, dt);
-        this.drawCode(graphics, x, y, alpha);
-        this.drawRight(graphics, rightX, y, saveY, applyY, alpha);
-        this.drawBackLink(graphics, backX, backY, this.hoverBack, alpha * (1.0f - Math.max(0.0f, Math.min(1.0f, this.hoverDocs))));
-        this.drawDocsButton(docsX, docsY, this.hoverDocs, alpha);
-        this.drawDocsTooltip(docsX, docsY, alpha);
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().translate(cx, cy);
+            graphics.getMatrices().scale(scale, scale);
+            graphics.getMatrices().translate(-cx, -cy);
+            RectUtil.drawClientRect(x, y, 384.0f, 238.0f, 12.0f, alpha, 6.0f);
+            Fonts.SEMIBOLD.draw(I18n.tr("Шейдеры рук"), x + 10.0f, y + 10.0f, 8.0f, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)240, (float)alpha));
+            Fonts.MEDIUM.draw("GLSL", x + 10.0f + Fonts.SEMIBOLD.width(I18n.tr("Шейдеры рук"), 8.0f) + 6.0f, y + 12.5f, 5.0f, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)90, (float)alpha));
+            this.drawList(graphics, x, y, mx, my, interact, alpha, dt);
+            this.drawCode(graphics, x, y, alpha);
+            this.drawRight(graphics, rightX, y, saveY, applyY, alpha);
+            this.drawBackLink(graphics, backX, backY, this.hoverBack, alpha * (1.0f - Math.max(0.0f, Math.min(1.0f, this.hoverDocs))));
+            this.drawDocsButton(docsX, docsY, this.hoverDocs, alpha);
+            this.drawDocsTooltip(docsX, docsY, alpha);
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final void drawList(DrawContext graphics, float x, float y, float mx, float my, boolean interact, float alpha, float dt) {
@@ -243,40 +247,49 @@ extends BaseScreen {
         float panelR = RenderHelper.effectiveCornerRadius(8.0f, 88.0f, listH);
         float edgeR = Math.min(Math.max(3.0f, panelR - 2.0f), rowH * 0.5f);
         Render2D.pushScissor(graphics, lx, ly, 88.0f, listH);
-        RoundedScissor.push(graphics, lx, ly, 88.0f, listH, panelR, panelR, panelR, panelR);
-        int n = ((Collection)this.shaders).size();
-        for (int i = 0; i < n; ++i) {
-            float dx;
-            float bottomR;
-            String name = this.shaders.get(i);
-            float rowY = ly + 2.0f + (float)i * 12.5f - this.listScroll;
-            if (rowY + 12.5f < ly || rowY > ly + listH) continue;
-            boolean selected = Intrinsics.areEqual((Object)name, (Object)this.current);
-            boolean hovered = interact && Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)(lx + 2.0f), (float)rowY, (float)84.0f, (float)12.5f);
-            float topR = rowY - (ly + 2.0f) < 1.5f ? edgeR : 3.0f;
-            float f = bottomR = ly + listH - 2.0f - (rowY + rowH) < 1.5f ? edgeR : 3.0f;
-            if (selected) {
-                AccentGradient.fillHorizontal(lx + 2.0f, rowY, 84.0f, rowH, topR, topR, bottomR, bottomR, 130.0f * alpha);
-            } else if (hovered) {
-                Render2D.rect(lx + 2.0f, rowY, 84.0f, rowH, topR, topR, bottomR, bottomR, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)18, (float)alpha));
+        try {
+            RoundedScissor.push(graphics, lx, ly, 88.0f, listH, panelR, panelR, panelR, panelR);
+            try {
+                boolean listClipHover = my >= ly && my <= ly + listH;
+                int n = ((Collection)this.shaders).size();
+                for (int i = 0; i < n; ++i) {
+                    float dx;
+                    float bottomR;
+                    String name = this.shaders.get(i);
+                    float rowY = ly + 2.0f + (float)i * 12.5f - this.listScroll;
+                    if (rowY + 12.5f < ly || rowY > ly + listH) continue;
+                    boolean selected = Intrinsics.areEqual((Object)name, (Object)this.current);
+                    boolean hovered = interact && listClipHover && Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)(lx + 2.0f), (float)rowY, (float)84.0f, (float)12.5f);
+                    float topR = rowY - (ly + 2.0f) < 1.5f ? edgeR : 3.0f;
+                    float f = bottomR = ly + listH - 2.0f - (rowY + rowH) < 1.5f ? edgeR : 3.0f;
+                    if (selected) {
+                        AccentGradient.fillHorizontal(lx + 2.0f, rowY, 84.0f, rowH, topR, topR, bottomR, bottomR, 130.0f * alpha);
+                    } else if (hovered) {
+                        Render2D.rect(lx + 2.0f, rowY, 84.0f, rowH, topR, topR, bottomR, bottomR, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)18, (float)alpha));
+                    }
+                    String label = name;
+                    if (selected && this.dirty) {
+                        label = name + " \u2022";
+                    }
+                    float maxW = 68.0f;
+                    String draw = label;
+                    while (draw.length() > 1 && Fonts.MEDIUM.width(draw, 5.0f) > maxW) {
+                        draw = draw.substring(0, draw.length() - 1);
+                    }
+                    int textAlpha = selected ? 245 : 170;
+                    Fonts.MEDIUM.draw(draw, lx + 6.0f, rowY + 3.25f - 0.5f, 5.0f, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)textAlpha, (float)alpha));
+                    if (!hovered) continue;
+                    boolean delHover = Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)((dx = lx + 88.0f - 14.0f) - 2.0f), (float)rowY, (float)11.0f, (float)12.5f);
+                    Fonts.MEDIUM.draw("\u00d7", dx, rowY + 2.75f - 0.25f, 6.0f, delHover ? Companion.access$color((Companion)Companion, (int)255, (int)120, (int)120, (int)240, (float)alpha) : Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)110, (float)alpha));
+                }
             }
-            String label = name;
-            if (selected && this.dirty) {
-                label = name + " \u2022";
+            finally {
+                RoundedScissor.pop();
             }
-            float maxW = 68.0f;
-            String draw = label;
-            while (draw.length() > 1 && Fonts.MEDIUM.width(draw, 5.0f) > maxW) {
-                draw = draw.substring(0, draw.length() - 1);
-            }
-            int textAlpha = selected ? 245 : 170;
-            Fonts.MEDIUM.draw(draw, lx + 6.0f, rowY + 3.25f - 0.5f, 5.0f, Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)textAlpha, (float)alpha));
-            if (!hovered) continue;
-            boolean delHover = Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)((dx = lx + 88.0f - 14.0f) - 2.0f), (float)rowY, (float)11.0f, (float)12.5f);
-            Fonts.MEDIUM.draw("\u00d7", dx, rowY + 2.75f - 0.25f, 6.0f, delHover ? Companion.access$color((Companion)Companion, (int)255, (int)120, (int)120, (int)240, (float)alpha) : Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)110, (float)alpha));
         }
-        RoundedScissor.pop();
-        Render2D.popScissor(graphics);
+        finally {
+            Render2D.popScissor(graphics);
+        }
         float barScroll = this.listBar.render(lx + 88.0f - 3.5f, ly + 2.0f, listH - 4.0f, listH, contentH, this.listScroll, alpha);
         if (this.listBar.isDragging()) {
             this.listScroll = barScroll;
@@ -294,7 +307,7 @@ extends BaseScreen {
         int shownColor = ((CharSequence)this.newName).length() == 0 && !this.nameFocused ? Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)90, (float)alpha) : Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)220, (float)alpha);
         String drawName = shown;
         while (drawName.length() > 1 && Fonts.MEDIUM.width(drawName, 5.0f) > 78.0f) {
-            Intrinsics.checkNotNullExpressionValue((Object)drawName.substring(1), (String)"substring(...)");
+            drawName = drawName.substring(1);
         }
         Fonts.MEDIUM.draw(drawName, lx + 4.0f, fieldY + (fieldH - 6.0f) * 0.5f, 5.0f, shownColor);
         if (this.nameFocused && System.currentTimeMillis() / 500L % 2L == 0L) {
@@ -410,10 +423,14 @@ extends BaseScreen {
         int textColor = Companion.access$color((Companion)Companion, (int)255, (int)255, (int)255, (int)(150 + MathKt.roundToInt((float)(105.0f * hover))), (float)alpha);
         float iconW = Fonts.I2.msdfWidth("G", 6.0f);
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(bx + iconW, by + 5.0f);
-        graphics.getMatrices().scale(-1.0f, 1.0f);
-        Fonts.I2.msdf("G", -2.0f, -3.0f, 6.0f, textColor);
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().translate(bx + iconW, by + 5.0f);
+            graphics.getMatrices().scale(-1.0f, 1.0f);
+            Fonts.I2.msdf("G", -2.0f, -3.0f, 6.0f, textColor);
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
         Fonts.MEDIUM.draw(I18n.tr("Назад"), bx + iconW + 5.0f, by + 1.7f, 6.0f, textColor);
     }
 
@@ -515,7 +532,8 @@ extends BaseScreen {
         }
         float x = this.winX();
         if (Companion.access$hit((Companion)Companion, (float)mx, (float)my, (float)(x + 10.0f), (float)((y = this.winY()) + 30.0f), (float)88.0f, (float)(listH = 158.0f))) {
-            this.listScrollTarget -= (float)scrollY * 12.5f * 2.0f;
+            float maxScroll = Math.max(0.0f, (float)this.shaders.size() * 12.5f + 4.0f - listH);
+            this.listScrollTarget = Math.max(0.0f, Math.min(maxScroll, this.listScrollTarget - (float)scrollY * 12.5f * 2.0f));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

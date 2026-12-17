@@ -13,7 +13,6 @@
  */
 package rtx.kimiko.utils.key;
 
-import java.lang.reflect.Field;
 import kotlin.Metadata;
 import kotlin.jvm.JvmField;
 import kotlin.jvm.JvmStatic;
@@ -64,7 +63,7 @@ public final class KeyBind {
     }
 
     public final boolean isDown(long windowHandle) {
-        if (!this.isBound()) {
+        if (windowHandle == 0L || !this.isBound()) {
             return false;
         }
         return switch (WhenMappings.$EnumSwitchMapping$0[this.getType().ordinal()]) {
@@ -75,22 +74,13 @@ public final class KeyBind {
                 yield false;
             }
             case 2 -> false;
-            default -> GLFW.glfwGetKey((long)windowHandle, (int)this.code) == 1;
+            default -> this.code >= GLFW.GLFW_KEY_SPACE && this.code <= GLFW.GLFW_KEY_LAST && GLFW.glfwGetKey((long)windowHandle, (int)this.code) == 1;
         };
     }
 
     public final boolean isDown(@NotNull Window window) {
-        boolean bl;
         Intrinsics.checkNotNullParameter((Object)window, (String)"window");
-        try {
-            Field field = Window.class.getDeclaredField("handle");
-            field.setAccessible(true);
-            bl = this.isDown(field.getLong(window));
-        }
-        catch (Throwable e) {
-            bl = false;
-        }
-        return bl;
+        return this.isDown(window.getHandle());
     }
 
     public final boolean matchesMouseButton(int button) {

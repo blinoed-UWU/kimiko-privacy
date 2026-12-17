@@ -96,6 +96,7 @@ public final class MediaPlayer {
         }
         initialized = false;
         revision = Long.MIN_VALUE;
+        thumbnailVersion = Long.MIN_VALUE;
         track = MediaTrack.EMPTY;
         lyrics = Lyrics.EMPTY;
         pending = null;
@@ -134,9 +135,17 @@ public final class MediaPlayer {
             pending = null;
             reportedLine = Integer.MIN_VALUE;
             if (Intrinsics.areEqual((Object)pendingTrack, (Object)track)) {
-                Lyrics lyrics = future.getNow(Lyrics.EMPTY);
-                Intrinsics.checkNotNullExpressionValue((Object)lyrics, (String)"getNow(...)");
-                MediaPlayer.lyrics = lyrics;
+                Lyrics resolved;
+                try {
+                    resolved = future.getNow(Lyrics.EMPTY);
+                    if (resolved == null) {
+                        resolved = Lyrics.EMPTY;
+                    }
+                }
+                catch (Throwable ignored) {
+                    resolved = Lyrics.EMPTY;
+                }
+                MediaPlayer.lyrics = resolved;
                 INSTANCE.report();
             } else {
                 MediaLog.note("client", "dropped lyrics of '" + pendingTrack.display() + "', now playing '" + track.display() + "'");

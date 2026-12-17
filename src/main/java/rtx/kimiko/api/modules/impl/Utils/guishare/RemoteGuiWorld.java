@@ -91,6 +91,8 @@ public final class RemoteGuiWorld {
     private static CardBlurJob activeCardBlurJob;
     private static int cardBlurDrawIndex;
     private static boolean renderBroken;
+    private static int consecutiveErrors;
+    private static long retryAfterMs;
     private static final float CHAT_CELL_PAD = 24.0f;
 
     private RemoteGuiWorld() {
@@ -132,11 +134,11 @@ public final class RemoteGuiWorld {
     }
 
     private final Shatter buildShatter(RemoteGuiPanel panel, float extraLeft, float extraTop, float cellW, float cellH) {
-        if (!panel.shatterActive()) {
+        if (!panel.shatterActive() || !Float.isFinite(cellW) || !Float.isFinite(cellH) || cellW <= 1.0E-4f || cellH <= 1.0E-4f) {
             return null;
         }
         float[] rect = panel.shatterRect();
-        if (rect.length < 7 || rect[5] <= 1.0f || rect[6] <= 1.0f || rect[2] <= 1.0f || rect[3] <= 1.0f) {
+        if (rect.length < 7 || !Float.isFinite(rect[0]) || !Float.isFinite(rect[1]) || !Float.isFinite(rect[2]) || !Float.isFinite(rect[3]) || !Float.isFinite(rect[5]) || !Float.isFinite(rect[6]) || rect[5] <= 1.0f || rect[6] <= 1.0f || rect[2] <= 1.0f || rect[3] <= 1.0f) {
             return null;
         }
         float ox = rect[0] / rect[5];
@@ -214,7 +216,7 @@ public final class RemoteGuiWorld {
         }
         CardBlurJob cardBlurJob2 = activeCardBlurJob = cardBlurJob;
         boolean bl = cardBlurJob2 != null ? cardBlurJob2.getReady() : false;
-        if (bl) {
+        if (bl && target != null) {
             CardBlurJob cardBlurJob3 = activeCardBlurJob;
             Intrinsics.checkNotNull((Object)cardBlurJob3);
             GuiMotionBlurRenderer.captureBackground(target, cardBlurJob3.getRadius());
@@ -287,10 +289,7 @@ public final class RemoteGuiWorld {
         if (eye == null) {
             return;
         }
-        list.sort(Comparator.comparingDouble((PanelQuad q) -> {
-            Vec3d pos = this.quadWorldPos(q);
-            return pos != null ? pos.squaredDistanceTo(eye) : 0.0;
-        }).reversed());
+        list.sort((a, b) -> RemoteGuiWorld.sortFarthestFirst$lambda$0(eye, a, b));
     }
 
     @JvmStatic
@@ -314,13 +313,16 @@ public final class RemoteGuiWorld {
         Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"subtract(...)");
         Vec3d toEye = vec3d2;
         double distance = toEye.length();
-        if (distance < 1.0E-4) {
+        if (!Double.isFinite(distance) || distance < 1.0E-4) {
             return previous;
         }
         Vec3d vec3d3 = Vec3d.fromPolar((float)panel.resolvedPitch(), (float)panel.resolvedYaw());
         Intrinsics.checkNotNullExpressionValue((Object)vec3d3, (String)"directionFromRotation(...)");
         Vec3d normal = vec3d3;
         double side = toEye.dotProduct(normal) / distance;
+        if (!Double.isFinite(side)) {
+            return previous;
+        }
         boolean behind = previous ? side > (double)-0.05f : side > (double)0.05f;
         ((Map)behindSide).put(panel, behind);
         return behind;
@@ -335,13 +337,28 @@ public final class RemoteGuiWorld {
         if (renderBroken) {
             return;
         }
+        long nowMs = System.currentTimeMillis();
+        if (retryAfterMs > 0L && nowMs < retryAfterMs) {
+            return;
+        }
         try {
             INSTANCE.renderPanelsImpl(graphics);
+            consecutiveErrors = 0;
+            retryAfterMs = 0L;
         }
         catch (Throwable throwable) {
-            renderBroken = true;
             captureRequested = false;
             depthSnapshotWanted = false;
+            quads.clear();
+            cardBlurJobs.clear();
+            cardBlurTransform = null;
+            collectingCardBlurJob = null;
+            activeCardBlurJob = null;
+            cardBlurDrawIndex = 0;
+            if (++consecutiveErrors >= 8) {
+                retryAfterMs = nowMs + 5000L;
+                consecutiveErrors = 0;
+            }
             try {
                 Render2D.flush();
             }
@@ -448,28 +465,39 @@ public final class RemoteGuiWorld {
                 float cellW = cell[2];
                 float cellH = cell[3];
                 graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(sx, sy);
-                graphics.getMatrices().scale(scale, scale);
-                Render2D.pushScissor(graphics, 0.0f, 0.0f, cellW, cellH);
-                graphics.getMatrices().translate(-cell[0], -cell[1]);
-                this.beginCardBlurSlot(sx, sy, scale, cell[0], cell[1], fbFactorX, fbFactorY);
                 try {
-                    if (splitThis) {
-                        RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 1);
-                    } else if (stackedBack) {
-                        RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 2, 1.0f, true);
-                        GuiLayerBlurRenderer.markPopupBoundary(graphics);
-                        RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 1, 1.0f, false);
-                    } else {
-                        RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 0);
+                    graphics.getMatrices().translate(sx, sy);
+                    graphics.getMatrices().scale(scale, scale);
+                    Render2D.pushScissor(graphics, 0.0f, 0.0f, cellW, cellH);
+                    try {
+                        graphics.getMatrices().translate(-cell[0], -cell[1]);
+                        this.beginCardBlurSlot(sx, sy, scale, cell[0], cell[1], fbFactorX, fbFactorY);
+                        try {
+                            if (splitThis) {
+                                RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 1);
+                            } else if (stackedBack) {
+                                RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 2, 1.0f, true);
+                                GuiLayerBlurRenderer.markPopupBoundary(graphics);
+                                RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 1, 1.0f, false);
+                            } else {
+                                RemoteGuiPanelRenderer.render(graphics, panel, slot + 1, 0);
+                            }
+                        }
+                        finally {
+                            this.endCardBlurSlot();
+                        }
+                    }
+                    finally {
+                        Render2D.popScissor(graphics);
                     }
                 }
                 finally {
-                    this.endCardBlurSlot();
+                    graphics.getMatrices().popMatrix();
                 }
-                Render2D.popScissor(graphics);
-                graphics.getMatrices().popMatrix();
-                panel.resolveAnchor(GuiShareController.liveAnchorFor(panel.state(), panel.smoothYaw(), panel.smoothPitch()));
+                Vec3d liveAnchor = GuiShareController.liveAnchorFor(panel.state(), panel.smoothYaw(), panel.smoothPitch());
+                if (liveAnchor != null) {
+                    panel.resolveAnchor(liveAnchor);
+                }
                 this.updateViewerSide(panel);
                 float pivotX = 295.0f - cell[0];
                 float pivotY = 236.0f - cell[1];
@@ -492,13 +520,21 @@ public final class RemoteGuiWorld {
                 float ph = pcell[3];
                 ClientPalette.writeRemoteSlot(pslot + 1, theme.palette6(), theme.phase(), theme.styleId(), theme.closed(), rawTheme.gradientSweep, rawTheme.gradientPrevStyle);
                 graphics.getMatrices().pushMatrix();
-                graphics.getMatrices().translate(psx, psy);
-                graphics.getMatrices().scale(scale, scale);
-                Render2D.pushScissor(graphics, 0.0f, 0.0f, pw, ph);
-                graphics.getMatrices().translate(-pcell[0], -pcell[1]);
-                RemoteGuiPanelRenderer.render(graphics, panel, pslot + 1, 2);
-                Render2D.popScissor(graphics);
-                graphics.getMatrices().popMatrix();
+                try {
+                    graphics.getMatrices().translate(psx, psy);
+                    graphics.getMatrices().scale(scale, scale);
+                    Render2D.pushScissor(graphics, 0.0f, 0.0f, pw, ph);
+                    try {
+                        graphics.getMatrices().translate(-pcell[0], -pcell[1]);
+                        RemoteGuiPanelRenderer.render(graphics, panel, pslot + 1, 2);
+                    }
+                    finally {
+                        Render2D.popScissor(graphics);
+                    }
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                }
                 float ppivotX = 295.0f - pcell[0];
                 float ppivotY = 236.0f - pcell[1];
                 Matrix4f pmatrix = this.buildMatrix(panel, ppivotX, ppivotY, -0.02f);
@@ -511,15 +547,19 @@ public final class RemoteGuiWorld {
         }
         finally {
             BlurFramebuffer.Companion.endWorldScope();
+            try {
+                Render2D.flush();
+            }
+            finally {
+                GuiLayerBlurRenderer.markPanelEndRemote(graphics);
+            }
         }
-        Render2D.flush();
-        GuiLayerBlurRenderer.markPanelEndRemote(graphics);
     }
 
     private final float[] packSlots(List<float[]> cells, float areaW, float areaH) {
-        int n = cells.size();
-        float[] out = new float[n * 2 + 1];
-        if (n == 0) {
+        int n = Math.min(cells.size(), 16);
+        float[] out = new float[cells.size() * 2 + 1];
+        if (n <= 0) {
             return out;
         }
         int masks = 1 << n - 1;
@@ -660,7 +700,9 @@ public final class RemoteGuiWorld {
             if (qa == null || qb == null) {
                 return 0;
             }
-            return Double.compare(qb.squaredDistanceTo($eye), qa.squaredDistanceTo($eye));
+            double da = qa.squaredDistanceTo($eye);
+            double db = qb.squaredDistanceTo($eye);
+            return Double.compare(Double.isFinite(db) ? db : 0.0, Double.isFinite(da) ? da : 0.0);
         }
         Intrinsics.checkNotNull((Object)a);
         Vec3d pa = INSTANCE.panelWorldPos(a);
@@ -669,7 +711,9 @@ public final class RemoteGuiWorld {
         if (pa == null || pb == null) {
             return 0;
         }
-        return Double.compare(pb.squaredDistanceTo($eye), pa.squaredDistanceTo($eye));
+        double da = pa.squaredDistanceTo($eye);
+        double db = pb.squaredDistanceTo($eye);
+        return Double.compare(Double.isFinite(db) ? db : 0.0, Double.isFinite(da) ? da : 0.0);
     }
 
     @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u00000\n\u0002\u0018\u0002\n\u0002\u0010\u0000\n\u0002\u0010\u0007\n\u0002\b\r\n\u0002\u0010\u000b\n\u0002\b\u0002\n\u0002\u0010\u0002\n\u0002\b\t\n\u0002\u0010\u0014\n\u0002\b\u0004\n\u0002\u0010\b\n\u0002\b&\b\u0002\u0018\u00002\u00020\u0001B/\u0012\u0006\u0010\u0003\u001a\u00020\u0002\u0012\u0006\u0010\u0004\u001a\u00020\u0002\u0012\u0006\u0010\u0005\u001a\u00020\u0002\u0012\u0006\u0010\u0006\u001a\u00020\u0002\u0012\u0006\u0010\u0007\u001a\u00020\u0002\u00a2\u0006\u0004\b\b\u0010\tJ=\u0010\u0011\u001a\u00020\u00102\u0006\u0010\n\u001a\u00020\u00022\u0006\u0010\u000b\u001a\u00020\u00022\u0006\u0010\f\u001a\u00020\u00022\u0006\u0010\r\u001a\u00020\u00022\u0006\u0010\u000e\u001a\u00020\u00022\u0006\u0010\u000f\u001a\u00020\u0002\u00a2\u0006\u0004\b\u0011\u0010\u0012J\r\u0010\u0014\u001a\u00020\u0013\u00a2\u0006\u0004\b\u0014\u0010\u0015R\u0017\u0010\u0003\u001a\u00020\u00028\u0006\u00a2\u0006\f\n\u0004\b\u0003\u0010\u0016\u001a\u0004\b\u0017\u0010\u0018R\u0017\u0010\u0004\u001a\u00020\u00028\u0006\u00a2\u0006\f\n\u0004\b\u0004\u0010\u0016\u001a\u0004\b\u0019\u0010\u0018R\u0017\u0010\u0005\u001a\u00020\u00028\u0006\u00a2\u0006\f\n\u0004\b\u0005\u0010\u0016\u001a\u0004\b\u001a\u0010\u0018R\u0017\u0010\u0006\u001a\u00020\u00028\u0006\u00a2\u0006\f\n\u0004\b\u0006\u0010\u0016\u001a\u0004\b\u001b\u0010\u0018R\u0017\u0010\u0007\u001a\u00020\u00028\u0006\u00a2\u0006\f\n\u0004\b\u0007\u0010\u0016\u001a\u0004\b\u001c\u0010\u0018R\u0017\u0010\u001e\u001a\u00020\u001d8\u0006\u00a2\u0006\f\n\u0004\b\u001e\u0010\u001f\u001a\u0004\b \u0010!R\"\u0010#\u001a\u00020\"8\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b#\u0010$\u001a\u0004\b%\u0010&\"\u0004\b'\u0010(R\"\u0010)\u001a\u00020\u00028\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b)\u0010\u0016\u001a\u0004\b*\u0010\u0018\"\u0004\b+\u0010,R\"\u0010-\u001a\u00020\u00028\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b-\u0010\u0016\u001a\u0004\b.\u0010\u0018\"\u0004\b/\u0010,R\"\u00100\u001a\u00020\"8\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b0\u0010$\u001a\u0004\b1\u0010&\"\u0004\b2\u0010(R\"\u00103\u001a\u00020\"8\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b3\u0010$\u001a\u0004\b4\u0010&\"\u0004\b5\u0010(R\"\u00106\u001a\u00020\"8\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b6\u0010$\u001a\u0004\b7\u0010&\"\u0004\b8\u0010(R\"\u00109\u001a\u00020\"8\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b9\u0010$\u001a\u0004\b:\u0010&\"\u0004\b;\u0010(R\"\u0010<\u001a\u00020\u00028\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b<\u0010\u0016\u001a\u0004\b=\u0010\u0018\"\u0004\b>\u0010,R\"\u0010?\u001a\u00020\u00028\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\b?\u0010\u0016\u001a\u0004\b@\u0010\u0018\"\u0004\bA\u0010,R\"\u0010B\u001a\u00020\u00108\u0006@\u0006X\u0086\u000e\u00a2\u0006\u0012\n\u0004\bB\u0010C\u001a\u0004\bD\u0010E\"\u0004\bF\u0010G\u00a8\u0006H"}, d2={"Lrtx/kimiko/api/modules/impl/Utils/guishare/RemoteGuiWorld$CardBlurJob;", "", "", "zoneX", "zoneY", "zoneW", "zoneH", "radiusScale", "<init>", "(FFFFF)V", "x", "y", "w", "h", "presence", "blurPhase", "", "add", "(FFFFFF)Z", "", "finish", "()V", "F", "getZoneX", "()F", "getZoneY", "getZoneW", "getZoneH", "getRadiusScale", "", "mask", "[F", "getMask", "()[F", "", "cardCount", "I", "getCardCount", "()I", "setCardCount", "(I)V", "maxPhase", "getMaxPhase", "setMaxPhase", "(F)V", "radius", "getRadius", "setRadius", "boundsX", "getBoundsX", "setBoundsX", "boundsY", "getBoundsY", "setBoundsY", "boundsW", "getBoundsW", "setBoundsW", "boundsH", "getBoundsH", "setBoundsH", "originX", "getOriginX", "setOriginX", "originY", "getOriginY", "setOriginY", "ready", "Z", "getReady", "()Z", "setReady", "(Z)V", "rtx.kimiko:kimiko"})
@@ -807,7 +851,7 @@ public final class RemoteGuiWorld {
         }
 
         public final boolean add(float x, float y, float w, float h, float presence, float blurPhase) {
-            if (this.cardCount >= 64 || w <= 0.5f || h <= 0.5f || !Float.isFinite(presence) || !Float.isFinite(blurPhase)) {
+            if (this.cardCount >= 64 || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(w) || !Float.isFinite(h) || w <= 0.5f || h <= 0.5f || !Float.isFinite(presence) || !Float.isFinite(blurPhase)) {
                 return false;
             }
             int off = (this.cardCount + 1) * 6;
@@ -824,7 +868,7 @@ public final class RemoteGuiWorld {
         }
 
         public final void finish() {
-            if (this.cardCount <= 0 || this.maxPhase <= 0.003f) {
+            if (this.cardCount <= 0 || this.maxPhase <= 0.003f || !Float.isFinite(this.zoneX) || !Float.isFinite(this.zoneY) || !Float.isFinite(this.zoneW) || !Float.isFinite(this.zoneH) || !Float.isFinite(this.radiusScale)) {
                 return;
             }
             this.mask[0] = this.zoneX - 48.0f;

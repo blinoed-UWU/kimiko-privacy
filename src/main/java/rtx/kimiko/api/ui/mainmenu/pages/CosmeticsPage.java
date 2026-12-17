@@ -91,8 +91,10 @@ extends MenuPage {
             boolean filled = !Intrinsics.areEqual((Object)values[i], (Object)CosmeticsPage.Companion.empty());
             MenuTheme.card(sx, sy, slotW, slotsH, MenuTheme.CARD_RADIUS, slotAlpha * 0.8f, hover * 0.7f);
             float centerX = sx + slotW * 0.5f;
-            float ringR = Math.min(slotW, slotsH) * 0.24f;
-            float ringY = sy + slotsH * 0.38f;
+            boolean isRobotSlot = i == 3 && "robot".equals(state.petKind());
+            float bottomReserve = isRobotSlot ? 48.0f : 40.0f;
+            float ringR = Math.min(slotW * 0.24f, Math.max(12.0f, Math.min(slotsH * 0.24f, (slotsH - bottomReserve - 12.0f) * 0.42f)));
+            float ringY = sy + Math.max(ringR + 8.0f, (slotsH - bottomReserve) * 0.52f);
             float f = wobble = filled ? (float)Math.sin(this.breathe * 1.6f + (float)i) * 1.6f : 0.0f;
             if (filled) {
                 Render2D.circle(centerX, ringY + wobble, ringR + 5.0f, ringR + 5.0f, MenuTheme.accent(24.0f + 16.0f * hover, slotAlpha));
@@ -103,14 +105,25 @@ extends MenuPage {
             float glyphW = glyphFonts[i].msdfWidth(glyphs[i], glyphSize);
             glyphFonts[i].msdf(glyphs[i], centerX - glyphW * 0.5f, ringY + wobble - glyphSize * 0.5f, glyphSize, filled ? MenuTheme.accentBright(230.0f, slotAlpha) : MenuTheme.white(55.0f, slotAlpha));
             float titleW = Fonts.MEDIUM.width(titles[i], 4.6f);
-            Fonts.MEDIUM.draw(titles[i], centerX - titleW * 0.5f, sy + slotsH - 34.0f, 4.6f, MenuTheme.inkMuted(slotAlpha));
+            float titleY = isRobotSlot ? sy + slotsH - 42.0f : sy + slotsH - 34.0f;
+            Fonts.MEDIUM.draw(titles[i], centerX - titleW * 0.5f, titleY, 4.6f, MenuTheme.inkMuted(slotAlpha));
             float valueSize = 6.2f;
             String value = values[i];
             float valueW = Fonts.SEMIBOLD.width(value, valueSize);
             while (valueW > slotW - 14.0f && valueSize > 4.0f) {
                 valueW = Fonts.SEMIBOLD.width(value, valueSize -= 0.3f);
             }
-            Fonts.SEMIBOLD.draw(value, centerX - valueW * 0.5f, sy + slotsH - 22.0f, valueSize, filled ? MenuTheme.ink(slotAlpha) : MenuTheme.inkFaint(slotAlpha));
+            float valueY = isRobotSlot ? sy + slotsH - 30.0f : sy + slotsH - 22.0f;
+            Fonts.SEMIBOLD.draw(value, centerX - valueW * 0.5f, valueY, valueSize, filled ? MenuTheme.ink(slotAlpha) : MenuTheme.inkFaint(slotAlpha));
+            if (isRobotSlot) {
+                String skinHint = I18n.tr("ПКМ — скин (1–9)");
+                float hintSize = 4.0f;
+                while (Fonts.MEDIUM.width(skinHint, hintSize) > slotW - 14.0f && hintSize > 3.0f) {
+                    hintSize -= 0.15f;
+                }
+                float hintW = Fonts.MEDIUM.width(skinHint, hintSize);
+                Fonts.MEDIUM.draw(skinHint, centerX - hintW * 0.5f, sy + slotsH - 14.0f, hintSize, MenuTheme.accentBright(210.0f, slotAlpha));
+            }
         }
         float panelY = this.y + slotsH + gap + (1.0f - MenuTheme.ease(s1)) * 16.0f;
         float panelH = Math.max(50.0f, this.y + this.h - panelY);
@@ -122,13 +135,19 @@ extends MenuPage {
         String title = I18n.tr("ГАРДЕРОБ");
         Fonts.BOLD.draw(title, this.x + 16.0f, panelY + 15.0f, 5.6f, MenuTheme.ink(panelAlpha * 0.9f));
         float buttonW = Math.min(150.0f, this.w * 0.3f);
-        float textMax = this.w - 32.0f - buttonW - 18.0f;
-        String text = I18n.tr("Нажми на слот выше, чтобы примерить косметику бесплатно!");
-        for (textSize = 4.8f; Fonts.MEDIUM.width(text, textSize) > textMax && textSize > 3.6f; textSize -= 0.15f) {
+        float textMax = Math.max(60.0f, this.w - 32.0f - buttonW - 18.0f);
+        String text = "robot".equals(state.petKind())
+            ? I18n.tr("ЛКМ — сменить слот • ПКМ по Роботу — выбрать скин (#1–#9)")
+            : I18n.tr("Нажми на слот выше, чтобы примерить косметику бесплатно!");
+        for (textSize = 4.8f; Fonts.MEDIUM.width(text, textSize) > textMax && textSize > 3.4f; textSize -= 0.15f) {
         }
         Fonts.MEDIUM.draw(text, this.x + 16.0f, panelY + 32.0f, textSize, MenuTheme.inkMuted(panelAlpha));
+        String brandText = I18n.tr("Recode by ShadowTLS — Разблокировано");
         float siteText = 4.6f;
-        Fonts.SEMIBOLD.draw(I18n.tr("Recode by ShadowTLS — Разблокировано"), this.x + 16.0f, panelY + 46.0f, siteText, MenuTheme.accent(210.0f, panelAlpha));
+        while (Fonts.SEMIBOLD.width(brandText, siteText) > textMax && siteText > 3.2f) {
+            siteText -= 0.15f;
+        }
+        Fonts.SEMIBOLD.draw(brandText, this.x + 16.0f, panelY + 46.0f, siteText, MenuTheme.accent(210.0f, panelAlpha));
         float buttonH = 22.0f;
         this.site.bounds(this.x + this.w - buttonW - 16.0f, panelY + panelH * 0.5f - buttonH * 0.5f, buttonW, buttonH);
         this.site.render(mouseX, mouseY, dt, panelAlpha, interactive);

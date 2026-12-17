@@ -162,7 +162,8 @@ extends Draggable {
             hasItems = true;
             break;
         }
-        boolean chatOpen = MinecraftClient.getInstance().currentScreen instanceof ChatScreen;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        boolean chatOpen = mc != null && mc.currentScreen instanceof ChatScreen;
         boolean preview = enabled && dragMode && !hasItems;
         boolean fullGrid = preview || enabled && chatOpen && !hasItems;
         int lastActiveRow = -1;
@@ -196,7 +197,7 @@ extends Draggable {
         float alpha = this.visibility.get();
         boolean panelOpen = alpha >= 0.9f && this.currentWidth >= 106.0f;
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (float)(now - this.lastNs) / 1.0E9f);
+        float dt = Math.max(0.0f, Math.min(0.1f, (float)(now - this.lastNs) / 1.0E9f));
         this.lastNs = now;
         float k = 1.0f - (float)Math.exp(-dt * 13.0f);
         for (int i = 0; i < 27; ++i) {
@@ -226,21 +227,37 @@ extends Draggable {
         float originX = x + this.currentWidth * 0.5f;
         float originY = y + this.currentHeight * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, this.currentWidth, this.currentHeight, 5.0f, alpha);
-        this.drawHeader(x, y, alpha);
-        this.drawDivider(x, y, alpha, dividerT);
-        Render2D.flush();
-        Render2D.beginFrame(graphics);
-        Render2D.pushScissor(graphics, x, y, this.currentWidth, this.currentHeight);
-        this.drawSeparators(x, y, alpha, lastActiveRow, fullGrid);
-        Render2D.flush();
-        this.drawItems(graphics, x, y, alpha, lastActiveRow);
-        Render2D.popScissor(graphics);
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            Render2D.beginFrame(graphics);
+            try {
+                RectUtil.drawClientRect(x, y, this.currentWidth, this.currentHeight, 5.0f, alpha);
+                this.drawHeader(x, y, alpha);
+                this.drawDivider(x, y, alpha, dividerT);
+            }
+            finally {
+                Render2D.flush();
+            }
+            Render2D.pushScissor(graphics, x, y, this.currentWidth, this.currentHeight);
+            try {
+                Render2D.beginFrame(graphics);
+                try {
+                    this.drawSeparators(x, y, alpha, lastActiveRow, fullGrid);
+                }
+                finally {
+                    Render2D.flush();
+                }
+                this.drawItems(graphics, x, y, alpha, lastActiveRow);
+            }
+            finally {
+                Render2D.popScissor(graphics);
+            }
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final boolean computeTargetVisible(boolean hasContent, float headerWidth) {
@@ -394,9 +411,8 @@ extends Draggable {
     }
 
     private final void drawItems(DrawContext graphics, float x, float y, float alpha, int lastActiveRow) {
-        TextRenderer textRenderer2 = MinecraftClient.getInstance().textRenderer;
-        Intrinsics.checkNotNullExpressionValue((Object)textRenderer2, (String)"font");
-        TextRenderer font = textRenderer2;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        TextRenderer font = mc != null ? mc.textRenderer : null;
         float half = 4.0f;
         ItemHighlight highlight = ItemHighlight.Companion.getInstance();
         if (highlight != null && highlight.isEnabled()) {
@@ -405,17 +421,21 @@ extends Draggable {
             float outerRadius = interfaceModule2 == null ? 2.0f : interfaceModule2.rectCornerRadius.getFloat();
             outerRadius = Math.min(4.0f, Math.max(2.0f, outerRadius));
             Render2D.beginFrame(graphics);
-            for (int i = 0; i < 27; ++i) {
-                float p = this.slotProgress[i];
-                ItemStack stack = this.shownStacks[i];
-                if (p <= 0.02f || stack == null || stack.isEmpty()) continue;
-                int color = highlight.backgroundFor(stack, false);
-                boolean bottomRow = i / 9 == lastActiveRow;
-                float bottomRight = bottomRow && i % 9 == 8 ? outerRadius : 2.0f;
-                float bottomLeft = bottomRow && i % 9 == 0 ? outerRadius : 2.0f;
-                highlight.drawRoundedSlotBackground(InventoryComp.Companion.cellX(x, i) + 0.75f, this.cellY(y, i) + 0.75f, 8.0f, color, alpha * p, 2.0f, 2.0f, bottomRight, bottomLeft);
+            try {
+                for (int i = 0; i < 27; ++i) {
+                    float p = this.slotProgress[i];
+                    ItemStack stack = this.shownStacks[i];
+                    if (p <= 0.02f || stack == null || stack.isEmpty()) continue;
+                    int color = highlight.backgroundFor(stack, false);
+                    boolean bottomRow = i / 9 == lastActiveRow;
+                    float bottomRight = bottomRow && i % 9 == 8 ? outerRadius : 2.0f;
+                    float bottomLeft = bottomRow && i % 9 == 0 ? outerRadius : 2.0f;
+                    highlight.drawRoundedSlotBackground(InventoryComp.Companion.cellX(x, i) + 0.75f, this.cellY(y, i) + 0.75f, 8.0f, color, alpha * p, 2.0f, 2.0f, bottomRight, bottomLeft);
+                }
             }
-            Render2D.flush();
+            finally {
+                Render2D.flush();
+            }
         }
         for (int i = 0; i < 27; ++i) {
             float appearance;
@@ -427,15 +447,21 @@ extends Draggable {
             float cy = this.cellY(y, i) + 0.75f + half;
             float itemScale = sz / 16.0f * appearance;
             graphics.getMatrices().pushMatrix();
-            Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-            Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-            Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-            graphics.getMatrices().translate(cx, cy);
-            graphics.getMatrices().scale(itemScale, itemScale);
-            graphics.getMatrices().translate(-8.0f, -8.0f);
-            graphics.drawItem(stack, 0, 0);
-            graphics.drawStackOverlay(font, stack, 0, 0);
-            graphics.getMatrices().popMatrix();
+            try {
+                Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                graphics.getMatrices().translate(cx, cy);
+                graphics.getMatrices().scale(itemScale, itemScale);
+                graphics.getMatrices().translate(-8.0f, -8.0f);
+                graphics.drawItem(stack, 0, 0);
+                if (font != null) {
+                    graphics.drawStackOverlay(font, stack, 0, 0);
+                }
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
     }
 
@@ -454,11 +480,9 @@ extends Draggable {
         }
 
         private final List<ItemStack> readInventory() {
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
+            MinecraftClient mc = MinecraftClient.getInstance();
             ArrayList<ItemStack> list = new ArrayList<ItemStack>(27);
-            ClientPlayerEntity player = mc.player;
+            ClientPlayerEntity player = mc != null ? mc.player : null;
             if (player != null) {
                 PlayerInventory playerInventory2 = player.getInventory();
                 Intrinsics.checkNotNullExpressionValue((Object)playerInventory2, (String)"getInventory(...)");

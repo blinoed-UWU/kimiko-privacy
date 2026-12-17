@@ -58,6 +58,7 @@ import rtx.kimiko.utils.render.modules.post.handsflame.HandsItemHitboxTracker;
 import rtx.kimiko.utils.render.modules.post.handsflame.IrisShaderCompat;
 import rtx.kimiko.utils.render.modules.post.hologram.HologramHandsRenderer;
 import rtx.kimiko.utils.render.modules.post.hpfocus.HPFocusRenderer;
+import rtx.kimiko.utils.render.modules.post.hudlayer.HudLayerRenderer;
 import rtx.kimiko.utils.render.modules.post.itemoutline.ItemOutlineRenderer;
 import rtx.kimiko.utils.render.modules.post.saturation.Saturation2D;
 import rtx.kimiko.utils.render.modules.post.shaderhands.ShaderHandsRenderer;
@@ -142,6 +143,8 @@ public abstract class GameRendererMixin {
     private void kimiko$closeMotionBlur(CallbackInfo ci) {
         GuiMotionBlurRenderer.shutdown();
         GuiLayerBlurRenderer.shutdown();
+        HudLayerRenderer.shutdown();
+        HandsFlameRenderer.shutdown();
         ItemOutlineRenderer.clear();
     }
 

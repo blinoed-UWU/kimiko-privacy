@@ -33,11 +33,11 @@ package mods.chathads;
 import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 import mods.chathads.ComponentProcessor;
@@ -111,7 +111,7 @@ public class ChatHeads {
     public static void autoDetectAlias(Text message) {
         String text = message.getString();
         int i = text.indexOf(" ");
-        if (i == -1) {
+        if (i <= 0) {
             return;
         }
         String nickname = text.substring(0, i);
@@ -119,7 +119,7 @@ public class ChatHeads {
             return;
         }
         String profileName = text.substring(i + " is ".length());
-        if (profileName.contains(" ")) {
+        if (profileName.isEmpty() || profileName.contains(" ")) {
             return;
         }
         CONFIG.addNameAlias(nickname, profileName);
@@ -285,9 +285,14 @@ public class ChatHeads {
     }
 
     public static NativeImage extractBlendedHead(NativeImage skin) {
-        boolean isLegacy = skin.getWidth() / 2 == skin.getHeight();
-        int xScale = skin.getWidth() / 64;
-        int yScale = skin.getHeight() / (isLegacy ? 32 : 64);
+        int skinWidth = skin.getWidth();
+        int skinHeight = skin.getHeight();
+        boolean isLegacy = skinWidth / 2 == skinHeight;
+        int xScale = skinWidth / 64;
+        int yScale = skinHeight / (isLegacy ? 32 : 64);
+        if (xScale <= 0 || yScale <= 0) {
+            return new NativeImage(8, 8, false);
+        }
         NativeImage head = new NativeImage(8 * xScale, 8 * yScale, false);
         for (int y = 0; y < head.getHeight(); ++y) {
             for (int x = 0; x < head.getWidth(); ++x) {
@@ -308,7 +313,7 @@ public class ChatHeads {
         float r2 = (float)ColorHelper.getRed((int)color2) / 255.0f;
         float g2 = (float)ColorHelper.getGreen((int)color2) / 255.0f;
         float b2 = (float)ColorHelper.getBlue((int)color2) / 255.0f;
-        float a3 = a2 * a2 + (1.0f - a2) * a1;
+        float a3 = a2 + (1.0f - a2) * a1;
         float r3 = a2 * r2 + (1.0f - a2) * r1;
         float g3 = a2 * g2 + (1.0f - a2) * g1;
         float b3 = a2 * b2 + (1.0f - a2) * b1;
@@ -324,6 +329,9 @@ public class ChatHeads {
     }
 
     public static void renderChatHead(DrawContext guiGraphics, int x, int y, PlayerListEntry owner, float opacity, boolean drawShadow) {
+        if (owner == null || owner.getSkinTextures() == null || owner.getSkinTextures().body() == null) {
+            return;
+        }
         boolean threeDee;
         Identifier skinLocation = owner.getSkinTextures().body().texturePath();
         int color = ColorHelper.getWhite((float)opacity);
@@ -350,9 +358,13 @@ public class ChatHeads {
                     if (threeDee) {
                         pushAndScale.accept(x + 1, y);
                     }
-                    guiGraphics.drawTexture(RenderPipelines.GUI_TEXTURED, skinLocation, x + 1, y, 40.0f, (float)(8 + yOffset), 8, 8, 8, yDirection * 8, 64, 64, shadowColor);
-                    if (threeDee) {
-                        pose.popMatrix();
+                    try {
+                        guiGraphics.drawTexture(RenderPipelines.GUI_TEXTURED, skinLocation, x + 1, y, 40.0f, (float)(8 + yOffset), 8, 8, 8, yDirection * 8, 64, 64, shadowColor);
+                    }
+                    finally {
+                        if (threeDee) {
+                            pose.popMatrix();
+                        }
                     }
                 }
             }
@@ -361,9 +373,13 @@ public class ChatHeads {
                 if (threeDee) {
                     pushAndScale.accept(x, y + shadowOffset);
                 }
-                guiGraphics.drawTexture(RenderPipelines.GUI_TEXTURED, skinLocation, x, y + shadowOffset, 40.0f, (float)(8 + yOffset), 8, 8, 8, yDirection * 8, 64, 64, color);
-                if (threeDee) {
-                    pose.popMatrix();
+                try {
+                    guiGraphics.drawTexture(RenderPipelines.GUI_TEXTURED, skinLocation, x, y + shadowOffset, 40.0f, (float)(8 + yOffset), 8, 8, 8, yDirection * 8, 64, 64, color);
+                }
+                finally {
+                    if (threeDee) {
+                        pose.popMatrix();
+                    }
                 }
             }
         }
@@ -374,7 +390,7 @@ public class ChatHeads {
         refreshingLineData = HeadData.EMPTY;
         serverSentUuid = false;
         serverDisabledChatHeads = false;
-        blendedHeadTextures = new HashSet<Identifier>();
+        blendedHeadTextures = ConcurrentHashMap.newKeySet();
         guiGraphics = null;
         chatGraphicsAccess = null;
     }
@@ -424,9 +440,11 @@ public class ChatHeads {
 
         private void addNameAliases() {
             for (Map.Entry<String, String> entry : CONFIG.getNameAliases().entrySet()) {
+                String alias = entry.getKey();
+                if (alias == null || alias.isEmpty()) continue;
                 PlayerListEntry playerInfo = this.playerInfos.get(entry.getValue());
                 if (playerInfo == null) continue;
-                this.playerInfos.putIfAbsent(entry.getKey(), playerInfo);
+                this.playerInfos.putIfAbsent(alias, playerInfo);
             }
         }
 
@@ -449,6 +467,7 @@ public class ChatHeads {
         public Map<Integer, List<String>> createNamesByFirstCharacterMap() {
             HashMap<Integer, List<String>> namesByFirstCharacter = new HashMap<Integer, List<String>>();
             for (String name : this.playerInfos.keySet()) {
+                if (name == null || name.isEmpty()) continue;
                 namesByFirstCharacter.compute(name.codePointAt(0), (key, value) -> {
                     if (value == null) {
                         value = new ArrayList<String>();

@@ -162,9 +162,10 @@ public final class MitosisController {
             return false;
         }
         this.forget(child);
-        Draggable draggable = child.origin();
-        Intrinsics.checkNotNull((Object)draggable);
-        Draggable origin = draggable;
+        Draggable origin = child.origin();
+        if (origin == null) {
+            return false;
+        }
         float pw = origin.width();
         float ph = origin.height();
         if (pw <= 0.0f || ph <= 0.0f) {
@@ -321,7 +322,11 @@ Map $this$getOrPut$iv = this.born;
         }
 
         private final float smoothstep(float edge0, float edge1, float x) {
-            float t = Math.max(0.0f, Math.min(1.0f, (x - edge0) / (edge1 - edge0)));
+            float denom = edge1 - edge0;
+            if (Math.abs(denom) <= 1.0E-6f) {
+                return x >= edge1 ? 1.0f : 0.0f;
+            }
+            float t = Math.max(0.0f, Math.min(1.0f, (x - edge0) / denom));
             return t * t * (3.0f - 2.0f * t);
         }
 

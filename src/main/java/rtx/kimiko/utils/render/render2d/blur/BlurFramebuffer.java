@@ -62,6 +62,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -162,7 +163,9 @@ implements AutoCloseable {
     private static final int MAX_BLUR_ITERATIONS = 4;
     private static final int PARAMS_PER_RECT = 3;
     private static final int FLOATS_PER_PARAM = 4;
-    private static final int UNIFORM_BYTES = 24576;
+    private static final int UNIFORM_BYTES = 32768;
+    @NotNull
+    private final ByteBuffer uniformStaging = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     private static final int KAWASE_UNIFORM_BYTES = 48;
     private static final float MAX_BLUR_RENDER_SCALE = 0.5f;
     private static final int MAX_CAPTURES = 64;
@@ -192,9 +195,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltBlur blur) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(blur);
-        this.flush();
+        try {
+            this.enqueue(blur);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltBlur blur) {
@@ -220,9 +232,11 @@ implements AutoCloseable {
         if (this.pendingBlurs.isEmpty()) {
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null) {
+            this.pendingBlurs.clear();
+            return;
+        }
         Framebuffer mainTarget = minecraft.getFramebuffer();
         if (mainTarget == null || mainTarget.getColorAttachment() == null) {
             this.pendingBlurs.clear();
@@ -416,9 +430,11 @@ implements AutoCloseable {
             this.pendingBlurs.clear();
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null) {
+            this.pendingBlurs.clear();
+            return;
+        }
         Framebuffer mainTarget = minecraft.getFramebuffer();
         if (mainTarget == null || mainTarget.getColorAttachmentView() == null) {
             this.pendingBlurs.clear();
@@ -429,64 +445,68 @@ implements AutoCloseable {
         Intrinsics.checkNotNullExpressionValue((Object)gpuSampler2, (String)"getClampToEdge(...)");
         GpuSampler sampler = gpuSampler2;
         RenderProfiler.Scope prepareScope = RenderProfiler.begin("ui.backdrop.prepare");
-        boolean fresh = RefreshRateThrottle.updateFrame();
-        SimpleFramebuffer global = this.globalResult;
-        boolean globalChainUpdated = false;
-        if (this.globalBlurReady && global != null) {
-            long sig = BlurFramebuffer.Companion.chainSig(0, 0, mainTarget.textureWidth, mainTarget.textureHeight, this.globalBlurRadius, global.textureWidth, global.textureHeight, System.identityHashCode(mainTarget));
-            if (fresh || sig != this.globalChainSig || this.globalRecaptured) {
-                this.renderBlurChain(64, mainTarget, global, new Region(0, 0, mainTarget.textureWidth, mainTarget.textureHeight), this.globalBlurRadius);
-                this.globalChainSig = sig;
-                this.globalRecaptured = false;
-                globalChainUpdated = true;
-            }
-        }
-        if (this.globalBlurReady && global != null) {
-            this.freezeStableBackdrop(mainTarget, global, sampler, globalChainUpdated);
-        }
-        SimpleFramebuffer worldGlobal = this.worldGlobalResult;
-        Region worldRegion = this.worldGlobalRegion;
-        if (this.worldGlobalBlurReady && worldGlobal != null && worldRegion != null) {
-            long sig = BlurFramebuffer.Companion.chainSig(worldRegion.getX(), worldRegion.getY(), worldRegion.getWidth(), worldRegion.getHeight(), this.worldGlobalBlurRadius, worldGlobal.textureWidth, worldGlobal.textureHeight, System.identityHashCode(worldSource));
-            if (fresh || sig != this.worldChainSig || this.worldRecaptured) {
-                this.renderBlurChain(65, worldSource, worldGlobal, worldRegion, this.worldGlobalBlurRadius);
-                this.worldChainSig = sig;
-                this.worldRecaptured = false;
-            }
-        }
-        int i = 0;
-        while (i < this.pendingBlurs.size() && i < 64) {
-            block15: {
-                long sig;
-                SimpleFramebuffer result;
-                Region region;
-                PendingBlur pending = this.pendingBlurs.get(i);
-                block14: {
-                    if (pending.getBackdrop()) {
-                        ++i;
-                        continue;
-                    }
-                    region = pending.getRegion();
-                    SimpleFramebuffer simpleFramebuffer2 = result = i < this.resultTargets.size() ? this.resultTargets.get(i) : null;
-                    if (region == null || result == null) {
-                        ++i;
-                        continue;
-                    }
-                    while (this.resultChainSigs.size() <= i) {
-                        this.resultChainSigs.add(0L);
-                    }
-                    sig = BlurFramebuffer.Companion.chainSig(region.getX(), region.getY(), region.getWidth(), region.getHeight(), pending.getBlur().blurRadius(), result.textureWidth, result.textureHeight, System.identityHashCode(pending.getWorldScope() ? worldSource : mainTarget));
-                    if (fresh) break block14;
-                    Long l = this.resultChainSigs.get(i);
-                    if (l != null && sig == l) break block15;
+        try {
+            boolean fresh = RefreshRateThrottle.updateFrame();
+            SimpleFramebuffer global = this.globalResult;
+            boolean globalChainUpdated = false;
+            if (this.globalBlurReady && global != null) {
+                long sig = BlurFramebuffer.Companion.chainSig(0, 0, mainTarget.textureWidth, mainTarget.textureHeight, this.globalBlurRadius, global.textureWidth, global.textureHeight, System.identityHashCode(mainTarget));
+                if (fresh || sig != this.globalChainSig || this.globalRecaptured) {
+                    this.renderBlurChain(64, mainTarget, global, new Region(0, 0, mainTarget.textureWidth, mainTarget.textureHeight), this.globalBlurRadius);
+                    this.globalChainSig = sig;
+                    this.globalRecaptured = false;
+                    globalChainUpdated = true;
                 }
-                this.renderBlurChain(i, pending.getWorldScope() ? worldSource : mainTarget, result, region, pending.getBlur().blurRadius());
-                this.resultChainSigs.set(i, sig);
             }
-            ++i;
+            if (this.globalBlurReady && global != null) {
+                this.freezeStableBackdrop(mainTarget, global, sampler, globalChainUpdated);
+            }
+            SimpleFramebuffer worldGlobal = this.worldGlobalResult;
+            Region worldRegion = this.worldGlobalRegion;
+            if (this.worldGlobalBlurReady && worldGlobal != null && worldRegion != null) {
+                long sig = BlurFramebuffer.Companion.chainSig(worldRegion.getX(), worldRegion.getY(), worldRegion.getWidth(), worldRegion.getHeight(), this.worldGlobalBlurRadius, worldGlobal.textureWidth, worldGlobal.textureHeight, System.identityHashCode(worldSource));
+                if (fresh || sig != this.worldChainSig || this.worldRecaptured) {
+                    this.renderBlurChain(65, worldSource, worldGlobal, worldRegion, this.worldGlobalBlurRadius);
+                    this.worldChainSig = sig;
+                    this.worldRecaptured = false;
+                }
+            }
+            int i = 0;
+            while (i < this.pendingBlurs.size() && i < 64) {
+                block15: {
+                    long sig;
+                    SimpleFramebuffer result;
+                    Region region;
+                    PendingBlur pending = this.pendingBlurs.get(i);
+                    block14: {
+                        if (pending.getBackdrop()) {
+                            ++i;
+                            continue;
+                        }
+                        region = pending.getRegion();
+                        SimpleFramebuffer simpleFramebuffer2 = result = i < this.resultTargets.size() ? this.resultTargets.get(i) : null;
+                        if (region == null || result == null) {
+                            ++i;
+                            continue;
+                        }
+                        while (this.resultChainSigs.size() <= i) {
+                            this.resultChainSigs.add(0L);
+                        }
+                        sig = BlurFramebuffer.Companion.chainSig(region.getX(), region.getY(), region.getWidth(), region.getHeight(), pending.getBlur().blurRadius(), result.textureWidth, result.textureHeight, System.identityHashCode(pending.getWorldScope() ? worldSource : mainTarget));
+                        if (fresh) break block14;
+                        Long l = this.resultChainSigs.get(i);
+                        if (l != null && sig == l) break block15;
+                    }
+                    this.renderBlurChain(i, pending.getWorldScope() ? worldSource : mainTarget, result, region, pending.getBlur().blurRadius());
+                    this.resultChainSigs.set(i, sig);
+                }
+                ++i;
+            }
         }
-        RenderProfiler.end(prepareScope);
-        this.pendingBlurs.clear();
+        finally {
+            RenderProfiler.end(prepareScope);
+            this.pendingBlurs.clear();
+        }
     }
 
     private final void freezeStableBackdrop(Framebuffer mainTarget, SimpleFramebuffer global, GpuSampler sampler, boolean refreshCopy) {
@@ -556,13 +576,14 @@ implements AutoCloseable {
             return view;
         }
         this.closeStableBackdrop();
+        GpuTexture created = null;
         try {
             GpuDevice gpuDevice = RenderSystem.getDevice();
             Intrinsics.checkNotNullExpressionValue((Object)gpuDevice, (String)"getDevice(...)");
             GpuDevice device = gpuDevice;
             GpuTexture gpuTexture = device.createTexture(BlurFramebuffer::ensureStableBackdrop$lambda$0, 5, TextureFormat.RGBA8, width, height, 1, 1);
             Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
-            GpuTexture created = gpuTexture;
+            created = gpuTexture;
             GpuTextureView gpuTextureView2 = device.createTextureView(created);
             Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView2, (String)"createTextureView(...)");
             GpuTextureView createdView = gpuTextureView2;
@@ -574,6 +595,9 @@ implements AutoCloseable {
             gpuTextureView = createdView;
         }
         catch (RuntimeException ignored) {
+            if (created != null && created != this.stableBackdropTexture) {
+                created.close();
+            }
             this.closeStableBackdrop();
             gpuTextureView = null;
         }
@@ -601,17 +625,22 @@ implements AutoCloseable {
         if (!this.globalBlurReady || global == null || global.getColorAttachmentView() == null) {
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null) {
+            return;
+        }
         Framebuffer mainTarget = minecraft.getFramebuffer();
         if (mainTarget == null || mainTarget.getColorAttachmentView() == null) {
             return;
         }
         RenderProfiler.Scope scope = RenderProfiler.begin("ui.backdrop.recapture");
-        this.renderBlurChain(64, mainTarget, global, new Region(0, 0, mainTarget.textureWidth, mainTarget.textureHeight), this.globalBlurRadius);
-        RenderProfiler.end(scope);
-        this.globalRecaptured = true;
+        try {
+            this.renderBlurChain(64, mainTarget, global, new Region(0, 0, mainTarget.textureWidth, mainTarget.textureHeight), this.globalBlurRadius);
+            this.globalRecaptured = true;
+        }
+        finally {
+            RenderProfiler.end(scope);
+        }
     }
 
     public final void recaptureWorldBackdrop() {
@@ -625,9 +654,13 @@ implements AutoCloseable {
             return;
         }
         RenderProfiler.Scope scope = RenderProfiler.begin("ui.backdrop.recapture.world");
-        this.renderBlurChain(65, source, worldGlobal, worldRegion, this.worldGlobalBlurRadius);
-        RenderProfiler.end(scope);
-        this.worldRecaptured = true;
+        try {
+            this.renderBlurChain(65, source, worldGlobal, worldRegion, this.worldGlobalBlurRadius);
+            this.worldRecaptured = true;
+        }
+        finally {
+            RenderProfiler.end(scope);
+        }
     }
 
     public final boolean isBlurPipeline(@Nullable RenderPipeline pipeline) {
@@ -684,35 +717,44 @@ implements AutoCloseable {
         if (this.paramsDirty) {
             this.prepareBuffers();
         }
-        if (!this.paramsDirty && this.paramsBuffer != null) {
+        if (!this.paramsDirty && this.paramsBuffer != null && !this.paramsBuffer.isClosed() && this.paramsBuffer.size() >= (long)UNIFORM_BYTES) {
             return this.paramsBuffer;
         }
         if (this.paramsDirty) {
             this.closeParamsBuffer();
-            AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
-            Throwable throwable = null;
             try {
-                MemoryStack stack = (MemoryStack)autoCloseable;
-                boolean bl = false;
-                Intrinsics.checkNotNull((Object)stack);
-                ByteBuffer uniformData = this.buildUniformData(stack, (List<PreparedBlur>)this.preparedBlurs);
-                this.paramsBuffer = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureParamsBuffer$lambda$0$0, 136, uniformData);
-                Unit unit = Unit.INSTANCE;
+                AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
+                Throwable throwable = null;
+                try {
+                    MemoryStack stack = (MemoryStack)autoCloseable;
+                    boolean bl = false;
+                    Intrinsics.checkNotNull((Object)stack);
+                    ByteBuffer uniformData = this.buildUniformData(stack, (List<PreparedBlur>)this.preparedBlurs);
+                    this.paramsBuffer = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureParamsBuffer$lambda$0$0, 136, uniformData);
+                    this.paramsDirty = false;
+                }
+                catch (Throwable throwable2) {
+                    throwable = throwable2;
+                    throw throwable2;
+                }
+                finally {
+                    AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+                }
             }
-            catch (Throwable throwable2) {
-                throwable = throwable2;
-                throw throwable2;
+            catch (RuntimeException ignored) {
+                return null;
             }
-            finally {
-                AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
-            }
-            this.paramsDirty = false;
             return this.paramsBuffer;
         }
         GpuBuffer current = this.paramsBuffer;
-        if (current == null || current.isClosed() || current.size() < 24576L) {
+        if (current == null || current.isClosed() || current.size() < (long)UNIFORM_BYTES) {
             this.closeParamsBuffer();
-            this.paramsBuffer = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureParamsBuffer$lambda$1, 136, 24576L);
+            try {
+                this.paramsBuffer = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureParamsBuffer$lambda$1, 136, (long)UNIFORM_BYTES);
+            }
+            catch (RuntimeException ignored) {
+                return null;
+            }
         }
         return this.paramsBuffer;
     }
@@ -756,12 +798,12 @@ implements AutoCloseable {
 
     private final GpuBuffer ensureWritableParamsBuffer() {
         GpuBuffer current = this.paramsBuffer;
-        if (current != null && !current.isClosed() && current.size() >= 24576L) {
+        if (current != null && !current.isClosed() && (current.usage() & 8) != 0 && current.size() >= (long)UNIFORM_BYTES) {
             return current;
         }
         this.closeParamsBuffer();
         try {
-            GpuBuffer created = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureWritableParamsBuffer$lambda$0, 136, 24576L);
+            GpuBuffer created = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureWritableParamsBuffer$lambda$0, 136, (long)UNIFORM_BYTES);
             this.paramsBuffer = created;
             return created;
         }
@@ -771,9 +813,9 @@ implements AutoCloseable {
     }
 
     private final ByteBuffer buildUniformData(MemoryStack stack, List<PreparedBlur> batch) {
-        int usedBytes = Math.max(1, batch.size()) * 3 * 4 * 4;
-        ByteBuffer data = stack.calloc(usedBytes);
-        int n = ((Collection)batch).size();
+        ByteBuffer data = this.uniformStaging;
+        data.clear();
+        int n = Math.min(((Collection)batch).size(), MAX_BLUR_RECTS);
         for (int i = 0; i < n; ++i) {
             PreparedBlur prepared = batch.get(i);
             BuiltBlur blur = prepared.getBlur();
@@ -792,8 +834,11 @@ implements AutoCloseable {
             data.putFloat(offset + 40, capture.regionW);
             data.putFloat(offset + 44, capture.regionH);
         }
+        for (int pos = n * 48; pos < UNIFORM_BYTES; pos += 8) {
+            data.putLong(pos, 0L);
+        }
         data.position(0);
-        Intrinsics.checkNotNull((Object)data);
+        data.limit(UNIFORM_BYTES);
         return data;
     }
 
@@ -843,9 +888,10 @@ implements AutoCloseable {
     }
 
     private final Region computeRegionFor(PendingBlur pendingBlur, MinecraftClient minecraft, Framebuffer mainTarget) {
-        Window window2 = minecraft.getWindow();
-        Intrinsics.checkNotNullExpressionValue((Object)window2, (String)"getWindow(...)");
-        Window window = window2;
+        Window window = minecraft.getWindow();
+        if (window == null) {
+            return null;
+        }
         int guiWidth = Math.max(window.getScaledWidth(), 1);
         int guiHeight = Math.max(window.getScaledHeight(), 1);
         float scaleX = (float)mainTarget.textureWidth / (float)guiWidth;
@@ -894,6 +940,9 @@ implements AutoCloseable {
         Intrinsics.checkNotNullExpressionValue((Object)gpuSampler2, (String)"getClampToEdge(...)");
         GpuSampler sampler = gpuSampler2;
         GpuTextureView source = mainTarget.getColorAttachmentView();
+        if (source == null) {
+            return;
+        }
         int sourceWidth = mainTarget.textureWidth;
         int sourceHeight = mainTarget.textureHeight;
         float sourceX = (float)region.getX() / (float)Math.max(mainTarget.textureWidth, 1);
@@ -902,6 +951,9 @@ implements AutoCloseable {
         float sourceH = (float)region.getHeight() / (float)Math.max(mainTarget.textureHeight, 1);
         for (int i = 0; i < iterations; ++i) {
             SimpleFramebuffer target = downTargets[i];
+            if (target == null || target.getColorAttachmentView() == null) {
+                return;
+            }
             this.renderKawasePass(KAWASE_DOWN_PIPELINE, source, sourceWidth, sourceHeight, target, offsetScale, sourceX, sourceY, sourceW, sourceH, sampler);
             source = target.getColorAttachmentView();
             sourceWidth = target.textureWidth;
@@ -913,6 +965,9 @@ implements AutoCloseable {
         }
         for (int i = iterations - 2; i >= 0; --i) {
             SimpleFramebuffer target = upTargets[i];
+            if (target == null || target.getColorAttachmentView() == null) {
+                return;
+            }
             this.renderKawasePass(KAWASE_UP_PIPELINE, source, sourceWidth, sourceHeight, target, offsetScale, 0.0f, 0.0f, 1.0f, 1.0f, sampler);
             source = target.getColorAttachmentView();
             sourceWidth = target.textureWidth;
@@ -929,7 +984,7 @@ implements AutoCloseable {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void renderKawasePass(RenderPipeline pipeline, GpuTextureView source, int sourceWidth, int sourceHeight, SimpleFramebuffer target, float offsetScale, float sourceX, float sourceY, float sourceW, float sourceH, GpuSampler sampler) {
-        if (source == null || target == null) {
+        if (source == null || target == null || target.getColorAttachmentView() == null) {
             return;
         }
         GpuBuffer gpuBuffer = this.ensureFullscreenQuadBuffer();
@@ -1004,9 +1059,14 @@ implements AutoCloseable {
 
     private final GpuBuffer ensureKawaseParamsBuffer() {
         GpuBuffer current = this.kawaseParamsBuffer;
-        if (current == null || current.isClosed() || current.size() < 48L) {
+        if (current == null || current.isClosed() || (current.usage() & 8) == 0 || current.size() < 48L) {
             this.closeKawaseParamsBuffer();
-            this.kawaseParamsBuffer = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureKawaseParamsBuffer$lambda$0, 136, 48L);
+            try {
+                this.kawaseParamsBuffer = RenderSystem.getDevice().createBuffer(BlurFramebuffer::ensureKawaseParamsBuffer$lambda$0, 136, 48L);
+            }
+            catch (RuntimeException ignored) {
+                return null;
+            }
         }
         return this.kawaseParamsBuffer;
     }
@@ -1017,10 +1077,14 @@ implements AutoCloseable {
     private final GpuBuffer ensureFullscreenQuadBuffer() {
         GpuBuffer gpuBuffer;
         GpuBuffer gpuBuffer2 = this.fullscreenQuadBuffer;
-        if (gpuBuffer2 != null) {
+        if (gpuBuffer2 != null && !gpuBuffer2.isClosed()) {
             GpuBuffer it = gpuBuffer2;
             boolean bl = false;
             return it;
+        }
+        if (gpuBuffer2 != null) {
+            gpuBuffer2.close();
+            this.fullscreenQuadBuffer = null;
         }
         AutoCloseable autoCloseable = (AutoCloseable)new BufferAllocator(4 * VertexFormats.POSITION.getVertexSize());
         Throwable throwable = null;
@@ -1253,10 +1317,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            BlurFramebuffer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (BlurFramebuffer.class) {
+                BlurFramebuffer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

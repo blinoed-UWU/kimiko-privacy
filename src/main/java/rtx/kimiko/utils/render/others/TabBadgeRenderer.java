@@ -59,11 +59,19 @@ public final class TabBadgeRenderer {
             return;
         }
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().scale(1.0f / guiPerDesign, 1.0f / guiPerDesign);
-        Render2D.beginFrame(graphics);
-        Fonts.KIMIKO.msdf(GLYPH, badgeX, badgeY, 7.0f, -7695373, -4938241, -4938241, -7695373);
-        Render2D.flush();
-        graphics.getMatrices().popMatrix();
+        try {
+            graphics.getMatrices().scale(1.0f / guiPerDesign, 1.0f / guiPerDesign);
+            Render2D.beginFrame(graphics);
+            try {
+                Fonts.KIMIKO.msdf(GLYPH, badgeX, badgeY, 7.0f, -7695373, -4938241, -4938241, -7695373);
+            }
+            finally {
+                Render2D.flush();
+            }
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final int textShift() {

@@ -87,7 +87,7 @@ public final class ConfigIdentity {
         catch (Throwable ignored) {
             string = "";
         }
-        return string;
+        return string != null ? string : "";
     }
 
     @JvmStatic

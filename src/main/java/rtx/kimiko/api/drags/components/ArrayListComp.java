@@ -125,8 +125,11 @@ extends Draggable {
     @Override
     public void readState(@NotNull JsonObject state) {
         Intrinsics.checkNotNullParameter((Object)state, (String)"state");
-        if (state.has("dockRight")) {
-            this.dockedRight = state.get("dockRight").getAsBoolean();
+        if (state.has("dockRight") && state.get("dockRight") != null && state.get("dockRight").isJsonPrimitive()) {
+            try {
+                this.dockedRight = state.get("dockRight").getAsBoolean();
+            }
+            catch (Exception exception) {}
         }
     }
 
@@ -173,9 +176,10 @@ extends Draggable {
         this.updateIconReveal(alm != null && alm.categoryIcons(), dt, gap > 250L);
         this.refreshMetrics(rows);
         if (!Float.isNaN(this.lastPinnedHeight) && bottomAnchored && !this.getDrag().isDragging() && Math.abs(heightDelta = this.currentHeight - this.lastPinnedHeight) > 1.0E-4f) {
-            this.getDrag().adjustY(-heightDelta);
+            float scaledDelta = heightDelta * this.getScale();
+            this.getDrag().adjustY(-scaledDelta);
             this.getDrag().syncToTarget();
-            this.getDrag().shiftRenderLock$rtx_kimiko_kimiko(0.0f, -heightDelta);
+            this.getDrag().shiftRenderLock$rtx_kimiko_kimiko(0.0f, -scaledDelta);
         }
         this.lastPinnedHeight = this.currentHeight;
         this.keepRightDock();
@@ -195,66 +199,74 @@ extends Draggable {
         float originX = x + this.currentWidth * 0.5f;
         float originY = y + this.currentHeight * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        Render2D.beginFrame(graphics);
-        float plateCenterX = x + this.currentWidth * 0.5f;
-        float plateCenterY = y + this.currentHeight * 0.5f;
-        InterfaceModule im = InterfaceModule.Companion.getInstance();
-        int waveColorA = 0;
-        int waveColorB = 0;
-        if (im != null && im.isRainbowClientColor()) {
-            waveColorA = ClientAccent.rainbowFlow(0.0f, 255.0f);
-            waveColorB = ClientAccent.rainbowFlow(-0.1f, 255.0f);
-        } else {
-            int colB;
-            int colA = ClientAccent.gradientAAt(255.0f, plateCenterX, plateCenterY);
-            if ((colA & 0xFFFFFF) == ((colB = ClientAccent.gradientBAt(255.0f, plateCenterX, plateCenterY)) & 0xFFFFFF)) {
-                colB = ArrayListComp.Companion.mixWhite(colA, 0.3f);
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            Render2D.beginFrame(graphics);
+            try {
+                float plateCenterX = x + this.currentWidth * 0.5f;
+                float plateCenterY = y + this.currentHeight * 0.5f;
+                InterfaceModule im = InterfaceModule.Companion.getInstance();
+                int waveColorA = 0;
+                int waveColorB = 0;
+                if (im != null && im.isRainbowClientColor()) {
+                    waveColorA = ClientAccent.rainbowFlow(0.0f, 255.0f);
+                    waveColorB = ClientAccent.rainbowFlow(-0.1f, 255.0f);
+                } else {
+                    int colB;
+                    int colA = ClientAccent.gradientAAt(255.0f, plateCenterX, plateCenterY);
+                    if ((colA & 0xFFFFFF) == ((colB = ClientAccent.gradientBAt(255.0f, plateCenterX, plateCenterY)) & 0xFFFFFF)) {
+                        colB = ArrayListComp.Companion.mixWhite(colA, 0.3f);
+                    }
+                    waveColorA = colA;
+                    waveColorB = colB;
+                }
+                if (this.rowCountMetric > 0) {
+                    RectUtil.drawClientShape(x, y, this.rowWidths, this.rowHeights, this.rowCountMetric, 0.0f, 1.0f, 3.0f, alpha, leftAligned, bottomAnchored, 0.05f, phase, waveColorA, waveColorB);
+                } else {
+                    RectUtil.drawClientRect(x, y, this.currentWidth, this.currentHeight, 3.0f, alpha);
+                }
+                int drawn = 0;
+                float rowY = y + 0.0f;
+                for (Module module : rows) {
+                    float progress = this.rowProgress(module);
+                    if (progress <= 0.001f) continue;
+                    float rowH = 8.7f * progress;
+                    float iconT = this.iconProgress(drawn);
+                    float iconWidth = this.iconSlot(iconT);
+                    float textWidth = Fonts.MEDIUM.msdfWidth(module.getName(), 7.2f);
+                    float textX = leftAligned ? x + 1.5f + iconWidth : x + this.currentWidth - 1.5f - iconWidth - textWidth;
+                    float textY = rowY + (rowH - 7.2f) * 0.5f - 0.3f;
+                    float rowAlpha = ArrayListComp.Companion.clamp(alpha * progress, 0.0f, 1.0f);
+                    float wave = 0.5f + 0.5f * (float)Math.sin((rowY + rowH * 0.5f) * 0.05f - phase);
+                    int base = ColorEngine.multAlpha(ClientAccent.mix(waveColorA, waveColorB, wave), rowAlpha);
+                    ArrayListComp.Companion.drawGradientText(module.getName(), textX, textY, rowAlpha, base);
+                    if (iconT > 0.001f) {
+                        float iconCenterX = leftAligned ? x + 1.5f + ArrayListComp.Companion.iconAdvance() * 0.5f : x + this.currentWidth - 1.5f - ArrayListComp.Companion.iconAdvance() * 0.5f;
+                        this.drawCategoryIcon(graphics, module.getCategory(), iconCenterX, rowY + rowH * 0.5f, iconT, leftAligned ? -1.0f : 1.0f, base, wave);
+                    }
+                    ++drawn;
+                    rowY += rowH;
+                }
             }
-            waveColorA = colA;
-            waveColorB = colB;
-        }
-        if (this.rowCountMetric > 0) {
-            RectUtil.drawClientShape(x, y, this.rowWidths, this.rowHeights, this.rowCountMetric, 0.0f, 1.0f, 3.0f, alpha, leftAligned, bottomAnchored, 0.05f, phase, waveColorA, waveColorB);
-        } else {
-            RectUtil.drawClientRect(x, y, this.currentWidth, this.currentHeight, 3.0f, alpha);
-        }
-        int drawn = 0;
-        float rowY = y + 0.0f;
-        for (Module module : rows) {
-            float progress = this.rowProgress(module);
-            if (progress <= 0.001f) continue;
-            float rowH = 8.7f * progress;
-            float iconT = this.iconProgress(drawn);
-            float iconWidth = this.iconSlot(iconT);
-            float textWidth = Fonts.MEDIUM.msdfWidth(module.getName(), 7.2f);
-            float textX = leftAligned ? x + 1.5f + iconWidth : x + this.currentWidth - 1.5f - iconWidth - textWidth;
-            float textY = rowY + (rowH - 7.2f) * 0.5f - 0.3f;
-            float rowAlpha = ArrayListComp.Companion.clamp(alpha * progress, 0.0f, 1.0f);
-            float wave = 0.5f + 0.5f * (float)Math.sin((rowY + rowH * 0.5f) * 0.05f - phase);
-            int base = ColorEngine.multAlpha(ClientAccent.mix(waveColorA, waveColorB, wave), rowAlpha);
-            ArrayListComp.Companion.drawGradientText(module.getName(), textX, textY, rowAlpha, base);
-            if (iconT > 0.001f) {
-                float iconCenterX = leftAligned ? x + 1.5f + ArrayListComp.Companion.iconAdvance() * 0.5f : x + this.currentWidth - 1.5f - ArrayListComp.Companion.iconAdvance() * 0.5f;
-                this.drawCategoryIcon(graphics, module.getCategory(), iconCenterX, rowY + rowH * 0.5f, iconT, leftAligned ? -1.0f : 1.0f, base, wave);
+            finally {
+                Render2D.flush();
             }
-            ++drawn;
-            rowY += rowH;
         }
-        Render2D.flush();
-        graphics.getMatrices().popMatrix();
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final boolean isRightHalf() {
         float guiWidth = Math.max(1.0f, Position.Companion.screenWidth());
-        return this.getX() + this.currentWidth * 0.5f > guiWidth * 0.5f;
+        return this.getX() + this.scaledWidth() * 0.5f > guiWidth * 0.5f;
     }
 
     private final boolean isBottomHalf() {
         float guiHeight = Math.max(1.0f, Position.Companion.screenHeight());
-        return this.getY() + this.currentHeight * 0.5f > guiHeight * 0.5f;
+        return this.getY() + this.scaledHeight() * 0.5f > guiHeight * 0.5f;
     }
 
     private final void updateOrientation() {
@@ -391,7 +403,7 @@ Map $this$getOrPut$iv = this.rowAnimations;
         float[] bounds = Fonts.KIMIKO.msdfBounds(glyph, 6.4f);
         float drawX = 0.0f;
         float drawY = 0.0f;
-        if (bounds.length >= 4 && bounds[3] - bounds[1] > 0.0f) {
+        if (bounds != null && bounds.length >= 4 && bounds[3] - bounds[1] > 0.0f) {
             drawX = iconX - (bounds[0] + bounds[2]) * 0.5f;
             drawY = centerY - (bounds[1] + bounds[3]) * 0.5f;
         } else {
@@ -485,12 +497,16 @@ Map $this$getOrPut$iv = this.rowAnimations;
 
         private final void drawGlyph(DrawContext graphics, String glyph, float drawX, float drawY, float pivotX, float pivotY, float spinDegrees, float scale, int color) {
             graphics.getMatrices().pushMatrix();
-            graphics.getMatrices().translate(pivotX, pivotY);
-            graphics.getMatrices().rotate((float)Math.toRadians(spinDegrees));
-            graphics.getMatrices().scale(scale);
-            graphics.getMatrices().translate(-pivotX, -pivotY);
-            Fonts.KIMIKO.msdf(glyph, drawX, drawY, 6.4f, color);
-            graphics.getMatrices().popMatrix();
+            try {
+                graphics.getMatrices().translate(pivotX, pivotY);
+                graphics.getMatrices().rotate((float)Math.toRadians(spinDegrees));
+                graphics.getMatrices().scale(scale);
+                graphics.getMatrices().translate(-pivotX, -pivotY);
+                Fonts.KIMIKO.msdf(glyph, drawX, drawY, 6.4f, color);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
 
         private final float easeOutBack(float value) {

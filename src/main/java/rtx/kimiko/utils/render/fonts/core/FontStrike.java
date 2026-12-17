@@ -114,6 +114,9 @@ implements AutoCloseable {
 
     @NotNull
     public final GlyphInfo glyph(int codePoint) {
+        if (!Character.isValidCodePoint(codePoint)) {
+            return GlyphInfo.Companion.empty(0.0f);
+        }
         if (codePoint == 9) {
             GlyphInfo space = this.glyph(32);
             return space.withAdvance(space.advance() * 4.0f);
@@ -124,6 +127,9 @@ implements AutoCloseable {
         Intrinsics.checkNotNullExpressionValue((Object)cArray, (String)"toChars(...)");
         char[] cArray2 = cArray;
         GlyphVector vector = font.createGlyphVector(this.renderContext, new String(cArray2));
+        if (vector.getNumGlyphs() <= 0) {
+            return GlyphInfo.Companion.empty(0.0f);
+        }
         int glyphCode = vector.getGlyphCode(0);
         float advance = vector.getGlyphMetrics(0).getAdvance() / this.oversample;
         return this.glyph(sourceFont, glyphCode, advance);
@@ -350,6 +356,9 @@ implements AutoCloseable {
         GlyphVector glyphVector = font.createGlyphVector(this.renderContext, nArray);
         Intrinsics.checkNotNullExpressionValue((Object)glyphVector, (String)"createGlyphVector(...)");
         GlyphVector vector = glyphVector;
+        if (vector.getNumGlyphs() <= 0) {
+            return GlyphInfo.Companion.empty(Math.max(fallbackAdvance, 0.0f));
+        }
         GlyphMetrics metrics = vector.getGlyphMetrics(0);
         float advance = Math.max(fallbackAdvance > 0.0f ? fallbackAdvance : metrics.getAdvance() / this.oversample, 0.0f);
         Rectangle rectangle = vector.getPixelBounds(this.renderContext, 0.0f, 0.0f);
@@ -360,20 +369,24 @@ implements AutoCloseable {
         }
         int imageWidth = bounds.width + this.glyphPadding * 2;
         int imageHeight = bounds.height + this.glyphPadding * 2;
-        if (imageWidth <= 0 || imageHeight <= 0 || imageWidth > 2048 || imageHeight > 2048) {
+        if (imageWidth <= 0 || imageHeight <= 0 || imageWidth > 2045 || imageHeight > 2045) {
             return GlyphInfo.Companion.empty(advance);
         }
         BufferedImage image = new BufferedImage(imageWidth, imageHeight, 2);
         Graphics2D graphics = image.createGraphics();
-        graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
-        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
-        graphics.setRenderingHint(RenderingHints.KEY_COLOR_RENDERING, RenderingHints.VALUE_COLOR_RENDER_QUALITY);
-        graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_NORMALIZE);
-        graphics.setColor(Color.WHITE);
-        graphics.drawGlyphVector(vector, this.glyphPadding - bounds.x, this.glyphPadding - bounds.y);
-        graphics.dispose();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
+            graphics.setRenderingHint(RenderingHints.KEY_COLOR_RENDERING, RenderingHints.VALUE_COLOR_RENDER_QUALITY);
+            graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_NORMALIZE);
+            graphics.setColor(Color.WHITE);
+            graphics.drawGlyphVector(vector, this.glyphPadding - bounds.x, this.glyphPadding - bounds.y);
+        }
+        finally {
+            graphics.dispose();
+        }
         this.strengthenSmallGlyph(image);
         GlyphAtlasPage.Allocation allocation = this.allocate(imageWidth, imageHeight);
         if (allocation == null) {
@@ -399,8 +412,13 @@ implements AutoCloseable {
             return allocation;
         }
         GlyphAtlasPage page = new GlyphAtlasPage(2048);
+        GlyphAtlasPage.Allocation allocation = page.allocate(width, height);
+        if (allocation == null) {
+            page.close();
+            return null;
+        }
         this.pages.add(page);
-        return page.allocate(width, height);
+        return allocation;
     }
 
     private final Font physicalFont(Font sourceFont) {

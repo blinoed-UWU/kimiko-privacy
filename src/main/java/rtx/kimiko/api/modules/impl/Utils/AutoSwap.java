@@ -103,16 +103,13 @@ extends Module {
             return;
         }
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
-        if (clientPlayerEntity2 == null) {
-            return;
-        }
-        ClientPlayerEntity player = clientPlayerEntity2;
-        if (this.mc.world == null || this.mc.getWindow() == null || this.mc.currentScreen != null) {
+        if (clientPlayerEntity2 == null || this.mc.world == null || this.mc.getWindow() == null || this.mc.currentScreen != null) {
             this.restoreMovement();
             this.resetState();
             this.lastDown = false;
             return;
         }
+        ClientPlayerEntity player = clientPlayerEntity2;
         if (this.state != State.IDLE) {
             this.maintainMovementStop();
             this.processSwap();
@@ -142,7 +139,8 @@ extends Module {
                     return;
                 }
                 Predicate<ItemStack> target = this.resolveTarget();
-                ItemStack targetStack = HotbarSwapper.find(target);
+                ItemStack foundStack = HotbarSwapper.find(target);
+                ItemStack targetStack = foundStack != null ? foundStack.copy() : ItemStack.EMPTY;
                 if (HotbarSwapper.swapToOffhand(target) && !targetStack.isEmpty()) {
                     MutableText mutableText2 = Text.literal((String)I18n.tr("Auto Swap свапнул на ")).formatted(Formatting.WHITE).append((Text)targetStack.getName().copy().formatted(targetStack.getRarity().getFormatting()));
                     Intrinsics.checkNotNullExpressionValue((Object)mutableText2, (String)"append(...)");
@@ -164,7 +162,7 @@ extends Module {
 
     private final void maintainMovementStop() {
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
-        if (clientPlayerEntity2 == null) {
+        if (clientPlayerEntity2 == null || this.mc.options == null) {
             return;
         }
         ClientPlayerEntity player = clientPlayerEntity2;
@@ -181,6 +179,10 @@ extends Module {
 
     private final void restoreMovement() {
         if (!this.keysOverridden) {
+            return;
+        }
+        if (this.mc.options == null) {
+            this.keysOverridden = false;
             return;
         }
         KeyBinding keyBinding2 = this.mc.options.forwardKey;
@@ -210,6 +212,9 @@ extends Module {
 
     private final boolean isPhysicallyDown(KeyBinding key) {
         boolean bl;
+        if (key.isUnbound()) {
+            return false;
+        }
         Window window2 = this.mc.getWindow();
         if (window2 == null) {
             return false;
@@ -218,6 +223,9 @@ extends Module {
         try {
             Intrinsics.checkNotNull((Object)key, (String)"null cannot be cast to non-null type mixin.accessor.KeyMappingAccessor");
             InputUtil.Key bound = ((KeyMappingAccessor)key).kimiko$getBoundKey();
+            if (bound == null || bound.getCode() < 0) {
+                return false;
+            }
             bl = bound.getCategory() == InputUtil.Type.MOUSE ? GLFW.glfwGetMouseButton((long)window.getHandle(), (int)bound.getCode()) == 1 : InputUtil.isKeyPressed((Window)window, (int)bound.getCode());
         }
         catch (Throwable t) {

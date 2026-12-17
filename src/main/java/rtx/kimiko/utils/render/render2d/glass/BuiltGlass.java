@@ -233,22 +233,22 @@ public final class BuiltGlass {
 
     @NotNull
     public final BuiltGlass withBlurRadius(float blurRadius) {
-        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, blurRadius, this.secondColor, this.colorOffset, this.splitIndex, this.paletteSlot, 0.0f, 0.0f, 0x1800000, null);
+        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, blurRadius, this.secondColor, this.colorOffset, this.splitIndex, this.paletteSlot, this.scissorFade, this.scissorTop);
     }
 
     @NotNull
     public final BuiltGlass withSplitIndex(int splitIndex) {
-        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, splitIndex, this.paletteSlot, 0.0f, 0.0f, 0x1800000, null);
+        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, splitIndex, this.paletteSlot, this.scissorFade, this.scissorTop);
     }
 
     @NotNull
     public final BuiltGlass withPaletteSlot(int paletteSlot) {
-        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, this.splitIndex, paletteSlot, 0.0f, 0.0f, 0x1800000, null);
+        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, this.secondColor, this.colorOffset, this.splitIndex, paletteSlot, this.scissorFade, this.scissorTop);
     }
 
     @NotNull
     public final BuiltGlass withSecondColor(int secondColor, float colorOffset) {
-        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, secondColor, colorOffset, this.splitIndex, this.paletteSlot, 0.0f, 0.0f, 0x1800000, null);
+        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, this.z, this.blurRadius, secondColor, colorOffset, this.splitIndex, this.paletteSlot, this.scissorFade, this.scissorTop);
     }
 
     @NotNull
@@ -256,7 +256,7 @@ public final class BuiltGlass {
         int sr = Math.max(0, Math.min(255, Math.round(spread * 255.0f)));
         int sg = Math.max(0, Math.min(255, Math.round(saturation * 255.0f)));
         int packed = 0xFF000000 | sr << 16 | sg << 8;
-        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, 1.0f, this.blurRadius, packed, this.colorOffset, this.splitIndex, this.paletteSlot, 0.0f, 0.0f, 0x1800000, null);
+        return new BuiltGlass(this.x, this.y, this.width, this.height, this.radiusTopLeft, this.radiusTopRight, this.radiusBottomRight, this.radiusBottomLeft, this.color, this.globalAlpha, this.fresnelPower, this.fresnelColor, this.baseAlpha, this.fresnelInvert, this.fresnelMix, this.distortStrength, this.squirt, 1.0f, this.blurRadius, packed, this.colorOffset, this.splitIndex, this.paletteSlot, this.scissorFade, this.scissorTop);
     }
 
     public final float component1() {

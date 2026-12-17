@@ -37,13 +37,13 @@ public final class Render2DCoordinateSpace {
     @JvmStatic
     public static final float pushUiZoom(float zoom) {
         float previous = uiZoom;
-        uiZoom = zoom > 0.0f ? zoom : 1.0f;
+        uiZoom = Float.isFinite(zoom) && zoom > 0.0f ? zoom : 1.0f;
         return previous;
     }
 
     @JvmStatic
     public static final void popUiZoom(float previous) {
-        uiZoom = previous > 0.0f ? previous : 1.0f;
+        uiZoom = Float.isFinite(previous) && previous > 0.0f ? previous : 1.0f;
     }
 
     @JvmStatic
@@ -125,22 +125,22 @@ public final class Render2DCoordinateSpace {
 
     @JvmStatic
     public static final double designXFromGui(double guiX) {
-        double design = guiX / (double)Render2DCoordinateSpace.guiIndependentScale();
+        double design = guiX / (double)Math.max(1.0E-4f, Render2DCoordinateSpace.guiIndependentScale());
         if (!Render2DCoordinateSpace.zoomed()) {
             return design;
         }
         double cx = Render2DCoordinateSpace.designCenterX();
-        return cx + (design - cx) / (double)uiZoom;
+        return cx + (design - cx) / (double)Math.max(1.0E-4f, uiZoom);
     }
 
     @JvmStatic
     public static final double designYFromGui(double guiY) {
-        double design = guiY / (double)Render2DCoordinateSpace.guiIndependentScale();
+        double design = guiY / (double)Math.max(1.0E-4f, Render2DCoordinateSpace.guiIndependentScale());
         if (!Render2DCoordinateSpace.zoomed()) {
             return design;
         }
         double cy = Render2DCoordinateSpace.designCenterY();
-        return cy + (design - cy) / (double)uiZoom;
+        return cy + (design - cy) / (double)Math.max(1.0E-4f, uiZoom);
     }
 
     @JvmStatic
@@ -181,10 +181,8 @@ public final class Render2DCoordinateSpace {
 
     @JvmStatic
     public static final float designScreenWidth() {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
-        if (minecraft.getWindow() == null) {
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null || minecraft.getWindow() == null) {
             return 960.0f;
         }
         return (float)minecraft.getWindow().getFramebufferWidth() / 2.0f;
@@ -192,10 +190,8 @@ public final class Render2DCoordinateSpace {
 
     @JvmStatic
     public static final float designScreenHeight() {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient minecraft = minecraftClient2;
-        if (minecraft.getWindow() == null) {
+        MinecraftClient minecraft = MinecraftClient.getInstance();
+        if (minecraft == null || minecraft.getWindow() == null) {
             return 540.0f;
         }
         return (float)minecraft.getWindow().getFramebufferHeight() / 2.0f;

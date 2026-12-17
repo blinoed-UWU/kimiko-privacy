@@ -31,7 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import mods.acountswiher.ru.vidtu.ias.IAS;
 import mods.acountswiher.ru.vidtu.ias.account.MicrosoftAccount;
@@ -58,8 +58,6 @@ Closeable {
     @NotNull
     private static final String STATE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_";
     @NotNull
-    private static final Pattern DATA_EXTRACT_PATTERN = Pattern.compile("^code=([^&]*)&state=([^&]*)$");
-    @NotNull
     private static final Pattern CODE_OBFUSCATE_PATTERN = Pattern.compile("code=[^&]*", 2);
     @NotNull
     private final String doneMessage;
@@ -71,8 +69,9 @@ Closeable {
     private final HttpServer server;
     @NotNull
     private final String state;
-    private int port;
-    private boolean once;
+    private volatile int port;
+    private final AtomicBoolean once = new AtomicBoolean(false);
+    private final AtomicBoolean closed = new AtomicBoolean(false);
 
     public MSAuthServer(@NotNull String doneMessage, @NotNull Crypt crypt, @NotNull CreateHandler handler) {
         try {
@@ -103,15 +102,14 @@ Closeable {
             this.server.createContext("/", ex -> {
                 try {
                     byte[] data;
-                    if (this.once) {
-                        ex.close();
-                        return;
-                    }
                     if (!ex.getRemoteAddress().getAddress().isLoopbackAddress()) {
                         ex.close();
                         return;
                     }
-                    this.once = true;
+                    if (!this.once.compareAndSet(false, true)) {
+                        ex.close();
+                        return;
+                    }
                     URI uri = ex.getRequestURI();
                     try (InputStream in = MSAuthServer.class.getResourceAsStream("/ias_auth.html");){
                         Objects.requireNonNull(in, "Auth page is null.");
@@ -248,15 +246,28 @@ Closeable {
                 if (query.toLowerCase(Locale.ROOT).contains("access_denied")) {
                     throw new FriendlyException("Invalid query (access denied): " + CODE_OBFUSCATE_PATTERN.matcher(query).replaceAll("code=[CODE]"), "ias.error.cancel");
                 }
-                Matcher matcher = DATA_EXTRACT_PATTERN.matcher(query);
-                if (!matcher.matches()) {
+                String code = null;
+                String returnedState = null;
+                for (String pair : query.split("&")) {
+                    int eq = pair.indexOf('=');
+                    if (eq <= 0) {
+                        continue;
+                    }
+                    String key = pair.substring(0, eq);
+                    String val = pair.substring(eq + 1);
+                    if ("code".equals(key)) {
+                        code = val;
+                    } else if ("state".equals(key)) {
+                        returnedState = val;
+                    }
+                }
+                if (code == null || code.isEmpty() || returnedState == null || returnedState.isEmpty()) {
                     throw new IllegalStateException("Invalid query: " + CODE_OBFUSCATE_PATTERN.matcher(query).replaceAll("code=[CODE]"));
                 }
-                String state = matcher.group(2);
-                if (!this.state.equals(state)) {
-                    throw new IllegalStateException("Expected state " + state + ", got " + this.state);
+                if (!this.state.equals(returnedState)) {
+                    throw new IllegalStateException("State mismatch during MS auth callback.");
                 }
-                return matcher.group(1);
+                return code;
             }, IAS.executor()).thenComposeAsync((String code) -> {
                 if (code == null || this.handler.cancelled()) {
                     return CompletableFuture.completedFuture((MSTokens)null);
@@ -354,18 +365,28 @@ Closeable {
                 MicrosoftAccount account = new MicrosoftAccount(this.crypt.insecure(), uuid, name, (byte[])data.get());
                 this.handler.success(account);
             }, IAS.executor()).exceptionallyAsync((Throwable t) -> {
-                this.handler.error(new RuntimeException("Unable to create an MS account.", t));
+                if (!this.handler.cancelled()) {
+                    this.handler.error(new RuntimeException("Unable to create an MS account.", t));
+                }
                 return null;
             }, IAS.executor());
         }
         catch (Throwable t2) {
-            this.handler.error(new RuntimeException("Unable to finalize MS auth.", t2));
+            if (!this.handler.cancelled()) {
+                this.handler.error(new RuntimeException("Unable to finalize MS auth.", t2));
+            }
         }
     }
 
     @Override
     public void close() {
-        this.server.stop(0);
+        if (this.closed.compareAndSet(false, true)) {
+            try {
+                this.server.stop(0);
+            }
+            catch (Throwable ignored) {
+            }
+        }
     }
 
     @Contract(pure=true)

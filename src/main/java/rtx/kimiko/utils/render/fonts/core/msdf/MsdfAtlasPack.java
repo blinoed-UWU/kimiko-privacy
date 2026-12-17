@@ -76,23 +76,29 @@ public final class MsdfAtlasPack {
     @JvmStatic
     @Nullable
     public static final Identifier texture() {
-        INSTANCE.build();
-        return packedTexture;
+        synchronized (INSTANCE) {
+            INSTANCE.build();
+            return packedTexture;
+        }
     }
 
     @JvmStatic
     @Nullable
     public static final Placement placement(@NotNull String basePath) {
         Intrinsics.checkNotNullParameter((Object)basePath, (String)"basePath");
-        INSTANCE.build();
-        return PLACEMENTS.get(basePath);
+        synchronized (INSTANCE) {
+            INSTANCE.build();
+            return PLACEMENTS.get(basePath);
+        }
     }
 
     @JvmStatic
     public static final void invalidate() {
-        attempted = false;
-        packedTexture = null;
-        PLACEMENTS.clear();
+        synchronized (INSTANCE) {
+            attempted = false;
+            packedTexture = null;
+            PLACEMENTS.clear();
+        }
     }
 
     /*
@@ -102,12 +108,13 @@ public final class MsdfAtlasPack {
         if (attempted) {
             return;
         }
-        attempted = true;
         MinecraftClient minecraft = MinecraftClient.getInstance();
-        if (minecraft == null) {
+        if (minecraft == null || minecraft.getResourceManager() == null || minecraft.getTextureManager() == null) {
             return;
         }
+        attempted = true;
         LinkedHashMap<String, NativeImage> sources = new LinkedHashMap<>();
+        NativeImage packed = null;
         try {
             int width = 0;
             int height = 0;
@@ -121,7 +128,7 @@ public final class MsdfAtlasPack {
             if (sources.isEmpty()) {
                 return;
             }
-            NativeImage packed = new NativeImage(width, Math.max(1, height), false);
+            packed = new NativeImage(width, Math.max(1, height), false);
             int cursorY = 0;
             for (Map.Entry<String, NativeImage> entry : sources.entrySet()) {
                 String key = entry.getKey();
@@ -137,12 +144,23 @@ public final class MsdfAtlasPack {
                 cursorY += image.getHeight() + 8;
             }
             Identifier id = Identifier.of(Kimiko.Companion.namespace(), "fonts/packed_msdf_atlas");
-            minecraft.getTextureManager().registerTexture(id, (AbstractTexture)new NativeImageBackedTexture(MsdfAtlasPack::build$lambda$0, packed));
+            NativeImageBackedTexture texture = new NativeImageBackedTexture(MsdfAtlasPack::build$lambda$0, packed);
+            packed = null;
+            try {
+                minecraft.getTextureManager().registerTexture(id, (AbstractTexture)texture);
+            }
+            catch (Throwable registerEx) {
+                texture.close();
+                throw registerEx;
+            }
             packedTexture = id;
             Object[] objectArray = new Object[]{sources.size(), width, height};
             LOGGER.info("[MSDF] Packed {} atlases into {}x{}", objectArray);
         }
         catch (Throwable throwable) {
+            if (packed != null) {
+                packed.close();
+            }
             LOGGER.warn("[MSDF] Atlas packing failed, falling back to per-font textures", throwable);
             packedTexture = null;
             PLACEMENTS.clear();

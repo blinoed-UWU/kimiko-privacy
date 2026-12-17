@@ -56,6 +56,9 @@ public final class Card {
 
     @JvmStatic
     public static final boolean beats(int attack, int defense, int trumpSuit) {
+        if (!Card.isValid(attack) || !Card.isValid(defense)) {
+            return false;
+        }
         if (Card.suitOf(defense) == Card.suitOf(attack)) {
             return Card.rankOf(defense) > Card.rankOf(attack);
         }

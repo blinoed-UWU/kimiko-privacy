@@ -102,6 +102,13 @@ extends Module {
         ClientPlayerEntity player = this.mc.player;
         ClientWorld level = this.mc.world;
         if (player == null || level == null) {
+            this.boxes.clear();
+            return;
+        }
+        if (event.getPositionMatrix() == null || event.getProjectionMatrix() == null) {
+            return;
+        }
+        if (event.getCamera() == null && this.mc.gameRenderer == null) {
             return;
         }
         Vec3d vec3d2 = event.getCamera() != null ? event.getCamera().getCameraPos() : this.mc.gameRenderer.getCamera().getCameraPos();

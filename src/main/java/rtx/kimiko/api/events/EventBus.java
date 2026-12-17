@@ -22,12 +22,17 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import kotlin.Metadata;
@@ -56,6 +61,8 @@ public final class EventBus {
     @NotNull
     private final ConcurrentHashMap<Class<?>, Binding[]> bindings = new ConcurrentHashMap();
     @NotNull
+    private final Set<Object> subscribed = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    @NotNull
     private final AtomicInteger insertionCounter = new AtomicInteger();
     @NotNull
     private static final EventBus INSTANCE = new EventBus();
@@ -77,6 +84,9 @@ public final class EventBus {
         if (specs.isEmpty()) {
             return;
         }
+        if (!this.subscribed.add(listener)) {
+            return;
+        }
         for (HandlerSpec spec : specs) {
             MethodHandle methodHandle = spec.getHandle().bindTo(listener);
             Intrinsics.checkNotNullExpressionValue((Object)methodHandle, (String)"bindTo(...)");
@@ -94,6 +104,9 @@ public final class EventBus {
      */
     public final synchronized void unsubscribe(@NotNull Object listener) {
         Intrinsics.checkNotNullParameter((Object)listener, (String)"listener");
+        if (!this.subscribed.remove(listener)) {
+            return;
+        }
         for (Map.Entry<Class<?>, Binding[]> entry : ((Map<Class<?>, Binding[]>)this.bindings).entrySet()) {
             Class<?> eventType = entry.getKey();
             Binding[] current = entry.getValue();
@@ -266,13 +279,19 @@ public final class EventBus {
 
         private final List<HandlerSpec> scanHandlers(Class<?> clazz) {
             ArrayList<HandlerSpec> specs = new ArrayList<HandlerSpec>();
+            HashSet<String> seenOverrides = new HashSet<String>();
             for (Class<?> current = clazz; current != null && current != Object.class; current = current.getSuperclass()) {
                 Method[] methodArray = current.getDeclaredMethods();
                 for (Method method : methodArray) {
+                    if (method.isBridge() || method.isSynthetic() || Modifier.isStatic(method.getModifiers())) continue;
                     EventHandler annotation = method.getAnnotation(EventHandler.class);
                     if (annotation == null || method.getParameterCount() != 1) continue;
                     Class<?> paramType = method.getParameterTypes()[0];
                     if (!Event.class.isAssignableFrom(paramType)) continue;
+                    if (!Modifier.isPrivate(method.getModifiers())) {
+                        String sig = method.getName() + "#" + paramType.getName();
+                        if (!seenOverrides.add(sig)) continue;
+                    }
                     try {
                         method.setAccessible(true);
                         MethodHandle handle = MethodHandles.lookup().unreflect(method);

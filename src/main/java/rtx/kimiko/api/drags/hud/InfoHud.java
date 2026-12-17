@@ -69,9 +69,10 @@ public final class InfoHud {
         if (module == null || !module.isEnabled()) {
             return;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null) {
+            return;
+        }
         ClientPlayerEntity player = mc.player;
         if (player == null || mc.world == null) {
             return;
@@ -83,30 +84,34 @@ public final class InfoHud {
         float top = bottom - lineH;
         DrawContext graphics = event.getGraphics();
         Render2D.beginFrame(graphics);
-        Seg[] segArray = new Seg[]{new Seg("BPS ", -3618608), new Seg(InfoHud.Companion.bps((PlayerEntity)player), -11665561)};
-        Seg[] bps = segArray;
-        Seg[] segArray2 = new Seg[]{new Seg("XYZ ", -3618608), new Seg(InfoHud.Companion.coords(player.getX(), player.getY(), player.getZ()), -11665561), new Seg("  " + InfoHud.Companion.otherDim(mc, (PlayerEntity)player), -3618608)};
-        Seg[] xyz = segArray2;
-        InfoHud.Companion.drawSegs(bps, 5.0f, top);
-        InfoHud.Companion.drawSegs(xyz, 5.0f, bottom);
-        Seg[] segArray3 = new Seg[]{new Seg("Ping ", -3618608), new Seg(InfoHud.Companion.ping(mc, (PlayerEntity)player) + "ms", -45747)};
-        Seg[] ping = segArray3;
-        Seg[] segArray4 = new Seg[]{new Seg("FPS ", -3618608), new Seg(String.valueOf(mc.getCurrentFps()), -45747)};
-        Seg[] fps = segArray4;
-        Seg[] segArray5 = new Seg[2];
-        segArray5[0] = new Seg("TPS ", -3618608);
-        Locale locale = Locale.ROOT;
-        String string = "%.1f";
-        Object[] objectArray = new Object[]{Float.valueOf(Network.getTPS())};
-        String string2 = String.format(locale, string, Arrays.copyOf(objectArray, objectArray.length));
-        Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"format(...)");
-        segArray5[1] = new Seg(string2, -45747);
-        Seg[] tps = segArray5;
-        float middle = bottom - lineH;
-        InfoHud.Companion.drawSegs(fps, screenW - 5.0f - InfoHud.Companion.width(fps), middle - lineH);
-        InfoHud.Companion.drawSegs(tps, screenW - 5.0f - InfoHud.Companion.width(tps), middle);
-        InfoHud.Companion.drawSegs(ping, screenW - 5.0f - InfoHud.Companion.width(ping), bottom);
-        Render2D.flush();
+        try {
+            Seg[] segArray = new Seg[]{new Seg("BPS ", -3618608), new Seg(InfoHud.Companion.bps((PlayerEntity)player), -11665561)};
+            Seg[] bps = segArray;
+            Seg[] segArray2 = new Seg[]{new Seg("XYZ ", -3618608), new Seg(InfoHud.Companion.coords(player.getX(), player.getY(), player.getZ()), -11665561), new Seg("  " + InfoHud.Companion.otherDim(mc, (PlayerEntity)player), -3618608)};
+            Seg[] xyz = segArray2;
+            InfoHud.Companion.drawSegs(bps, 5.0f, top);
+            InfoHud.Companion.drawSegs(xyz, 5.0f, bottom);
+            Seg[] segArray3 = new Seg[]{new Seg("Ping ", -3618608), new Seg(InfoHud.Companion.ping(mc, (PlayerEntity)player) + "ms", -45747)};
+            Seg[] ping = segArray3;
+            Seg[] segArray4 = new Seg[]{new Seg("FPS ", -3618608), new Seg(String.valueOf(mc.getCurrentFps()), -45747)};
+            Seg[] fps = segArray4;
+            Seg[] segArray5 = new Seg[2];
+            segArray5[0] = new Seg("TPS ", -3618608);
+            Locale locale = Locale.ROOT;
+            String string = "%.1f";
+            Object[] objectArray = new Object[]{Float.valueOf(Network.getTPS())};
+            String string2 = String.format(locale, string, Arrays.copyOf(objectArray, objectArray.length));
+            Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"format(...)");
+            segArray5[1] = new Seg(string2, -45747);
+            Seg[] tps = segArray5;
+            float middle = bottom - lineH;
+            InfoHud.Companion.drawSegs(fps, screenW - 5.0f - InfoHud.Companion.width(fps), middle - lineH);
+            InfoHud.Companion.drawSegs(tps, screenW - 5.0f - InfoHud.Companion.width(tps), middle);
+            InfoHud.Companion.drawSegs(ping, screenW - 5.0f - InfoHud.Companion.width(ping), bottom);
+        }
+        finally {
+            Render2D.flush();
+        }
     }
 
     @JvmStatic

@@ -577,51 +577,26 @@ public final class GoldenHaloRenderer {
         Iterator iterator = keyframes.iterator();
         Intrinsics.checkNotNullExpressionValue((Object)iterator, (String)"iterator(...)");
         Iterator iterator2 = iterator;
-        while (true) {
-            block8: {
-                boolean smooth;
-                double time;
-                float[] value;
-                block9: {
-                    if (!iterator2.hasNext()) {
-                        return;
-                    }
-                    JsonElement element = (JsonElement)iterator2.next();
-                    JsonObject keyframe = element.getAsJsonObject();
-                    Intrinsics.checkNotNull((Object)keyframe);
-                    String channelName = this.readString(keyframe, "channel");
-                    JsonArray dataPoints = keyframe.getAsJsonArray("data_points");
-                    if (dataPoints == null || dataPoints.isEmpty()) continue;
-                    JsonObject dataPoint = dataPoints.get(0).getAsJsonObject();
-                    float[] fArray = new float[3];
-                    Intrinsics.checkNotNull((Object)dataPoint);
-                    fArray[0] = this.readFloat(dataPoint, "x");
-                    fArray[1] = this.readFloat(dataPoint, "y");
-                    fArray[2] = this.readFloat(dataPoint, "z");
-                    value = fArray;
-                    time = keyframe.get("time").getAsDouble();
-                    smooth = Intrinsics.areEqual((Object)"catmullrom", (Object)this.readString(keyframe, "interpolation"));
-                    String string = channelName;
-                    switch (string.hashCode()) {
-                        case -40300674: {
-                            if (string.equals("rotation")) break;
-                            break block8;
-                        }
-                        case 109250890: {
-                            if (string.equals("scale")) break block9;
-                            break block8;
-                        }
-                        case 0x2C929929: {
-                            if (string.equals("position")) {
-                                channels.getPosition().getKeys().add(new Key(time, this.convertPosition(value), smooth));
-                            }
-                            break block8;
-                        }
-                    }
-                    channels.getRotation().getKeys().add(new Key(time, this.convertRotation(value), smooth));
-                    continue;
-                }
-                channels.getScale().getKeys().add(new Key(time, value, smooth));
+        while (iterator2.hasNext()) {
+            JsonElement element = (JsonElement)iterator2.next();
+            JsonObject keyframe = element.getAsJsonObject();
+            Intrinsics.checkNotNull((Object)keyframe);
+            String channelName = this.readString(keyframe, "channel");
+            JsonArray dataPoints = keyframe.getAsJsonArray("data_points");
+            if (dataPoints == null || dataPoints.isEmpty()) continue;
+            JsonObject dataPoint = dataPoints.get(0).getAsJsonObject();
+            float[] value = new float[3];
+            Intrinsics.checkNotNull((Object)dataPoint);
+            value[0] = this.readFloat(dataPoint, "x");
+            value[1] = this.readFloat(dataPoint, "y");
+            value[2] = this.readFloat(dataPoint, "z");
+            double time = keyframe.get("time").getAsDouble();
+            boolean smooth = Intrinsics.areEqual((Object)"catmullrom", (Object)this.readString(keyframe, "interpolation"));
+            switch (channelName) {
+                case "rotation" -> channels.getRotation().getKeys().add(new Key(time, this.convertRotation(value), smooth));
+                case "position" -> channels.getPosition().getKeys().add(new Key(time, this.convertPosition(value), smooth));
+                case "scale" -> channels.getScale().getKeys().add(new Key(time, value, smooth));
+                default -> {}
             }
         }
     }

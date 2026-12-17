@@ -116,7 +116,7 @@ public final class KillEffectDissolveEffect {
         Vec3d vec3d2 = camera.getCameraPos();
         Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"position(...)");
         Vec3d cameraPos = vec3d2;
-        Quaternionf quaternionf = minecraft.gameRenderer.getCamera().getRotation();
+        Quaternionf quaternionf = camera.getRotation();
         Intrinsics.checkNotNullExpressionValue((Object)quaternionf, (String)"rotation(...)");
         Quaternionf rotation = quaternionf;
         Vector3f right = rotation.transform(new Vector3f(1.0f, 0.0f, 0.0f));
@@ -127,9 +127,7 @@ public final class KillEffectDissolveEffect {
         RenderLayer renderLayer2 = settings.throughWalls() ? ClientPipelines.WORLD_PARTICLES_GLOW_NODEPTH.apply(GLOW_TEXTURE) : ClientPipelines.WORLD_PARTICLES_GLOW.apply(GLOW_TEXTURE);
         Intrinsics.checkNotNull((Object)renderLayer2);
         RenderLayer renderType = renderLayer2;
-        VertexConsumer vertexConsumer2 = provider.getBuffer(renderType);
-        Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
-        VertexConsumer consumer = vertexConsumer2;
+        VertexConsumer consumer = null;
         MatrixStack.Entry entry2 = event.getStack().peek();
         Intrinsics.checkNotNullExpressionValue((Object)entry2, (String)"last(...)");
         MatrixStack.Entry pose = entry2;
@@ -141,6 +139,11 @@ public final class KillEffectDissolveEffect {
             ModelParticle particle = (ModelParticle) (iterator3.next());
             float alpha = particle.alpha(now, holdMs, fadeMs);
             if (alpha <= 0.003921569f) continue;
+            if (consumer == null) {
+                VertexConsumer vertexConsumer2 = provider.getBuffer(renderType);
+                Intrinsics.checkNotNullExpressionValue((Object)vertexConsumer2, (String)"getBuffer(...)");
+                consumer = vertexConsumer2;
+            }
             Vec3d position = particle.position(now, holdMs, fadeMs, settings);
             float half = particle.size(now, holdMs, fadeMs, settings.size()) * 0.5f;
             int color = ColorEngine.multAlpha(colorProvider.applyAsInt(particle.getColorSeed()), alpha);

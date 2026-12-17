@@ -190,11 +190,16 @@ public final class UserSkyProgram {
                 if (shader == 0) {
                     string2 = null;
                 } else {
-                    GL20C.glShaderSource((int)shader, (CharSequence)source);
-                    GL20C.glCompileShader((int)shader);
-                    int status = GL20C.glGetShaderi((int)shader, (int)35713);
-                    String log = GL20C.glGetShaderInfoLog((int)shader, (int)8192);
-                    GL20C.glDeleteShader((int)shader);
+                    int status;
+                    String log;
+                    try {
+                        GL20C.glShaderSource((int)shader, (CharSequence)source);
+                        GL20C.glCompileShader((int)shader);
+                        status = GL20C.glGetShaderi((int)shader, (int)35713);
+                        log = GL20C.glGetShaderInfoLog((int)shader, (int)8192);
+                    } finally {
+                        GL20C.glDeleteShader((int)shader);
+                    }
                     string2 = status == 1 ? null : (log == null || StringsKt.isBlank((CharSequence)log) ? I18n.tr("Ошибка компиляции шейдера.") : ((Object)StringsKt.trim((CharSequence)log)).toString());
                 }
                 string = string2;

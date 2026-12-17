@@ -33,7 +33,7 @@ extends UiBatch<BuiltArc> {
     private static final RenderPipeline[] pipelines;
 
     private ArcBatch() {
-        super("arc", ArcBatchKt.access$getARC_LAYOUT$p(), "ArcParamsArray", 256, 0, 16, null);
+        super("arc", ArcBatchKt.access$getARC_LAYOUT$p(), "ArcParamsArray", 512, 0, 16, null);
     }
 
     @Override

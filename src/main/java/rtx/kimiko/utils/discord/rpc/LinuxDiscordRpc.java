@@ -1,5 +1,6 @@
 package rtx.kimiko.utils.discord.rpc;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -43,6 +44,7 @@ public final class LinuxDiscordRpc {
     private static volatile ReadyListener readyListener;
     private static volatile String clientId;
     private static final AtomicLong NONCE = new AtomicLong();
+    private static final Object WRITE_LOCK = new Object();
 
     private LinuxDiscordRpc() {
     }
@@ -60,8 +62,9 @@ public final class LinuxDiscordRpc {
         t.start();
     }
 
-    public static void shutdown() {
+    public static synchronized void shutdown() {
         running = false;
+        readyListener = null;
         Thread t = workerThread;
         workerThread = null;
         closeChannel();
@@ -95,16 +98,20 @@ public final class LinuxDiscordRpc {
     // =====================================================================
 
     private static void loop() {
-        while (running) {
+        Thread self = Thread.currentThread();
+        while (running && workerThread == self) {
             SocketChannel ch = null;
             try {
                 ch = connect();
+                if (!running || workerThread != self) {
+                    break;
+                }
                 channel = ch;
                 JsonObject handshake = new JsonObject();
                 handshake.addProperty("v", 1);
                 handshake.addProperty("client_id", clientId);
                 send(OP_HANDSHAKE, handshake.toString());
-                while (running) {
+                while (running && workerThread == self) {
                     Frame frame = readFrame(ch);
                     if (frame == null) {
                         break;
@@ -120,7 +127,9 @@ public final class LinuxDiscordRpc {
                 }
             } catch (Throwable ignored) {
             } finally {
-                channel = null;
+                if (channel == ch) {
+                    channel = null;
+                }
                 if (ch != null) {
                     try {
                         ch.close();
@@ -128,7 +137,7 @@ public final class LinuxDiscordRpc {
                     }
                 }
             }
-            if (running) {
+            if (running && workerThread == self) {
                 try {
                     Thread.sleep(15000L);
                 } catch (InterruptedException e) {
@@ -141,13 +150,19 @@ public final class LinuxDiscordRpc {
 
     private static void handleFrame(byte[] payload) {
         try {
-            JsonObject obj = JsonParser.parseString(new String(payload, StandardCharsets.UTF_8)).getAsJsonObject();
-            String evt = obj.has("evt") && !obj.get("evt").isJsonNull()
-                    ? obj.get("evt").getAsString() : null;
-            if ("READY".equals(evt) && obj.has("data")) {
-                JsonObject data = obj.getAsJsonObject("data");
-                if (data.has("user")) {
-                    JsonObject user = data.getAsJsonObject("user");
+            JsonElement parsed = JsonParser.parseString(new String(payload, StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject()) {
+                return;
+            }
+            JsonObject obj = parsed.getAsJsonObject();
+            JsonElement evtEl = obj.get("evt");
+            String evt = evtEl != null && evtEl.isJsonPrimitive() ? evtEl.getAsString() : null;
+            JsonElement dataEl = obj.get("data");
+            if ("READY".equals(evt) && dataEl != null && dataEl.isJsonObject()) {
+                JsonObject data = dataEl.getAsJsonObject();
+                JsonElement userEl = data.get("user");
+                if (userEl != null && userEl.isJsonObject()) {
+                    JsonObject user = userEl.getAsJsonObject();
                     ReadyListener listener = readyListener;
                     if (listener != null) {
                         listener.onReady(str(user, "id"), str(user, "username"), str(user, "avatar"));
@@ -171,11 +186,18 @@ public final class LinuxDiscordRpc {
                 if (!Files.exists(path)) {
                     continue;
                 }
+                SocketChannel ch = null;
                 try {
-                    SocketChannel ch = SocketChannel.open(StandardProtocolFamily.UNIX);
+                    ch = SocketChannel.open(StandardProtocolFamily.UNIX);
                     ch.connect(UnixDomainSocketAddress.of(path));
                     return ch;
                 } catch (IOException e) {
+                    if (ch != null) {
+                        try {
+                            ch.close();
+                        } catch (IOException ignored) {
+                        }
+                    }
                     last = e;
                 }
             }
@@ -203,11 +225,11 @@ public final class LinuxDiscordRpc {
         buf.putInt(bytes.length);
         buf.put(bytes);
         buf.flip();
-        SocketChannel ch = channel;
-        if (ch == null) {
-            return;
-        }
-        synchronized (LinuxDiscordRpc.class) {
+        synchronized (WRITE_LOCK) {
+            SocketChannel ch = channel;
+            if (ch == null || !ch.isOpen()) {
+                return;
+            }
             try {
                 while (buf.hasRemaining()) {
                     ch.write(buf);
@@ -256,8 +278,11 @@ public final class LinuxDiscordRpc {
     }
 
     private static String str(JsonObject obj, String key) {
-        return obj != null && obj.has(key) && !obj.get(key).isJsonNull()
-                ? obj.get(key).getAsString() : "";
+        if (obj == null) {
+            return "";
+        }
+        JsonElement el = obj.get(key);
+        return el != null && el.isJsonPrimitive() ? el.getAsString() : "";
     }
 
     private static final class Frame {

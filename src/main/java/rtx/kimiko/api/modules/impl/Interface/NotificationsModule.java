@@ -171,6 +171,9 @@ extends Module {
             float f = outT = notif.getRemoving() ? NotificationsModule.Companion.clamp01((float)(now - notif.getRemoveStart()) / (float)250L) : 0.0f;
             if (outT >= 1.0f) {
                 iterator.remove();
+                if (notif == this.example) {
+                    this.example = null;
+                }
                 continue;
             }
             float env = NotificationsModule.Companion.easeOutQuad(inT) * (1.0f - NotificationsModule.Companion.easeInQuad(outT));
@@ -198,33 +201,39 @@ extends Module {
             maxEnv = Math.max(maxEnv, env);
         }
         Render2D.beginFrame(graphics);
-        if (spanCount > 0) {
-            int n = spanCount;
+        try {
+            if (spanCount > 0) {
+                int n = spanCount;
+                for (int i = 0; i < n; ++i) {
+                    int s = i * 4;
+                    float[] fArray = this.glowSpans;
+                    fArray[s] = fArray[s] - minL;
+                    fArray = this.glowSpans;
+                    int n2 = s + 1;
+                    fArray[n2] = fArray[n2] - minL;
+                    fArray = this.glowSpans;
+                    n2 = s + 2;
+                    fArray[n2] = fArray[n2] - minT;
+                    fArray = this.glowSpans;
+                    n2 = s + 3;
+                    fArray[n2] = fArray[n2] - minT;
+                }
+                RectUtil.drawClientGlowSpans(minL, minT, maxR - minL, maxB - minT, maxEnv, this.glowSpans, spanCount);
+            }
+            int n = frameCount;
             for (int i = 0; i < n; ++i) {
-                int s = i * 4;
-                float[] fArray = this.glowSpans;
-                fArray[s] = fArray[s] - minL;
-                fArray = this.glowSpans;
-                int n2 = s + 1;
-                fArray[n2] = fArray[n2] - minL;
-                fArray = this.glowSpans;
-                n2 = s + 2;
-                fArray[n2] = fArray[n2] - minT;
-                fArray = this.glowSpans;
-                n2 = s + 3;
-                fArray[n2] = fArray[n2] - minT;
+                Notif fn = this.frameNotif[i];
+                this.frameNotif[i] = null;
+                if (fn != null) {
+                    this.render(graphics, fn, rightX, this.frameSlotBottom[i], rowH, this.frameEnv[i]);
+                }
             }
-            RectUtil.drawClientGlowSpans(minL, minT, maxR - minL, maxB - minT, maxEnv, this.glowSpans, spanCount);
-        }
-        int n = frameCount;
-        for (int i = 0; i < n; ++i) {
-            Notif fn = this.frameNotif[i];
-            if (fn != null) {
-                this.render(graphics, fn, rightX, this.frameSlotBottom[i], rowH, this.frameEnv[i]);
+        } finally {
+            for (int i = 0; i < frameCount; ++i) {
+                this.frameNotif[i] = null;
             }
-            this.frameNotif[i] = null;
+            Render2D.flush();
         }
-        Render2D.flush();
     }
 
     @Protect(value=Level.STD)
@@ -240,17 +249,20 @@ extends Module {
         float radius = Math.min(6.0f, Math.min(boxW, rowH) * 0.5f);
         float squeeze = Math.max(env, 1.0E-4f);
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(0.0f, slotBottom);
-        graphics.getMatrices().scale(1.0f, squeeze);
-        graphics.getMatrices().translate(0.0f, -slotBottom);
-        RectUtil.drawClientRectNoGlow(boxX, pillTop, boxW, rowH, radius, alpha);
-        float textY = pillTop + rowH * 0.5f - NotificationsModule.Companion.inkMid();
-        float cursor = boxX + 7.0f;
-        for (Seg seg : notif.getSegs()) {
-            NotificationsModule.Companion.drawOutlined(seg.getText(), cursor, textY, ColorEngine.multAlpha(seg.getColor(), alpha));
-            cursor += Fonts.BOLD.msdfWidth(seg.getText(), 7.0f);
+        try {
+            graphics.getMatrices().translate(0.0f, slotBottom);
+            graphics.getMatrices().scale(1.0f, squeeze);
+            graphics.getMatrices().translate(0.0f, -slotBottom);
+            RectUtil.drawClientRectNoGlow(boxX, pillTop, boxW, rowH, radius, alpha);
+            float textY = pillTop + rowH * 0.5f - NotificationsModule.Companion.inkMid();
+            float cursor = boxX + 7.0f;
+            for (Seg seg : notif.getSegs()) {
+                NotificationsModule.Companion.drawOutlined(seg.getText(), cursor, textY, ColorEngine.multAlpha(seg.getColor(), alpha));
+                cursor += Fonts.BOLD.msdfWidth(seg.getText(), 7.0f);
+            }
+        } finally {
+            graphics.getMatrices().popMatrix();
         }
-        graphics.getMatrices().popMatrix();
     }
 
     private final void spawn(Seg[] segs, long hold, long now, boolean example) {

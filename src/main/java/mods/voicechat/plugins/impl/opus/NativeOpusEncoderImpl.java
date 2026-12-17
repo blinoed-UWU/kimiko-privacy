@@ -12,6 +12,7 @@ import de.maxhenkel.opus4j.OpusEncoder;
 import de.maxhenkel.opus4j.UnknownPlatformException;
 import java.io.IOException;
 import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
 
 public class NativeOpusEncoderImpl
 implements mods.voicechat.api.opus.OpusEncoder {
@@ -21,28 +22,49 @@ implements mods.voicechat.api.opus.OpusEncoder {
 
     public NativeOpusEncoderImpl(int sampleRate, int channels, OpusEncoder.Application application) throws IOException, UnknownPlatformException {
         OpusEncoder encoder = new OpusEncoder(sampleRate, channels, application);
-        encoder.setMaxPacketLossPercentage(0.05f);
-        this.state = new State(encoder);
-        this.cleanable = CLEANER.register(this, this.state);
+        try {
+            encoder.setMaxPacketLossPercentage(0.05f);
+            this.state = new State(encoder);
+            this.cleanable = CLEANER.register(this, this.state);
+        } catch (Throwable t) {
+            encoder.close();
+            throw t;
+        }
     }
 
     public void setMaxPayloadSize(int maxPayloadSize) {
-        this.state.encoder.setMaxPayloadSize(maxPayloadSize);
+        try {
+            this.state.encoder.setMaxPayloadSize(maxPayloadSize);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     @Override
     public byte[] encode(short[] rawAudio) {
-        return this.state.encoder.encode(rawAudio);
+        try {
+            return this.state.encoder.encode(rawAudio);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     @Override
     public void resetState() {
-        this.state.encoder.resetState();
+        try {
+            this.state.encoder.resetState();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     @Override
     public boolean isClosed() {
-        return this.state.encoder.isClosed();
+        try {
+            return this.state.encoder.isClosed();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     @Override

@@ -36,6 +36,7 @@ import rtx.kimiko.Kimiko;
 import rtx.kimiko.utils.render.render2d.Render2DCoordinateSpace;
 import rtx.kimiko.utils.render.render2d.outline.outline360.BuiltOutline360;
 import rtx.kimiko.utils.render.render2d.outline.outline360.Outline360RenderState;
+import rtx.kimiko.utils.render.util.scissor.ScissorUtil;
 
 @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u0000B\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0000\n\u0002\u0010\u0002\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\b\n\n\u0002\u0018\u0002\n\u0002\u0018\u0002\n\u0002\b\u0004\n\u0002\u0018\u0002\n\u0002\b\u0003\n\u0002\u0010\u000b\n\u0002\b\u0004\u0018\u0000 \"2\u00060\u0001j\u0002`\u0002:\u0001\"B\t\b\u0002\u00a2\u0006\u0004\b\u0003\u0010\u0004J\u0017\u0010\b\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u0005\u00a2\u0006\u0004\b\b\u0010\tJ!\u0010\f\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u00052\b\u0010\u000b\u001a\u0004\u0018\u00010\n\u00a2\u0006\u0004\b\f\u0010\rJ\u0017\u0010\u000e\u001a\u00020\u00072\b\u0010\u000b\u001a\u0004\u0018\u00010\n\u00a2\u0006\u0004\b\u000e\u0010\u000fJ\r\u0010\u0010\u001a\u00020\u0007\u00a2\u0006\u0004\b\u0010\u0010\u0004J#\u0010\u0011\u001a\u00020\u00072\b\u0010\u0006\u001a\u0004\u0018\u00010\u00052\b\u0010\u000b\u001a\u0004\u0018\u00010\nH\u0002\u00a2\u0006\u0004\b\u0011\u0010\rJ\u0017\u0010\u0012\u001a\u00020\n2\u0006\u0010\u000b\u001a\u00020\nH\u0002\u00a2\u0006\u0004\b\u0012\u0010\u0013J\u000f\u0010\u0014\u001a\u00020\u0007H\u0016\u00a2\u0006\u0004\b\u0014\u0010\u0004R$\u0010\u0017\u001a\u0012\u0012\u0004\u0012\u00020\n0\u0015j\b\u0012\u0004\u0012\u00020\n`\u00168\u0002X\u0082\u0004\u00a2\u0006\u0006\n\u0004\b\u0017\u0010\u0018R\u0018\u0010\u0019\u001a\u0004\u0018\u00010\u00058\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b\u0019\u0010\u001aR\u0018\u0010\u001c\u001a\u0004\u0018\u00010\u001b8\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b\u001c\u0010\u001dR\u0018\u0010\u001e\u001a\u0004\u0018\u00010\u001b8\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b\u001e\u0010\u001dR\u0016\u0010 \u001a\u00020\u001f8\u0002@\u0002X\u0082\u000e\u00a2\u0006\u0006\n\u0004\b \u0010!\u00a8\u0006#"}, d2={"Lrtx/kimiko/utils/render/render2d/outline/outline360/Outline360Renderer;", "Ljava/lang/AutoCloseable;", "Lkotlin/AutoCloseable;", "<init>", "()V", "Lnet/minecraft/DrawContext;", "graphics", "", "beginFrame", "(Lnet/minecraft/DrawContext;)V", "Lrtx/kimiko/utils/render/render2d/outline/outline360/BuiltOutline360;", "outline", "draw", "(Lnet/minecraft/DrawContext;Lrtx/kimiko/utils/render/render2d/outline/outline360/BuiltOutline360;)V", "enqueue", "(Lrtx/kimiko/utils/render/render2d/outline/outline360/BuiltOutline360;)V", "flush", "submit", "normalize", "(Lrtx/kimiko/utils/render/render2d/outline/outline360/BuiltOutline360;)Lrtx/kimiko/utils/render/render2d/outline/outline360/BuiltOutline360;", "close", "Ljava/util/ArrayList;", "Lkotlin/collections/ArrayList;", "preparedOutlines", "Ljava/util/ArrayList;", "activeGraphics", "Lnet/minecraft/DrawContext;", "Lcom/mojang/blaze3d/buffers/GpuBuffer;", "paramsBuffer", "Lcom/mojang/blaze3d/buffers/GpuBuffer;", "rangesBuffer", "", "paramsDirty", "Z", "Companion", "rtx.kimiko:kimiko"})
 public final class Outline360Renderer
@@ -69,9 +70,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltOutline360 outline) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(outline);
-        this.flush();
+        try {
+            this.enqueue(outline);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltOutline360 outline) {
@@ -89,7 +99,7 @@ implements AutoCloseable {
         try {
             BuiltOutline360 normalized = this.normalize(outline);
             Matrix3x2f pose = Render2DCoordinateSpace.pose(graphics);
-            ((GuiGraphicsExtractorAccessor)graphics).kimiko$getGuiRenderState().addSimpleElement((SimpleGuiElementRenderState)new Outline360RenderState(pose, normalized));
+            ((GuiGraphicsExtractorAccessor)graphics).kimiko$getGuiRenderState().addSimpleElement((SimpleGuiElementRenderState)new Outline360RenderState(pose, normalized, ScissorUtil.current()));
         }
         catch (RuntimeException runtimeException) {
             // empty catch block
@@ -153,10 +163,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            Outline360Renderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (Outline360Renderer.class) {
+                Outline360Renderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

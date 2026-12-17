@@ -52,7 +52,7 @@ implements AutoCloseable {
     @NotNull
     private final HashMap<String, Font> lazyFonts = new HashMap();
     @NotNull
-    private final LinkedHashMap<StrikeKey, FontStrike> strikes = new LinkedHashMap<StrikeKey, FontStrike>(){
+    private final LinkedHashMap<StrikeKey, FontStrike> strikes = new LinkedHashMap<StrikeKey, FontStrike>(16, 0.75f, true){
 
         protected boolean removeEldestEntry(Map.Entry<StrikeKey, FontStrike> eldest) {
             Intrinsics.checkNotNullParameter(eldest, (String)"eldest");
@@ -91,6 +91,9 @@ implements AutoCloseable {
 
     @NotNull
     public final FontFamily family(@Nullable String name) {
+        if (this.families.isEmpty()) {
+            this.load();
+        }
         FontFamily family = this.families.get(FontManager.Companion.normalizeName(name));
         if (family != null) {
             return family;

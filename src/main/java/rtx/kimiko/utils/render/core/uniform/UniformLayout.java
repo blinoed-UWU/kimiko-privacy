@@ -94,7 +94,11 @@ public final class UniformLayout {
         boolean bl = false;
         $this$toGlslStruct_u24lambda_u240.append("struct ").append(this.structName).append(" {\n");
         for (Field field : this.fields) {
-            $this$toGlslStruct_u24lambda_u240.append("    ").append(field.getType().getGlsl()).append(' ').append(field.getName()).append(";\n");
+            $this$toGlslStruct_u24lambda_u240.append("    ").append(field.getType().getGlsl()).append(' ').append(field.getName());
+            if (field.getCount() > 1) {
+                $this$toGlslStruct_u24lambda_u240.append('[').append(field.getCount()).append(']');
+            }
+            $this$toGlslStruct_u24lambda_u240.append(";\n");
         }
         $this$toGlslStruct_u24lambda_u240.append("};\n");
         return stringBuilder.toString();

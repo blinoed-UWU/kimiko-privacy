@@ -289,7 +289,15 @@ public final class UserSkyPreview {
         try {
             GpuBuffer uniform;
             GpuTexture current = texture;
-            if (current == null || current.isClosed()) {
+            if (current == null || current.isClosed() || textureView == null || textureView.isClosed()) {
+                GpuTextureView oldView = textureView;
+                if (oldView != null && !oldView.isClosed()) {
+                    oldView.close();
+                }
+                textureView = null;
+                if (current != null && !current.isClosed()) {
+                    current.close();
+                }
                 GpuTexture gpuTexture = texture = device.createTexture(UserSkyPreview::ensureResources$lambda$0, 12, TextureFormat.RGBA8, 480, 270, 1, 1);
                 Intrinsics.checkNotNull((Object)gpuTexture);
                 textureView = device.createTextureView(gpuTexture);

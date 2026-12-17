@@ -101,12 +101,15 @@ public abstract class ServerListPinnedServerMixin {
 
     @Inject(method={"add"}, at={@At(value="HEAD")}, cancellable=true)
     private void kimiko$preventDuplicate(ServerInfo server, boolean hidden, CallbackInfo ci) {
+        if (server == null) {
+            return;
+        }
         int index = PinnedServers.indexOf(server.address);
         if (index < 0) {
             return;
         }
         for (ServerInfo existing : this.servers) {
-            if (PinnedServers.indexOf(existing.address) != index) continue;
+            if (existing == null || PinnedServers.indexOf(existing.address) != index) continue;
             ci.cancel();
             return;
         }
@@ -114,21 +117,23 @@ public abstract class ServerListPinnedServerMixin {
 
     @Inject(method={"remove"}, at={@At(value="HEAD")}, cancellable=true)
     private void kimiko$preventRemoval(ServerInfo server, CallbackInfo ci) {
-        if (PinnedServers.isPinned(server.address)) {
+        if (server != null && PinnedServers.isPinned(server.address)) {
             ci.cancel();
         }
     }
 
     @Inject(method={"swapEntries"}, at={@At(value="HEAD")}, cancellable=true)
     private void kimiko$preventMove(int first, int second, CallbackInfo ci) {
-        if (PinnedServers.isPinned(this.servers.get((int)first).address) || PinnedServers.isPinned(this.servers.get((int)second).address)) {
+        boolean firstPinned = first >= 0 && first < this.servers.size() && this.servers.get(first) != null && PinnedServers.isPinned(this.servers.get(first).address);
+        boolean secondPinned = second >= 0 && second < this.servers.size() && this.servers.get(second) != null && PinnedServers.isPinned(this.servers.get(second).address);
+        if (firstPinned || secondPinned) {
             ci.cancel();
         }
     }
 
     @Inject(method={"set"}, at={@At(value="HEAD")}, cancellable=true)
     private void kimiko$preventEdit(int index, ServerInfo replacement, CallbackInfo ci) {
-        if (PinnedServers.isPinned(this.servers.get((int)index).address)) {
+        if (index >= 0 && index < this.servers.size() && this.servers.get(index) != null && PinnedServers.isPinned(this.servers.get(index).address)) {
             ci.cancel();
         }
     }

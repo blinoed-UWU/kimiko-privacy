@@ -108,21 +108,23 @@ public final class RemoteAvatars {
         try {
             int width = image.getWidth();
             int height = image.getHeight();
-            NativeImage nativeImage = new NativeImage(width, height, false);
-            for (int y = 0; y < height; ++y) {
-                for (int x = 0; x < width; ++x) {
-                    nativeImage.setColorArgb(x, y, image.getRGB(x, y));
-                }
-            }
             int id = IDS.getAndIncrement();
-            GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> RemoteAvatars.upload$lambda$0(id), 5, TextureFormat.RGBA8, width, height, 1, 1);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
-            GpuTexture texture = gpuTexture;
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, nativeImage);
-            GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(texture);
-            Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
-            GpuTextureView view = gpuTextureView;
-            nativeImage.close();
+            GpuTexture texture;
+            GpuTextureView view;
+            try (NativeImage nativeImage = new NativeImage(width, height, false)) {
+                for (int y = 0; y < height; ++y) {
+                    for (int x = 0; x < width; ++x) {
+                        nativeImage.setColorArgb(x, y, image.getRGB(x, y));
+                    }
+                }
+                GpuTexture gpuTexture = RenderSystem.getDevice().createTexture(() -> RemoteAvatars.upload$lambda$0(id), 5, TextureFormat.RGBA8, width, height, 1, 1);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTexture, (String)"createTexture(...)");
+                texture = gpuTexture;
+                RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, nativeImage);
+                GpuTextureView gpuTextureView = RenderSystem.getDevice().createTextureView(texture);
+                Intrinsics.checkNotNullExpressionValue((Object)gpuTextureView, (String)"createTextureView(...)");
+                view = gpuTextureView;
+            }
             Identifier identifier2 = Identifier.of((String)"kimiko", (String)("configs/avatar_" + id));
             Intrinsics.checkNotNullExpressionValue((Object)identifier2, (String)"fromNamespaceAndPath(...)");
             Identifier identifier = identifier2;

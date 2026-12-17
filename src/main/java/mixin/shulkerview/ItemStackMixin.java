@@ -46,8 +46,16 @@ public abstract class ItemStackMixin {
     @Inject(method={"getTooltip"}, at={@At(value="RETURN")}, cancellable=true)
     private void kimiko$shulkerPreviewTooltipLines(Item.TooltipContext context, PlayerEntity player, TooltipType flag, CallbackInfoReturnable<List<Text>> cir) {
         ItemStack stack = (ItemStack)(Object)this;
-        ArrayList<Text> lines = new ArrayList<Text>((Collection)cir.getReturnValue());
-        lines.addAll(ShulkerPreviewHelper.tooltipLines(stack));
+        List<Text> extra = ShulkerPreviewHelper.tooltipLines(stack);
+        if (extra == null || extra.isEmpty()) {
+            return;
+        }
+        List<Text> current = cir.getReturnValue();
+        if (current == null) {
+            return;
+        }
+        ArrayList<Text> lines = new ArrayList<Text>((Collection<Text>)current);
+        lines.addAll(extra);
         cir.setReturnValue(lines);
     }
 }

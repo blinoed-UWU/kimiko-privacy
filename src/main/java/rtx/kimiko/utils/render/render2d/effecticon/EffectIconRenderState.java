@@ -39,6 +39,8 @@ public final class EffectIconRenderState
 implements SimpleGuiElementRenderState {
     @NotNull
     private final EffectIconTexture texture;
+    @Nullable
+    private final ScreenRect scissorArea;
     @NotNull
     private final Matrix3x2f pose;
     @NotNull
@@ -47,11 +49,18 @@ implements SimpleGuiElementRenderState {
     private float minY;
     private float maxX;
     private float maxY;
+    @Nullable
+    private ScreenRect cachedBounds;
 
     public EffectIconRenderState(@NotNull Matrix3x2f pose, @NotNull EffectIconTexture texture) {
+        this(pose, texture, null);
+    }
+
+    public EffectIconRenderState(@NotNull Matrix3x2f pose, @NotNull EffectIconTexture texture, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
         Intrinsics.checkNotNullParameter((Object)texture, (String)"texture");
         this.texture = texture;
+        this.scissorArea = scissorArea;
         this.pose = PoseCache.snapshot(pose);
         this.icons = new ArrayList(16);
         this.minX = Float.MAX_VALUE;
@@ -67,6 +76,7 @@ implements SimpleGuiElementRenderState {
         this.minY = Math.min(this.minY, icon.y);
         this.maxX = Math.max(this.maxX, icon.x + icon.size);
         this.maxY = Math.max(this.maxY, icon.y + icon.size);
+        this.cachedBounds = null;
     }
 
     public void setupVertices(@NotNull VertexConsumer consumer) {
@@ -104,19 +114,27 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect scissorArea() {
-        return null;
+        return this.scissorArea;
     }
 
     @Nullable
     public ScreenRect bounds() {
-        if (this.icons.isEmpty()) {
-            return new ScreenRect(0, 0, 1, 1);
+        if (this.cachedBounds != null) {
+            return this.cachedBounds;
         }
-        int x = (int)Math.floor(this.minX);
-        int y = (int)Math.floor(this.minY);
-        int width = Math.max(1, (int)Math.ceil(this.maxX - this.minX));
-        int height = Math.max(1, (int)Math.ceil(this.maxY - this.minY));
-        return new ScreenRect(x, y, width, height).transformEachVertex((Matrix3x2fc)this.pose);
+        ScreenRect transformed;
+        if (this.icons.isEmpty()) {
+            transformed = new ScreenRect(0, 0, 1, 1);
+        } else {
+            int x = (int)Math.floor(this.minX);
+            int y = (int)Math.floor(this.minY);
+            int width = Math.max(1, (int)Math.ceil(this.maxX - this.minX));
+            int height = Math.max(1, (int)Math.ceil(this.maxY - this.minY));
+            transformed = new ScreenRect(x, y, width, height).transformEachVertex((Matrix3x2fc)this.pose);
+        }
+        ScreenRect computed = this.scissorArea == null ? transformed : this.scissorArea.intersection(transformed);
+        this.cachedBounds = computed;
+        return computed;
     }
 }
 

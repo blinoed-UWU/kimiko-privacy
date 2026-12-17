@@ -57,9 +57,18 @@ implements AutoCloseable {
     }
 
     public final void draw(@Nullable DrawContext graphics, @Nullable BuiltShape shape) {
+        DrawContext previous = this.activeGraphics;
         this.beginFrame(graphics);
-        this.enqueue(shape);
-        this.flush();
+        try {
+            this.enqueue(shape);
+        }
+        finally {
+            if (previous != null) {
+                this.activeGraphics = previous;
+            } else {
+                this.flush();
+            }
+        }
     }
 
     public final void enqueue(@Nullable BuiltShape shape) {
@@ -156,10 +165,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            ShapeRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (ShapeRenderer.class) {
+                ShapeRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

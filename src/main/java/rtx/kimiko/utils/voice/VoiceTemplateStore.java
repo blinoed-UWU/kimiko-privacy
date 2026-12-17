@@ -16,14 +16,18 @@
  */
 package rtx.kimiko.utils.voice;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.Closeable;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -181,7 +185,7 @@ public final class VoiceTemplateStore {
      */
     private final VoiceTemplate read(Path path) {
         try {
-            Closeable closeable = new DataInputStream(Files.newInputStream(path, new OpenOption[0]));
+            Closeable closeable = new DataInputStream(new BufferedInputStream(Files.newInputStream(path, new OpenOption[0])));
             Throwable throwable = null;
             try {
                 boolean v2;
@@ -209,7 +213,14 @@ public final class VoiceTemplateStore {
                     }
                     boolean bl3 = adapted = v2 && input.readBoolean();
                     if (frames < 20) {
-                        input.skipBytes(frames * dims * 4);
+                        int rem = frames * dims * 4;
+                        while (rem > 0) {
+                            int skipped = input.skipBytes(rem);
+                            if (skipped <= 0) {
+                                return null;
+                            }
+                            rem -= skipped;
+                        }
                         continue;
                     }
                     int n = 0;
@@ -221,7 +232,8 @@ public final class VoiceTemplateStore {
                     float[][] data = fArrayArray;
                     for (int f = 0; f < frames; ++f) {
                         for (int d = 0; d < dims; ++d) {
-                            data[f][d] = input.readFloat();
+                            float v = input.readFloat();
+                            data[f][d] = Float.isFinite(v) ? v : 0.0f;
                         }
                     }
                     if (adapted) {
@@ -258,8 +270,10 @@ public final class VoiceTemplateStore {
             return;
         }
         List<VoiceTemplate.Take> takes = template.snapshot();
+        Path target = this.fileOf(key);
+        Path tmp = target.resolveSibling(target.getFileName().toString() + ".tmp");
         try {
-            Closeable closeable = new DataOutputStream(Files.newOutputStream(this.fileOf(key), new OpenOption[0]));
+            Closeable closeable = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp, new OpenOption[0])));
             Throwable throwable = null;
             try {
                 DataOutputStream out = (DataOutputStream)closeable;
@@ -275,7 +289,8 @@ public final class VoiceTemplateStore {
                     for (int i = 0; i < n; ++i) {
                         float[] frame = fArray[i];
                         for (int d = 0; d < 24; ++d) {
-                            out.writeFloat(d < frame.length ? frame[d] : 0.0f);
+                            float v = frame != null && d < frame.length && Float.isFinite(frame[d]) ? frame[d] : 0.0f;
+                            out.writeFloat(v);
                         }
                     }
                 }
@@ -288,9 +303,20 @@ public final class VoiceTemplateStore {
             finally {
                 CloseableKt.closeFinally((Closeable)closeable, (Throwable)throwable);
             }
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            }
+            catch (AtomicMoveNotSupportedException atomicMoveNotSupportedException) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
         catch (IOException iOException) {
-            // empty catch block
+            try {
+                Files.deleteIfExists(tmp);
+            }
+            catch (IOException ignored) {
+                // empty catch block
+            }
         }
     }
 
@@ -311,6 +337,9 @@ public final class VoiceTemplateStore {
         for (int n : cArray) {
             if (n == 32) continue;
             sb.append((char)(Character.isLetterOrDigit((char)n) || n == 95 || n == 45 ? n : 95));
+        }
+        if (sb.length() == 0) {
+            return "unknown";
         }
         String string = sb.toString();
         Intrinsics.checkNotNullExpressionValue((Object)string, (String)"toString(...)");

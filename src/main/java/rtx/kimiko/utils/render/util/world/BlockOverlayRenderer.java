@@ -181,6 +181,9 @@ public final class BlockOverlayRenderer {
         }
 
         public final int color(double x, double z) {
+            if (this.colors.length == 0) {
+                return 0;
+            }
             if (this.colors.length == 1) {
                 return this.colors[0];
             }

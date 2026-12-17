@@ -565,9 +565,9 @@ public final class LogoToy {
         float halfH = centerY / zoom;
         float radius = this.radius();
         float minX = centerX - halfW + 4.0f + radius;
-        float maxX = centerX + halfW - 4.0f - radius;
+        float maxX = Math.max(minX, centerX + halfW - 4.0f - radius);
         float minY = centerY - halfH + 4.0f + radius;
-        floorY = maxY = centerY + halfH - 4.0f - radius;
+        floorY = maxY = Math.max(minY, centerY + halfH - 4.0f - radius);
         if (x < minX) {
             x = minX;
             if (bounce) {
@@ -653,8 +653,12 @@ public final class LogoToy {
             float docked = 1.0f - hole;
             float lift = 1.0f + 0.09f * hoverT;
             INSTANCE.pushToyTransform(graphics, socketCenterX, socketCenterY, scale * lift, spin * docked);
-            AccentGradient.msdfIcon(Fonts.KIMIKO, GLYPH, drawX, drawY, size, (225.0f + 30.0f * hoverT) * alpha * docked, 0.1f);
-            graphics.getMatrices().popMatrix();
+            try {
+                AccentGradient.msdfIcon(Fonts.KIMIKO, GLYPH, drawX, drawY, size, (225.0f + 30.0f * hoverT) * alpha * docked, 0.1f);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
         }
         if (insertT > 0.004f) {
             float t = insertT;
@@ -703,8 +707,12 @@ public final class LogoToy {
         float heat = 1.0f + 0.55f * Math.min(1.0f, (float)Math.sqrt(vx * vx + vy * vy) / 700.0f);
         INSTANCE.drawGlow(graphics, Math.max(boxW, boxH), 200.0f * a * heat);
         INSTANCE.pushToyTransform(graphics, x, y, scale, spin);
-        AccentGradient.msdfIcon(Fonts.KIMIKO, GLYPH, cx, cy, size, 255.0f * a, 0.1f);
-        graphics.getMatrices().popMatrix();
+        try {
+            AccentGradient.msdfIcon(Fonts.KIMIKO, GLYPH, cx, cy, size, 255.0f * a, 0.1f);
+        }
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final void renderShards(DrawContext graphics, float drawX, float drawY, float size, float boxW, float boxH, float alpha) {
@@ -726,13 +734,25 @@ public final class LogoToy {
             float dx = shardDirX[i] * reach;
             float dy = shardDirY[i] * reach + eased * eased * field * 0.2f;
             Render2D.pushScissor(graphics, originX + shardX[i] * field + dx, originY + shardY[i] * field + dy, shardW[i] * field, shardH[i] * field);
-            graphics.getMatrices().pushMatrix();
-            graphics.getMatrices().translate(dx, dy);
-            this.pushToyTransform(graphics, x, y, scale, spin);
-            AccentGradient.msdfIcon(Fonts.KIMIKO, GLYPH, drawX, drawY, size, 255.0f * shardAlpha, 0.1f);
-            graphics.getMatrices().popMatrix();
-            graphics.getMatrices().popMatrix();
-            Render2D.popScissor(graphics);
+            try {
+                graphics.getMatrices().pushMatrix();
+                try {
+                    graphics.getMatrices().translate(dx, dy);
+                    this.pushToyTransform(graphics, x, y, scale, spin);
+                    try {
+                        AccentGradient.msdfIcon(Fonts.KIMIKO, GLYPH, drawX, drawY, size, 255.0f * shardAlpha, 0.1f);
+                    }
+                    finally {
+                        graphics.getMatrices().popMatrix();
+                    }
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                }
+            }
+            finally {
+                Render2D.popScissor(graphics);
+            }
         }
     }
 
@@ -745,14 +765,18 @@ public final class LogoToy {
         }
         float glowSize = extent / 0.32f;
         this.pushToyTransform(graphics, x, y, scale, spin);
-        ImageRenderer.Companion.setAdditive(true);
         try {
-            Render2D.image(GLOW_TEXTURE, x - glowSize * 0.5f, y - glowSize * 0.5f, glowSize, glowSize, 0.0f, ClientAccent.accentBrightAt(alpha255, x, y));
+            ImageRenderer.Companion.setAdditive(true);
+            try {
+                Render2D.image(GLOW_TEXTURE, x - glowSize * 0.5f, y - glowSize * 0.5f, glowSize, glowSize, 0.0f, ClientAccent.accentBrightAt(alpha255, x, y));
+            }
+            finally {
+                ImageRenderer.Companion.setAdditive(false);
+            }
         }
         finally {
-            ImageRenderer.Companion.setAdditive(false);
+            graphics.getMatrices().popMatrix();
         }
-        graphics.getMatrices().popMatrix();
     }
 
     private final void pushToyTransform(DrawContext graphics, float pivotX, float pivotY, float factor, float degrees) {

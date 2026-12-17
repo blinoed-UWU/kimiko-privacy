@@ -59,6 +59,9 @@ public final class RadioScanner {
 
     @JvmStatic
     public static final int status(@Nullable String url) {
+        if (url == null) {
+            return 0;
+        }
         return ((Number)((Map)STATUS).getOrDefault(url, 0)).intValue();
     }
 
@@ -98,6 +101,9 @@ public final class RadioScanner {
 
     @JvmStatic
     public static final long stamp(@Nullable String url) {
+        if (url == null) {
+            return 0L;
+        }
         return ((Number)((Map)STAMPS).getOrDefault(url, 0L)).longValue();
     }
 
@@ -141,9 +147,17 @@ public final class RadioScanner {
         if (!force && state != null && state != 0 && fresh) {
             return;
         }
-        ((Map)STATUS).put(url, 1);
+        if (Integer.valueOf(1).equals(STATUS.put(url, 1))) {
+            return;
+        }
         PENDING.incrementAndGet();
-        INSTANCE.executor().execute(() -> RadioScanner.queue$lambda$0(url));
+        try {
+            INSTANCE.executor().execute(() -> RadioScanner.queue$lambda$0(url));
+        }
+        catch (Throwable t) {
+            STATUS.put(url, 0);
+            PENDING.decrementAndGet();
+        }
     }
 
     /*
@@ -197,11 +211,16 @@ public final class RadioScanner {
     }
 
     private static final void queue$lambda$0(String $url) {
-        boolean reachable = INSTANCE.probe($url);
-        ((Map)STATUS).put($url, reachable ? 2 : 3);
-        ((Map)STAMPS).put($url, System.currentTimeMillis());
-        PENDING.decrementAndGet();
-        Radio.onScanUpdate();
+        boolean reachable = false;
+        try {
+            reachable = INSTANCE.probe($url);
+        }
+        finally {
+            ((Map)STATUS).put($url, reachable ? 2 : 3);
+            ((Map)STAMPS).put($url, System.currentTimeMillis());
+            PENDING.decrementAndGet();
+            Radio.onScanUpdate();
+        }
     }
 
     private static final Thread executor$lambda$0(Runnable runnable) {

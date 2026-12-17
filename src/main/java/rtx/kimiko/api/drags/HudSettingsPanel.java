@@ -47,16 +47,20 @@ public final class HudSettingsPanel {
         Intrinsics.checkNotNullParameter((Object)title, (String)"title");
         Intrinsics.checkNotNullParameter(settings, (String)"settings");
         Render2D.beginFrame(graphics);
-        if (drawBackground) {
-            RectUtil.drawClientRect(x, y, w, h, radius, alpha);
+        try {
+            if (drawBackground) {
+                RectUtil.drawClientRect(x, y, w, h, radius, alpha);
+            }
+            INSTANCE.drawHeader(x, y, w, title, alpha);
+            float rowY = y + 16.0f;
+            for (Setting setting : settings) {
+                setting.render(x, rowY, w, alpha);
+                rowY += 20.0f;
+            }
         }
-        INSTANCE.drawHeader(x, y, w, title, alpha);
-        float rowY = y + 16.0f;
-        for (Setting setting : settings) {
-            setting.render(x, rowY, w, alpha);
-            rowY += 20.0f;
+        finally {
+            Render2D.flush();
         }
-        Render2D.flush();
     }
 
     @JvmStatic
@@ -66,24 +70,28 @@ public final class HudSettingsPanel {
         Intrinsics.checkNotNullParameter(settings, (String)"settings");
         float ct = INSTANCE.clamp01(t);
         Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, w, h, radius, INSTANCE.easeOut(INSTANCE.clamp01(ct / 0.35f)));
-        float headerRaw = INSTANCE.clamp01((ct - 0.06f) / 0.3f);
-        if (headerRaw > 0.0f) {
-            float he = INSTANCE.easeOut(headerRaw);
-            INSTANCE.drawHeader(x, y + (1.0f - he) * 6.0f, w, title, he);
-        }
-        int n = settings.size();
-        float rowY = y + 16.0f;
-        for (int i = 0; i < n; ++i) {
-            float start = 0.15f + (n <= 1 ? 0.0f : (float)i / (float)n * 0.55f);
-            float rowRaw = INSTANCE.clamp01((ct - start) / 0.3f);
-            if (rowRaw > 0.0f) {
-                float re = INSTANCE.easeOut(rowRaw);
-                settings.get(i).render(x, rowY + (1.0f - re) * 7.0f, w, re);
+        try {
+            RectUtil.drawClientRect(x, y, w, h, radius, INSTANCE.easeOut(INSTANCE.clamp01(ct / 0.35f)));
+            float headerRaw = INSTANCE.clamp01((ct - 0.06f) / 0.3f);
+            if (headerRaw > 0.0f) {
+                float he = INSTANCE.easeOut(headerRaw);
+                INSTANCE.drawHeader(x, y + (1.0f - he) * 6.0f, w, title, he);
             }
-            rowY += 20.0f;
+            int n = settings.size();
+            float rowY = y + 16.0f;
+            for (int i = 0; i < n; ++i) {
+                float start = 0.15f + (n <= 1 ? 0.0f : (float)i / (float)n * 0.55f);
+                float rowRaw = INSTANCE.clamp01((ct - start) / 0.3f);
+                if (rowRaw > 0.0f) {
+                    float re = INSTANCE.easeOut(rowRaw);
+                    settings.get(i).render(x, rowY + (1.0f - re) * 7.0f, w, re);
+                }
+                rowY += 20.0f;
+            }
         }
-        Render2D.flush();
+        finally {
+            Render2D.flush();
+        }
     }
 
     private final float clamp01(float v) {
@@ -138,18 +146,29 @@ public final class HudSettingsPanel {
         float cx = childX + childW * 0.5f;
         float cy = childY + childH * 0.5f;
         RoundedScissor.push(graphics, childX, childY, childW, childH, radius, radius, radius, radius);
-        graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(cx, cy);
-        graphics.getMatrices().scale(t);
-        graphics.getMatrices().translate(-cx, -cy);
-        HudSettingsPanel.render(graphics, cx - fullW * 0.5f, cy - fullH * 0.5f, fullW, fullH, 0.0f, title, settings, 1.0f, false);
-        graphics.getMatrices().popMatrix();
-        RoundedScissor.pop();
+        try {
+            graphics.getMatrices().pushMatrix();
+            try {
+                graphics.getMatrices().translate(cx, cy);
+                graphics.getMatrices().scale(t);
+                graphics.getMatrices().translate(-cx, -cy);
+                HudSettingsPanel.render(graphics, cx - fullW * 0.5f, cy - fullH * 0.5f, fullW, fullH, 0.0f, title, settings, 1.0f, false);
+            }
+            finally {
+                graphics.getMatrices().popMatrix();
+            }
+        }
+        finally {
+            RoundedScissor.pop();
+        }
     }
 
     @JvmStatic
     public static final boolean click(float mx, float my, float panelX, float panelY, float w, @NotNull List<? extends Setting> settings) {
         Intrinsics.checkNotNullParameter(settings, (String)"settings");
+        if (mx < panelX || mx > panelX + w) {
+            return false;
+        }
         float rowY = panelY + 16.0f;
         for (Setting setting : settings) {
             if (my >= rowY && my < rowY + 16.0f) {

@@ -21,6 +21,7 @@ import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
@@ -35,8 +36,8 @@ public final class IASStorage {
     @NotNull
     private static final @Unmodifiable List<String> DISCLAIMER_FILE_NAMES = List.of("READ_ME_IMPORTANT.txt", "ПРОЧТИ_МЕНЯ_ВАЖНО.txt");
     @NotNull
-    public static final List<Account> ACCOUNTS = new ArrayList<Account>(0);
-    public static boolean gameDisclaimerShown = false;
+    public static final List<Account> ACCOUNTS = new CopyOnWriteArrayList<Account>();
+    public static volatile boolean gameDisclaimerShown = false;
 
     @Contract(value="-> fail", pure=true)
     private IASStorage() {
@@ -136,7 +137,9 @@ public final class IASStorage {
             gameDisclaimerShown = true;
             Path file = path.resolve("_IAS_ACCOUNTS_DO_NOT_SEND_TO_ANYONE/.hidden/game_disclaimer_shown");
             Files.createDirectories(file.getParent(), new FileAttribute[0]);
-            Files.createFile(file, new FileAttribute[0]);
+            if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+                Files.createFile(file, new FileAttribute[0]);
+            }
         }
         catch (Throwable t) {
             throw new RuntimeException("Unable to mark game disclaimer as shown.", t);

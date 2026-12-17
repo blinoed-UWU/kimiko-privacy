@@ -26,7 +26,7 @@ import rtx.kimiko.api.modules.impl.Visuals.emotions.EmotionStateHolder;
 public abstract class HumanoidModelEmotionMixin {
     @Inject(method={"setAngles"}, at={@At(value="TAIL")}, require=0)
     private void kimiko$applyEmotion(BipedEntityRenderState state, CallbackInfo ci) {
-        if (!(state instanceof PlayerEntityRenderState)) {
+        if (!(state instanceof PlayerEntityRenderState) || !(state instanceof EmotionStateHolder)) {
             return;
         }
         EmotionPlayback.applyTo((BipedEntityModel)(Object)this, (EmotionStateHolder)state, state.limbSwingAmplitude);

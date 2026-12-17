@@ -91,7 +91,7 @@ extends Module {
     @NotNull
     private final StopWatch acceptTimer;
     @Nullable
-    private String pendingAcceptCommand;
+    private volatile String pendingAcceptCommand;
     @NotNull
     private static final Regex REGEX_SPACES = new Regex("\\s+");
     @NotNull
@@ -168,6 +168,9 @@ extends Module {
         }
         GameMessageS2CPacket packet = gameMessageS2CPacket2;
         if (this.isOverlay(packet)) {
+            return;
+        }
+        if (packet.content() == null) {
             return;
         }
         String string = packet.content().getString();
@@ -257,14 +260,30 @@ extends Module {
         for (String pattern : stringArray) {
             int idx = lower.indexOf(pattern);
             if (idx == -1) continue;
-            String string2 = raw.substring(idx + pattern.length());
-            String sub = string2.trim();
-            List<String> parts = REGEX_SPACES.split((CharSequence)sub, 0);
-            if (parts.isEmpty()) continue;
-            String candidate = REGEX_NON_ALPHANUM.replace((CharSequence)parts.get(0), "");
-            int n2 = candidate.length();
-            if (n2 < 3 || n2 >= 17) continue;
-            return candidate;
+            int afterIdx = idx + pattern.length();
+            if (afterIdx <= raw.length()) {
+                String string2 = raw.substring(afterIdx);
+                String sub = string2.trim();
+                List<String> parts = REGEX_SPACES.split((CharSequence)sub, 0);
+                if (!parts.isEmpty()) {
+                    String candidate = REGEX_NON_ALPHANUM.replace((CharSequence)parts.get(0), "");
+                    int n2 = candidate.length();
+                    if (n2 >= 3 && n2 < 17) {
+                        return candidate;
+                    }
+                }
+            }
+            if (idx > 0 && idx <= raw.length()) {
+                String before = raw.substring(0, idx).trim();
+                List<String> parts = REGEX_SPACES.split((CharSequence)before, 0);
+                if (!parts.isEmpty()) {
+                    String candidate = REGEX_NON_ALPHANUM.replace((CharSequence)parts.get(parts.size() - 1), "");
+                    int n2 = candidate.length();
+                    if (n2 >= 3 && n2 < 17) {
+                        return candidate;
+                    }
+                }
+            }
         }
         return null;
     }

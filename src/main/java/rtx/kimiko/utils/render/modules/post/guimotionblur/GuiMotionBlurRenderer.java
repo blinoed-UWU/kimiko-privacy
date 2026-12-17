@@ -463,7 +463,7 @@ public final class GuiMotionBlurRenderer {
 
     private final void ensureTargets(GpuDevice device, int width, int height, float renderScale) {
         SimpleFramebuffer mask = maskTarget;
-        if (sceneCopyTextureView != null && backgroundCopyTextureView != null && remoteBackgroundCopyTextureView != null && hudBackgroundCopyTextureView != null && sourceWidth == width && sourceHeight == height && blurWidth == width && blurHeight == height && mask != null && mask.textureWidth == width && mask.textureHeight == height) {
+        if (sceneCopyTexture != null && !sceneCopyTexture.isClosed() && sceneCopyTextureView != null && !sceneCopyTextureView.isClosed() && backgroundCopyTexture != null && !backgroundCopyTexture.isClosed() && backgroundCopyTextureView != null && !backgroundCopyTextureView.isClosed() && remoteBackgroundCopyTexture != null && !remoteBackgroundCopyTexture.isClosed() && remoteBackgroundCopyTextureView != null && !remoteBackgroundCopyTextureView.isClosed() && hudBackgroundCopyTexture != null && !hudBackgroundCopyTexture.isClosed() && hudBackgroundCopyTextureView != null && !hudBackgroundCopyTextureView.isClosed() && sourceWidth == width && sourceHeight == height && blurWidth == width && blurHeight == height && mask != null && mask.textureWidth == width && mask.textureHeight == height) {
             return;
         }
         this.closeTargets();
@@ -570,35 +570,37 @@ public final class GuiMotionBlurRenderer {
         if (rects == null || mask == null || mask.getColorAttachmentView() == null || maskVertexBuffer == null) {
             return;
         }
+        int safeCount = this.safeMaskRectCount(rects, rectCount);
         int vertexCount = 0;
-        AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
-        Throwable throwable = null;
-        try {
-            MemoryStack stack = (MemoryStack)autoCloseable;
-            boolean bl = false;
-            ByteBuffer data = stack.malloc(rectCount * 6 * MASK_VERTEX_STRIDE_BYTES);
-            Intrinsics.checkNotNull((Object)data);
-            vertexCount = INSTANCE.writeMaskVertices(data, rects, rectCount, targetWidth, targetHeight);
-            if (vertexCount > 0) {
-                data.flip();
-                GpuBuffer gpuBuffer = maskVertexBuffer;
-                Intrinsics.checkNotNull((Object)gpuBuffer);
-                encoder.writeToBuffer(gpuBuffer.slice(0L, (long)data.remaining()), data);
+        if (safeCount > 0) {
+            AutoCloseable autoCloseable = (AutoCloseable)MemoryStack.stackPush();
+            Throwable throwable = null;
+            try {
+                MemoryStack stack = (MemoryStack)autoCloseable;
+                boolean bl = false;
+                ByteBuffer data = stack.malloc(safeCount * 6 * MASK_VERTEX_STRIDE_BYTES);
+                Intrinsics.checkNotNull((Object)data);
+                vertexCount = INSTANCE.writeMaskVertices(data, rects, safeCount, targetWidth, targetHeight);
+                if (vertexCount > 0) {
+                    data.flip();
+                    GpuBuffer gpuBuffer = maskVertexBuffer;
+                    Intrinsics.checkNotNull((Object)gpuBuffer);
+                    encoder.writeToBuffer(gpuBuffer.slice(0L, (long)data.remaining()), data);
+                }
             }
-// stack = Unit.INSTANCE;
-        }
-        catch (Throwable bl) {
-            throwable = bl;
-            throw bl;
-        }
-        finally {
-            AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+            catch (Throwable bl) {
+                throwable = bl;
+                throw bl;
+            }
+            finally {
+                AutoCloseableKt.closeFinally((AutoCloseable)autoCloseable, (Throwable)throwable);
+            }
         }
         Supplier<String> supplier = GuiMotionBlurRenderer::renderMask$lambda$1;
         GpuTextureView gpuTextureView = mask.getColorAttachmentView();
         Intrinsics.checkNotNull((Object)gpuTextureView);
-        autoCloseable = (AutoCloseable)encoder.createRenderPass(supplier, gpuTextureView, OptionalInt.of(0), null, OptionalDouble.empty());
-        throwable = null;
+        AutoCloseable autoCloseable = (AutoCloseable)encoder.createRenderPass(supplier, gpuTextureView, OptionalInt.of(0), null, OptionalDouble.empty());
+        Throwable throwable = null;
         try {
             RenderPass renderPass = (RenderPass)autoCloseable;
             boolean bl = false;

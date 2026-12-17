@@ -49,6 +49,7 @@ public final class LiteApiClient {
     @NotNull
     public static final Companion Companion = new Companion(null);
     private volatile boolean started;
+    private volatile boolean registered;
     @NotNull
     private final Map<String, Long> pending = new ConcurrentHashMap();
     @JvmField
@@ -61,24 +62,30 @@ public final class LiteApiClient {
     private LiteApiClient() {
     }
 
-    public final void start() {
+    public final synchronized void start() {
         if (this.started) {
             return;
         }
         this.started = true;
-        PayloadTypeRegistry.playC2S().register(LiteApiPayload.TYPE, LiteApiPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(LiteApiPayload.TYPE, LiteApiPayload.CODEC);
-        ClientPlayNetworking.registerGlobalReceiver(LiteApiPayload.TYPE, (arg_0, arg_1) -> LiteApiClient.start$lambda$0(this, arg_0, arg_1));
-        ClientPlayConnectionEvents.JOIN.register((arg_0, arg_1, arg_2) -> LiteApiClient.start$lambda$1(this, arg_0, arg_1, arg_2));
-        ClientPlayConnectionEvents.DISCONNECT.register((arg_0, arg_1) -> LiteApiClient.start$lambda$2(this, arg_0, arg_1));
+        if (!this.registered) {
+            this.registered = true;
+            PayloadTypeRegistry.playC2S().register(LiteApiPayload.TYPE, LiteApiPayload.CODEC);
+            PayloadTypeRegistry.playS2C().register(LiteApiPayload.TYPE, LiteApiPayload.CODEC);
+            ClientPlayNetworking.registerGlobalReceiver(LiteApiPayload.TYPE, (arg_0, arg_1) -> LiteApiClient.start$lambda$0(this, arg_0, arg_1));
+            ClientPlayConnectionEvents.JOIN.register((arg_0, arg_1, arg_2) -> LiteApiClient.start$lambda$1(this, arg_0, arg_1, arg_2));
+            ClientPlayConnectionEvents.DISCONNECT.register((arg_0, arg_1) -> LiteApiClient.start$lambda$2(this, arg_0, arg_1));
+        }
     }
 
-    public final void stop() {
-        this.onDisconnect();
+    public final synchronized void stop() {
         this.started = false;
+        this.onDisconnect();
     }
 
     private final void onJoin() {
+        if (!this.started) {
+            return;
+        }
         Set<String> features = FeatureBlocklist.knownFeatures();
         if (features.isEmpty()) {
             return;
@@ -100,6 +107,9 @@ public final class LiteApiClient {
     }
 
     private final void handle(String raw) {
+        if (!this.started) {
+            return;
+        }
         LiteApiCodec.Incoming incoming = LiteApiCodec.parse(raw);
         if (incoming == null) {
             return;

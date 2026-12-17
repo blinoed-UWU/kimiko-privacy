@@ -104,6 +104,11 @@ extends MenuPage {
 
     @Override
     public void onHide() {
+        this.blur.endDrag();
+        this.dim.endDrag();
+        this.vignette.endDrag();
+        this.grain.endDrag();
+        this.parallax.endDrag();
         MenuSettings.save();
     }
 
@@ -168,6 +173,7 @@ extends MenuPage {
         float maxScroll = Math.max(0.0f, this.contentHeight - listH);
         this.scrollTarget = Math.max(0.0f, Math.min(maxScroll, this.scrollTarget));
         this.scroll = MenuTheme.approach(this.scroll, this.scrollTarget, dt, 14.0f);
+        if (listH > 4.0f) {
         Render2D.pushScissor(graphics, gx + 8.0f, listTop, gw - 16.0f, listH);
         RoundedScissor.push(graphics, gx + 8.0f, listTop, gw - 16.0f, listH, 6.0f, 6.0f, 6.0f, 6.0f);
         try {
@@ -187,6 +193,7 @@ extends MenuPage {
         } finally {
             RoundedScissor.pop();
             Render2D.popScissor(graphics);
+        }
         }
         if (maxScroll > 0.5f) {
             float barH = Math.max(18.0f, listH * (listH / Math.max(1.0f, this.contentHeight)));

@@ -90,6 +90,11 @@ public final class LocalDeathWatcher {
         lastHurtMs = 0L;
         latched = false;
         latchedAtMs = 0L;
+        lastPos = Vec3d.ZERO;
+        prevPos = Vec3d.ZERO;
+        lastYaw = 0.0f;
+        prevYaw = 0.0f;
+        prevHealth = -1.0f;
     }
 
     @JvmStatic

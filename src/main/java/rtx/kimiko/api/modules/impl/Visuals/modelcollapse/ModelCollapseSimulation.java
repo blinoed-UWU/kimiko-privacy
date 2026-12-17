@@ -221,7 +221,7 @@ public final class ModelCollapseSimulation {
             Intrinsics.checkNotNullExpressionValue(e, (String)"get(...)");
             float[] texSize = (float[])e;
             this.voxelizeBox(box, texIndex, texSize[0], texSize[1], cubeSize, keepChance, originX, originY, originZ, centerY, motionX, motionY, motionZ, impulse, cubes);
-            if (cubes.size() < budget) continue;
+            if (cubes.size() >= budget) break;
         }
         if (cubes.isEmpty()) {
             return false;
@@ -483,6 +483,9 @@ public final class ModelCollapseSimulation {
         MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
         Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
         MinecraftClient minecraft = minecraftClient2;
+        if (event.getCamera() == null) {
+            return;
+        }
         Vec3d vec3d2 = event.getCamera().getCameraPos();
         Intrinsics.checkNotNullExpressionValue((Object)vec3d2, (String)"position(...)");
         Vec3d cam = vec3d2;
@@ -519,11 +522,15 @@ public final class ModelCollapseSimulation {
             int n = ((Collection)pile.getTextures()).size();
             for (int texIndex = 0; texIndex < n; ++texIndex) {
                 RenderLayer renderType = (RenderLayer) (RenderLayers.entityCutoutNoCull((Identifier)pile.getTextures().get(texIndex)));
-                VertexConsumer consumer = provider.getBuffer(renderType);
+                VertexConsumer consumer = null;
                 boolean drew = false;
                 if (shellAlive) {
                     for (ShellQuad quad : pile.getShell()) {
-                        if (quad.getTexIndex() != texIndex || (!keepAbove ? quad.getMinY() > frontLocal : quad.getMaxY() < frontLocal) || !this.emitShell(consumer, pose, quad, pile, cam.x, cam.y, cam.z, frontLocal, keepAbove, useOverlay)) continue;
+                        if (quad.getTexIndex() != texIndex || (!keepAbove ? quad.getMinY() > frontLocal : quad.getMaxY() < frontLocal)) continue;
+                        if (consumer == null) {
+                            consumer = provider.getBuffer(renderType);
+                        }
+                        if (!this.emitShell(consumer, pose, quad, pile, cam.x, cam.y, cam.z, frontLocal, keepAbove, useOverlay)) continue;
                         drew = true;
                     }
                 }
@@ -533,10 +540,13 @@ public final class ModelCollapseSimulation {
                         boolean shattered = keepAbove ? cube.getY() <= frontWorld : cube.getY() >= frontWorld;
                         if (!shattered) continue;
                     }
+                    if (consumer == null) {
+                        consumer = provider.getBuffer(renderType);
+                    }
                     this.emitCube(consumer, pose, cube, cam.x, cam.y, cam.z, scale, useOverlay);
                     drew = true;
                 }
-                if (!drew) continue;
+                if (consumer == null) continue;
                 provider.draw(renderType);
             }
         }

@@ -133,6 +133,9 @@ public final class ResizeHandles {
     public static final void forget(@NotNull Draggable element) {
         Intrinsics.checkNotNullParameter((Object)element, (String)"element");
         HOVER.remove(element);
+        if (active == element) {
+            active = null;
+        }
     }
 
     @JvmStatic

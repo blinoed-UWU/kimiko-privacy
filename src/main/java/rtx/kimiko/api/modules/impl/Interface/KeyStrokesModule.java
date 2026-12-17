@@ -45,16 +45,27 @@ extends InterfaceComponentModule {
         this.showCps.visibleWhen(() -> KeyStrokesModule._init_$lambda$0(this));
     }
 
+    @Override
+    protected void onDisable() {
+        this.leftClicks.clear();
+        this.rightClicks.clear();
+    }
+
     @EventHandler
     private final void onMouseButton(MouseButtonEvent event) {
         if (event.action != MouseButtonEvent.Action.PRESS || this.mc.currentScreen != null) {
             return;
         }
+        if (!this.showMouse.getValue() || !this.showCps.getValue()) {
+            return;
+        }
         long now = System.currentTimeMillis();
         if (event.button == 0) {
             this.leftClicks.addLast(now);
+            KeyStrokesModule.Companion.prune(this.leftClicks);
         } else if (event.button == 1) {
             this.rightClicks.addLast(now);
+            KeyStrokesModule.Companion.prune(this.rightClicks);
         }
     }
 

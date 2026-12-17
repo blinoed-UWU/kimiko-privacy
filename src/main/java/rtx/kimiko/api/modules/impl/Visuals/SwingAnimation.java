@@ -291,12 +291,17 @@ extends Module {
             Intrinsics.checkNotNullExpressionValue((Object)arm2, (String)"getMainArm(...)");
             Arm mainArm = arm2;
             int handOffset = mainArm == Arm.RIGHT ? 1 : -1;
-            float sin1 = (float)Math.sin(swingProgress * swingProgress * (float)Math.PI);
-            float sin2 = (float)Math.sin(MathHelper.sqrt((float)swingProgress) * (float)Math.PI);
-            float anim = (float)Math.sin((double)swingProgress * Math.PI);
+            float clampedProgress = MathHelper.clamp((float)swingProgress, (float)0.0f, (float)1.0f);
+            float sin1 = (float)Math.sin(clampedProgress * clampedProgress * (float)Math.PI);
+            float sin2 = (float)Math.sin(MathHelper.sqrt((float)clampedProgress) * (float)Math.PI);
+            float anim = (float)Math.sin((double)clampedProgress * Math.PI);
             float strength = module.hitStrength.getFloat();
             matrices.translate((double)((float)handOffset * 0.56f), (double)-0.52f, (double)-0.72f);
-            switch (module.swingType.getSelected()) {
+            String selected = module.swingType.getSelected();
+            if (selected == null) {
+                selected = "";
+            }
+            switch (selected) {
                 case "Взмах 2": {
                     matrices.scale(1.0f, 1.0f, anim + 1.0f);
                     matrices.multiply((Quaternionfc)RotationAxis.POSITIVE_X.rotationDegrees(-90.0f * anim * (strength * 0.3f)));

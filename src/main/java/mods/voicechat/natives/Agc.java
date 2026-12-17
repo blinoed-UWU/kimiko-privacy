@@ -11,6 +11,7 @@ import de.maxhenkel.speex4j.AutomaticGainControl;
 import de.maxhenkel.speex4j.UnknownPlatformException;
 import java.io.IOException;
 import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
 
 public class Agc
 implements AutoCloseable {
@@ -25,55 +26,107 @@ implements AutoCloseable {
     }
 
     public void setTarget(int target) {
-        this.state.agc.setTarget(target);
+        try {
+            this.state.agc.setTarget(target);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public int getTarget() {
-        return this.state.agc.getTarget();
+        try {
+            return this.state.agc.getTarget();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public void setMaxGain(int maxGain) {
-        this.state.agc.setMaxGain(maxGain);
+        try {
+            this.state.agc.setMaxGain(maxGain);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public int getMaxGain() {
-        return this.state.agc.getMaxGain();
+        try {
+            return this.state.agc.getMaxGain();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public void setIncrement(int increment) {
-        this.state.agc.setIncrement(increment);
+        try {
+            this.state.agc.setIncrement(increment);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public int getIncrement() {
-        return this.state.agc.getIncrement();
+        try {
+            return this.state.agc.getIncrement();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public void setDecrement(int decrement) {
-        this.state.agc.setDecrement(decrement);
+        try {
+            this.state.agc.setDecrement(decrement);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public int getDecrement() {
-        return this.state.agc.getDecrement();
+        try {
+            return this.state.agc.getDecrement();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public void setVadProbStart(int probStart) {
-        this.state.agc.setVadProbStart(probStart);
+        try {
+            this.state.agc.setVadProbStart(probStart);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public int getVadProbStart() {
-        return this.state.agc.getVadProbStart();
+        try {
+            return this.state.agc.getVadProbStart();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public void setVadProbContinue(int probContinue) {
-        this.state.agc.setVadProbContinue(probContinue);
+        try {
+            this.state.agc.setVadProbContinue(probContinue);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public int getVadProbContinue() {
-        return this.state.agc.getVadProbContinue();
+        try {
+            return this.state.agc.getVadProbContinue();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     public boolean agc(short[] input) {
-        return this.state.agc.agc(input);
+        try {
+            return this.state.agc.agc(input);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     @Override
@@ -82,7 +135,11 @@ implements AutoCloseable {
     }
 
     public boolean isClosed() {
-        return this.state.agc.isClosed();
+        try {
+            return this.state.agc.isClosed();
+        } finally {
+            Reference.reachabilityFence(this);
+        }
     }
 
     private static final class State

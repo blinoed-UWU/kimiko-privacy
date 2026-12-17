@@ -84,7 +84,7 @@ public final class MessengerClient {
     private volatile boolean staffKeyLoaded;
     private volatile boolean blockedLoaded;
     @Nullable
-    private ScheduledExecutorService executor;
+    private volatile ScheduledExecutorService executor;
     private volatile boolean connected;
     private volatile int online;
     private volatile boolean chatOpen;
@@ -281,9 +281,9 @@ public final class MessengerClient {
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        Iterator<Long> iterator = ids.iterator();
-        while (iterator.hasNext()) {
-            long id = ((Number)iterator.next()).longValue();
+        for (Long val : ids) {
+            if (val == null) continue;
+            long id = val.longValue();
             if (!this.removeById(id, this.selfName())) continue;
             this.transmit(CTRL_DEL + id);
         }
@@ -294,9 +294,9 @@ public final class MessengerClient {
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        Iterator<Long> iterator = ids.iterator();
-        while (iterator.hasNext()) {
-            long id = ((Number)iterator.next()).longValue();
+        for (Long val : ids) {
+            if (val == null) continue;
+            long id = val.longValue();
             this.removeById(id, null);
         }
         this.version.incrementAndGet();
@@ -386,19 +386,12 @@ public final class MessengerClient {
         if (profileName != null) {
             return profileName;
         }
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        Session session2 = mc.getSession();
-        Intrinsics.checkNotNullExpressionValue((Object)session2, (String)"getUser(...)");
-        Session user = session2;
-        if (user.getUsername() != null) {
-            String string = user.getUsername();
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getName(...)");
-            if (!StringsKt.isBlank((CharSequence)string)) {
-                String string2 = user.getUsername();
-                Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"getName(...)");
-                return string2;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Session user = mc != null ? mc.getSession() : null;
+        if (user != null) {
+            String username = user.getUsername();
+            if (username != null && !StringsKt.isBlank((CharSequence)username)) {
+                return username;
             }
         }
         return "Player";
@@ -408,7 +401,7 @@ public final class MessengerClient {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private final void poll() {
-        if (System.currentTimeMillis() < this.nextAttemptAtMs) {
+        if (this.executor == null || System.currentTimeMillis() < this.nextAttemptAtMs) {
             return;
         }
         try {
@@ -418,6 +411,9 @@ public final class MessengerClient {
             URI uri = URI.create(Endpoints.irc() + "/api/messages?since=" + this.lastId.get() + "&me=" + me + (String)(uid > 0 ? "&uid=" + uid : "") + (this.chatOpen ? "&chat=1" : ""));
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2L)).header("Accept", "application/json").GET().build();
             HttpResponse<String> response = NetworkPolicy.send(this.httpClient, request, HttpResponse.BodyHandlers.ofString());
+            if (this.executor == null) {
+                return;
+            }
             if (response.statusCode() != 200) {
                 this.connected = false;
                 int streak = Math.min(this.failStreak + 1, 6);
@@ -427,7 +423,15 @@ public final class MessengerClient {
             }
             this.failStreak = 0;
             this.nextAttemptAtMs = 0L;
-            JsonObject root = JsonParser.parseString((String)response.body()).getAsJsonObject();
+            String body = response.body();
+            if (body == null || body.isEmpty()) {
+                return;
+            }
+            JsonElement parsed = JsonParser.parseString(body);
+            if (!parsed.isJsonObject()) {
+                return;
+            }
+            JsonObject root = parsed.getAsJsonObject();
             this.connected = true;
             Intrinsics.checkNotNull((Object)root);
             this.online = (int)MessengerClient.Companion.number(root, "online", 0L);
@@ -465,11 +469,11 @@ public final class MessengerClient {
                     if (split > 0) {
                         try {
                             String string = payload.substring(0, split);
-                            long parsed = Long.parseLong(string);
-                            String body = payload.substring(split + 1);
-                            if (parsed > 0L && !StringsKt.isBlank((CharSequence)body)) {
-                                replyTo = parsed;
-                                text = body;
+                            long parsedReplyId = Long.parseLong(string);
+                            String replyBody = payload.substring(split + 1);
+                            if (parsedReplyId > 0L && !StringsKt.isBlank((CharSequence)replyBody)) {
+                                replyTo = parsedReplyId;
+                                text = replyBody;
                             }
                         }
                         catch (NumberFormatException numberFormatException) {
@@ -725,9 +729,8 @@ public final class MessengerClient {
                 JsonObject jsonObject2 = root;
                 result2 = new Result(true, jsonObject2 != null ? MessengerClient.Companion.string(jsonObject2, "message", I18n.tr("Готово")) : I18n.tr("Готово"), "");
             } else {
-                String string = response.body();
-                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"body(...)");
-                result2 = new Result(false, "", MessengerClient.Companion.serverError(string, response.statusCode()));
+                String bodyStr = response.body() != null ? response.body() : "";
+                result2 = new Result(false, "", MessengerClient.Companion.serverError(bodyStr, response.statusCode()));
             }
             result = result2;
         }
@@ -800,9 +803,8 @@ public final class MessengerClient {
                 body.addProperty("uid", (Number)uid);
             }
             if ((response = NetworkPolicy.send(this$0.httpClient, request = HttpRequest.newBuilder(URI.create(Endpoints.irc() + "/api/send")).timeout(Duration.ofSeconds(2L)).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build(), HttpResponse.BodyHandlers.ofString())).statusCode() != 200) {
-                String string = response.body();
-                Intrinsics.checkNotNullExpressionValue((Object)string, (String)"body(...)");
-                MessengerClient.Companion.notifyError(MessengerClient.Companion.serverError(string, response.statusCode()));
+                String bodyStr = response.body() != null ? response.body() : "";
+                MessengerClient.Companion.notifyError(MessengerClient.Companion.serverError(bodyStr, response.statusCode()));
             }
         }
         catch (InterruptedException interrupted) {
@@ -840,7 +842,10 @@ public final class MessengerClient {
     private static final void call$lambda$0(MessengerClient this$0, String $path, JsonObject $body, Function2 $onDone) {
         Result result = this$0.post($path, $body);
         if ($onDone != null) {
-            MinecraftClient.getInstance().execute(() -> MessengerClient.call$lambda$0$0($onDone, result));
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc != null) {
+                mc.execute(() -> MessengerClient.call$lambda$0$0($onDone, result));
+            }
         } else if (!result.getOk()) {
             MessengerClient.Companion.notifyError(result.getError());
         }
@@ -862,7 +867,10 @@ public final class MessengerClient {
         }
 
         private final void notifyError(String message) {
-            MinecraftClient.getInstance().execute(() -> Companion.notifyError$lambda$0(message));
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc != null) {
+                mc.execute(() -> Companion.notifyError$lambda$0(message));
+            }
         }
 
         private final String serverError(String body, int status) {

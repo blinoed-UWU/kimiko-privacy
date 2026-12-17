@@ -48,8 +48,11 @@ import rtx.kimiko.utils.entity.death.LocalDeathWatcher;
 
 @Mixin(value={ClientPlayNetworkHandler.class})
 public abstract class ClientPacketListenerMixin {
-    @Inject(method={"onEntityStatus"}, at={@At(value="HEAD")}, require=0)
+    @Inject(method={"onEntityStatus"}, at={@At(value="INVOKE", target="Lnet/minecraft/network/NetworkThreadUtils;forceMainThread(Lnet/minecraft/network/packet/Packet;Lnet/minecraft/network/listener/PacketListener;Lnet/minecraft/network/PacketApplyBatcher;)V", shift=At.Shift.AFTER)}, require=0)
     private void kimiko$onEntityEvent(EntityStatusS2CPacket packet, CallbackInfo ci) {
+        if (packet == null) {
+            return;
+        }
         byte eventId = packet.getStatus();
         if (eventId != 35 && eventId != 3) {
             return;

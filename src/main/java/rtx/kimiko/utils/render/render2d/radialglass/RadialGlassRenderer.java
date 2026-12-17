@@ -143,10 +143,12 @@ implements AutoCloseable {
 
         @JvmStatic
         public final void closeInstance() {
-            RadialGlassRenderer local = instance;
-            if (local != null) {
-                local.close();
-                instance = null;
+            synchronized (RadialGlassRenderer.class) {
+                RadialGlassRenderer local = instance;
+                if (local != null) {
+                    local.close();
+                    instance = null;
+                }
             }
         }
 

@@ -209,7 +209,7 @@ extends Module {
                 break;
             }
             case 4: {
-                Object[] objectArray = new Object[]{detail};
+                Object[] objectArray = new Object[]{detail != null ? detail : "?"};
                 Notifications.push(I18n.tr("Голос"), I18n.tr("Не услышал фразу, уровень %s", objectArray), 2200L);
                 break;
             }

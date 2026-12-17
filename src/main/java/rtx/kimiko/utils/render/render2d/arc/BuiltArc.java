@@ -79,11 +79,11 @@ public final class BuiltArc {
     }
 
     public final float padX() {
-        return this.thickness + this.feather;
+        return Math.max(this.thickness, 0.5f) + Math.max(this.feather, 0.5f);
     }
 
     public final float padY() {
-        return this.thickness + this.feather;
+        return Math.max(this.thickness, 0.5f) + Math.max(this.feather, 0.5f);
     }
 
     public final float spanX() {
@@ -91,7 +91,7 @@ public final class BuiltArc {
     }
 
     public final float spanY() {
-        return this.lift + this.padY();
+        return Math.max(this.lift, 0.0f) + this.padY();
     }
 
     public final boolean visible() {

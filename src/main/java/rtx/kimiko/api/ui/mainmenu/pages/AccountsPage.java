@@ -104,17 +104,22 @@ extends MenuPage {
         } else {
             Render2D.rect(hx, hy, head, head, 8.0f, MenuTheme.white(16.0f, alpha));
         }
+        String chip = I18n.tr("АКТИВЕН");
+        float chipW = Fonts.SEMIBOLD.width(chip, 4.4f) + 16.0f;
         float textX = hx + head + 18.0f;
-        Fonts.BOLD.draw(name, textX, cy + 34.0f, 14.0f, MenuTheme.white(255.0f, alpha));
+        float maxNameW = Math.max(40.0f, cw - (textX - cx) - chipW - 32.0f);
+        float nameSize = 14.0f;
+        while (Fonts.BOLD.width(name, nameSize) > maxNameW && nameSize > 7.0f) {
+            nameSize -= 0.5f;
+        }
+        Fonts.BOLD.draw(name, textX, cy + 34.0f, nameSize, MenuTheme.white(255.0f, alpha));
         String profileLabel = I18n.tr("Профиль Kimiko: ") + profile;
         Fonts.MEDIUM.draw(profileLabel, textX, cy + 56.0f, 4.8f, MenuTheme.inkMuted(alpha));
         String uuidLabel = "UUID " + uuid;
-        float maxW = cw - (textX - cx) - 24.0f;
+        float maxW = Math.max(40.0f, cw - (textX - cx) - 24.0f);
         for (uuidSize = 4.3f; Fonts.MEDIUM.width(uuidLabel, uuidSize) > maxW && uuidSize > 3.0f; uuidSize -= 0.15f) {
         }
         Fonts.MEDIUM.draw(uuidLabel, textX, cy + 70.0f, uuidSize, MenuTheme.inkFaint(alpha));
-        String chip = I18n.tr("АКТИВЕН");
-        float chipW = Fonts.SEMIBOLD.width(chip, 4.4f) + 16.0f;
         Render2D.rect(cx + cw - chipW - 22.0f, cy + 22.0f, chipW, 13.0f, 6.5f, MenuTheme.accent(40.0f, alpha));
         Fonts.SEMIBOLD.draw(chip, cx + cw - chipW - 22.0f + 8.0f, cy + 26.0f, 4.4f, MenuTheme.accentBright(235.0f, alpha));
     }
@@ -124,12 +129,17 @@ extends MenuPage {
             return;
         }
         MenuTheme.panel(ax, ay, aw, ah, MenuTheme.PANEL_RADIUS, alpha * 0.88f);
+        float buttonW = Math.min(150.0f, aw * 0.36f);
+        float buttonH = 23.0f;
+        float textMax = Math.max(60.0f, aw - 32.0f - buttonW - 14.0f);
         String title = I18n.tr("СМЕНА АККАУНТА");
         Fonts.BOLD.draw(title, ax + 16.0f, ay + 15.0f, 5.6f, MenuTheme.ink(alpha * 0.9f));
         String text = I18n.tr("Храни несколько аккаунтов и переключайся без перезапуска игры.");
-        Fonts.MEDIUM.draw(text, ax + 16.0f, ay + 32.0f, 4.8f, MenuTheme.inkMuted(alpha));
-        float buttonW = 150.0f;
-        float buttonH = 23.0f;
+        float textSize = 4.8f;
+        while (Fonts.MEDIUM.width(text, textSize) > textMax && textSize > 3.3f) {
+            textSize -= 0.15f;
+        }
+        Fonts.MEDIUM.draw(text, ax + 16.0f, ay + 32.0f, textSize, MenuTheme.inkMuted(alpha));
         this.manage.bounds(ax + aw - buttonW - 16.0f, ay + ah * 0.5f - buttonH * 0.5f, buttonW, buttonH);
         this.manage.render(mouseX, mouseY, dt, alpha, interactive);
     }

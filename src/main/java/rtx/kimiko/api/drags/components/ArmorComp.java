@@ -95,12 +95,12 @@ extends Draggable {
 
     @Override
     public float overlayWidth() {
-        return this.previewWidth;
+        return this.previewWidth * this.getScale();
     }
 
     @Override
     public float overlayHeight() {
-        return this.previewHeight;
+        return this.previewHeight * this.getScale();
     }
 
     @Override
@@ -131,8 +131,9 @@ extends Draggable {
         float longLen = 4.0f + (float)items.size() * 16.0f;
         float shortLen = 20.0f;
         float screenW = Math.max(1.0f, Position.Companion.screenWidth());
-        boolean fits = longLen <= screenW - 10.0f;
-        this.updateSide(this.getDrag().isDragging(), fits, shortLen, screenW);
+        float elemScale = this.getScale();
+        boolean fits = longLen * elemScale <= screenW - 10.0f;
+        this.updateSide(this.getDrag().isDragging(), fits, shortLen * elemScale, screenW);
         this.widthValue = ArmorComp.Companion.orientWidth(this.side, longLen, shortLen);
         this.heightValue = ArmorComp.Companion.orientHeight(this.side, longLen, shortLen);
         this.previewWidth = ArmorComp.Companion.orientWidth(this.previewSide, longLen, shortLen);
@@ -144,34 +145,47 @@ extends Draggable {
         float originX = x + this.widthValue * 0.5f;
         float originY = y + this.heightValue * 0.5f;
         graphics.getMatrices().pushMatrix();
-        graphics.getMatrices().translate(originX, originY);
-        graphics.getMatrices().scale(scale);
-        graphics.getMatrices().translate(-originX, -originY);
-        Render2D.beginFrame(graphics);
-        RectUtil.drawClientRect(x, y, this.widthValue, this.heightValue, 4.0f, alpha);
-        Render2D.flush();
-        TextRenderer textRenderer2 = MinecraftClient.getInstance().textRenderer;
-        Intrinsics.checkNotNullExpressionValue((Object)textRenderer2, (String)"font");
-        TextRenderer font = textRenderer2;
-        float half = 8.0f;
-        float itemScale = 1.0f * Math.max(0.0f, Math.min(1.0f, alpha));
-        float offset = 0.0f;
-        for (ItemStack stack : items) {
-            float itemX = x + 2.0f + (vertical ? 0.0f : offset);
-            float itemY = y + 2.0f + (vertical ? offset : 0.0f);
-            graphics.getMatrices().pushMatrix();
-            Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
-            Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
-            Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
-            graphics.getMatrices().translate(itemX + half, itemY + half);
-            graphics.getMatrices().scale(itemScale, itemScale);
-            graphics.getMatrices().translate(-8.0f, -8.0f);
-            graphics.drawItem(stack, 0, 0);
-            graphics.drawStackOverlay(font, stack, 0, 0);
-            graphics.getMatrices().popMatrix();
-            offset += 16.0f;
+        try {
+            graphics.getMatrices().translate(originX, originY);
+            graphics.getMatrices().scale(scale);
+            graphics.getMatrices().translate(-originX, -originY);
+            Render2D.beginFrame(graphics);
+            try {
+                RectUtil.drawClientRect(x, y, this.widthValue, this.heightValue, 4.0f, alpha);
+            }
+            finally {
+                Render2D.flush();
+            }
+            MinecraftClient mc = MinecraftClient.getInstance();
+            TextRenderer font = mc != null ? mc.textRenderer : null;
+            float half = 8.0f;
+            float itemScale = 1.0f * Math.max(0.0f, Math.min(1.0f, alpha));
+            float offset = 0.0f;
+            for (ItemStack stack : items) {
+                float itemX = x + 2.0f + (vertical ? 0.0f : offset);
+                float itemY = y + 2.0f + (vertical ? offset : 0.0f);
+                graphics.getMatrices().pushMatrix();
+                try {
+                    Matrix3x2fStack matrix3x2fStack = graphics.getMatrices();
+                    Intrinsics.checkNotNullExpressionValue((Object)matrix3x2fStack, (String)"pose(...)");
+                    Render2DCoordinateSpace.applyGuiScaleIndependence((Matrix3x2f)matrix3x2fStack);
+                    graphics.getMatrices().translate(itemX + half, itemY + half);
+                    graphics.getMatrices().scale(itemScale, itemScale);
+                    graphics.getMatrices().translate(-8.0f, -8.0f);
+                    graphics.drawItem(stack, 0, 0);
+                    if (font != null) {
+                        graphics.drawStackOverlay(font, stack, 0, 0);
+                    }
+                }
+                finally {
+                    graphics.getMatrices().popMatrix();
+                }
+                offset += 16.0f;
+            }
         }
-        graphics.getMatrices().popMatrix();
+        finally {
+            graphics.getMatrices().popMatrix();
+        }
     }
 
     private final void updateSide(boolean dragging, boolean fits, float shortLen, float screenW) {
@@ -220,11 +234,9 @@ extends Draggable {
         }
 
         private final List<ItemStack> collectItems() {
-            MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-            Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-            MinecraftClient mc = minecraftClient2;
+            MinecraftClient mc = MinecraftClient.getInstance();
             ArrayList<ItemStack> items = new ArrayList<ItemStack>(ARMOR.length);
-            ClientPlayerEntity player = mc.player;
+            ClientPlayerEntity player = mc != null ? mc.player : null;
             if (player != null) {
                 for (EquipmentSlot slot : ARMOR) {
                     ItemStack stack = (ItemStack) (player.getEquippedStack(slot));

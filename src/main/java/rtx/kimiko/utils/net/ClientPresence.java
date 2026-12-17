@@ -61,7 +61,7 @@ public final class ClientPresence {
     @NotNull
     private final Set<String> online;
     @Nullable
-    private ScheduledExecutorService executor;
+    private volatile ScheduledExecutorService executor;
     private volatile int count;
     @NotNull
     private final ConcurrentHashMap<String, String> nameKeyCache;
@@ -145,17 +145,13 @@ public final class ClientPresence {
     }
 
     private final String selfName() {
-        MinecraftClient minecraftClient2 = MinecraftClient.getInstance();
-        Intrinsics.checkNotNullExpressionValue((Object)minecraftClient2, (String)"getInstance(...)");
-        MinecraftClient mc = minecraftClient2;
-        Session session2 = mc.getSession();
-        Intrinsics.checkNotNullExpressionValue((Object)session2, (String)"getUser(...)");
-        Session user = session2;
-        CharSequence charSequence = user.getUsername();
-        if (!(charSequence == null || StringsKt.isBlank((CharSequence)charSequence))) {
-            String string = user.getUsername();
-            Intrinsics.checkNotNullExpressionValue((Object)string, (String)"getName(...)");
-            return string;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Session user = mc != null ? mc.getSession() : null;
+        if (user != null) {
+            String username = user.getUsername();
+            if (username != null && !StringsKt.isBlank((CharSequence)username)) {
+                return username;
+            }
         }
         String profileName = ProfileIdentity.username(null);
         if (profileName != null) {
@@ -165,7 +161,7 @@ public final class ClientPresence {
     }
 
     private final void poll() {
-        if (System.currentTimeMillis() < this.nextAttemptAtMs) {
+        if (this.executor == null || System.currentTimeMillis() < this.nextAttemptAtMs) {
             return;
         }
         try {
@@ -174,6 +170,9 @@ public final class ClientPresence {
             URI uri = URI.create(Endpoints.irc() + "/api/presence?me=" + me + (String)(uid > 0 ? "&uid=" + uid : ""));
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2L)).header("Accept", "application/json").GET().build();
             HttpResponse<String> response = NetworkPolicy.send(this.httpClient, request, HttpResponse.BodyHandlers.ofString());
+            if (this.executor == null) {
+                return;
+            }
             if (response.statusCode() != 200) {
                 int streak = Math.min(this.failStreak + 1, 6);
                 this.failStreak = streak;
@@ -182,23 +181,34 @@ public final class ClientPresence {
             }
             this.failStreak = 0;
             this.nextAttemptAtMs = 0L;
-            JsonObject root = JsonParser.parseString((String)response.body()).getAsJsonObject();
+            String body = response.body();
+            if (body == null || body.isEmpty()) {
+                return;
+            }
+            JsonElement parsed = JsonParser.parseString(body);
+            if (!parsed.isJsonObject()) {
+                return;
+            }
+            JsonObject root = parsed.getAsJsonObject();
             JsonElement arr = root.get("online");
             if (arr == null || !arr.isJsonArray()) {
                 return;
             }
             JsonElement total = root.get("count");
             this.count = total != null && total.isJsonPrimitive() && total.getAsJsonPrimitive().isNumber() ? total.getAsInt() : arr.getAsJsonArray().size();
-            Set fresh = ConcurrentHashMap.newKeySet();
+            Set<String> fresh = ConcurrentHashMap.newKeySet();
             for (JsonElement element : arr.getAsJsonArray()) {
-                if (!element.isJsonPrimitive()) continue;
+                if (element == null || !element.isJsonPrimitive()) continue;
                 String name = element.getAsString().trim().toLowerCase(Locale.ROOT);
                 if (!name.isEmpty()) {
                     fresh.add(name);
                 }
             }
-            this.online.clear();
+            if (this.executor == null) {
+                return;
+            }
             this.online.addAll(fresh);
+            this.online.retainAll(fresh);
         }
         catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

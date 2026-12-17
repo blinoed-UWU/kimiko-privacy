@@ -53,7 +53,8 @@ extends UiBatch<BuiltCircle> {
     @NotNull
     public static final BuiltCircle normalize(@NotNull BuiltCircle circle) {
         Intrinsics.checkNotNullParameter((Object)circle, (String)"circle");
-        return new BuiltCircle(circle.x(), circle.y(), Math.max(circle.radius(), 0.0f), RangesKt.coerceIn((float)circle.thickness(), (float)0.0f, (float)circle.radius()), Math.max(circle.smoothness(), 0.0f), circle.color());
+        float radius = Math.max(circle.radius(), 0.0f);
+        return new BuiltCircle(circle.x(), circle.y(), radius, RangesKt.coerceIn((float)circle.thickness(), (float)0.0f, (float)radius), Math.max(circle.smoothness(), 0.0f), circle.color());
     }
 
     @Override

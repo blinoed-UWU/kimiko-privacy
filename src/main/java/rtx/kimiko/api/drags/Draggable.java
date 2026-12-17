@@ -136,8 +136,8 @@ public abstract class Draggable {
             }
             return;
         }
-        float centerX = this.drag.getRenderX() + this.width() * 0.5f;
-        float centerY = this.drag.getRenderY() + this.height() * 0.5f;
+        float centerX = this.drag.getRenderX() + this.scaledWidth() * 0.5f;
+        float centerY = this.drag.getRenderY() + this.scaledHeight() * 0.5f;
         graphics.getMatrices().pushMatrix();
         graphics.getMatrices().translate(centerX, centerY);
         graphics.getMatrices().rotate((float)Math.toRadians(angle));

@@ -304,24 +304,28 @@ public final class GuiSharePopupRow
                 return this.row("c", string, string3, 0.0f, rgb, open, CollectionsKt.emptyList(), 0, argb >>> 24 & 0xFF);
             }
             if (backend instanceof SelectSetting) {
-                List<String> options = this.trimOptions(((SelectSetting)backend).getOptions());
+                List<String> rawOptions = ((SelectSetting)backend).getOptions();
+                List<String> options = this.trimOptions(rawOptions);
+                String selected = ((SelectSetting)backend).getSelected();
                 int mask = 0;
-                int n = ((Collection)options).size();
+                int n = Math.min(options.size(), rawOptions != null ? rawOptions.size() : 0);
                 for (int i = 0; i < n; ++i) {
-                    if (!Intrinsics.areEqual((Object)options.get(i), (Object)((SelectSetting)backend).getSelected())) continue;
+                    if (!Intrinsics.areEqual((Object)rawOptions.get(i), (Object)selected) && !Intrinsics.areEqual((Object)options.get(i), (Object)selected)) continue;
                     mask |= 1 << i;
                 }
-                return this.row("m", ((SelectSetting)backend).getName(), ((SelectSetting)backend).getSelected(), 0.0f, 0, open, options, mask, 0);
+                return this.row("m", ((SelectSetting)backend).getName(), selected, 0.0f, 0, open, options, mask, 0);
             }
             if (backend instanceof MultiSelectSetting) {
-                List<String> options = this.trimOptions(((MultiSelectSetting)backend).getOptions());
+                List<String> rawOptions = ((MultiSelectSetting)backend).getOptions();
+                List<String> options = this.trimOptions(rawOptions);
                 int mask = 0;
-                int n = ((Collection)options).size();
+                int n = Math.min(options.size(), rawOptions != null ? rawOptions.size() : 0);
                 for (int i = 0; i < n; ++i) {
-                    if (!((MultiSelectSetting)backend).isSelected(options.get(i))) continue;
+                    String rawOpt = rawOptions.get(i);
+                    if (!((MultiSelectSetting)backend).isSelected(rawOpt) && !((MultiSelectSetting)backend).isSelected(options.get(i))) continue;
                     mask |= 1 << i;
                 }
-                return this.row("n", ((MultiSelectSetting)backend).getName(), ((MultiSelectSetting)backend).getSelected().size() + " of " + ((MultiSelectSetting)backend).getOptions().size(), 0.0f, 0, open, options, mask, 0);
+                return this.row("n", ((MultiSelectSetting)backend).getName(), ((MultiSelectSetting)backend).getSelected().size() + " of " + (rawOptions != null ? rawOptions.size() : 0), 0.0f, 0, open, options, mask, 0);
             }
             if (backend instanceof BindSetting) {
                 return this.row("k", ((BindSetting)backend).getName(), new KeyBind(((BindSetting)backend).getKey()).getDisplayName(), 0.0f, 0, false, CollectionsKt.emptyList(), 0, 0);
@@ -334,7 +338,8 @@ public final class GuiSharePopupRow
                 String value = ((TextSetting)backend).getValue();
                 CharSequence i = value;
                 boolean bl2 = empty = i == null || i.length() == 0;
-                String shown = empty ? (((CharSequence)((TextSetting)backend).getPlaceholder()).length() == 0 ? "..." : ((TextSetting)backend).getPlaceholder()) : value;
+                String placeholder = ((TextSetting)backend).getPlaceholder();
+                String shown = empty ? (placeholder == null || placeholder.isEmpty() ? "..." : placeholder) : value;
                 return this.row("x", ((TextSetting)backend).getName(), shown, empty ? 0.0f : 1.0f, 0, false, CollectionsKt.emptyList(), 0, 0);
             }
             if (backend instanceof ButtonSetting) {
@@ -365,7 +370,7 @@ public final class GuiSharePopupRow
             }
             float inc = backend.getIncrement();
             int decimals = 1;
-            if (inc > 0.0f) {
+            if (Float.isFinite(inc) && inc > 0.0f && inc < 100000.0f) {
                 float step = inc;
                 for (decimals = 0; decimals < 3 && Math.abs(step - (float)MathKt.roundToInt((float)step)) > 1.0E-4f; ++decimals) {
                     step *= 10.0f;
@@ -389,7 +394,7 @@ public final class GuiSharePopupRow
             }
             float inc = backend.getIncrement();
             int decimals = 1;
-            if (inc > 0.0f) {
+            if (Float.isFinite(inc) && inc > 0.0f && inc < 100000.0f) {
                 float step = inc;
                 for (decimals = 0; decimals < 3 && Math.abs(step - (float)MathKt.roundToInt((float)step)) > 1.0E-4f; ++decimals) {
                     step *= 10.0f;
@@ -430,7 +435,7 @@ public final class GuiSharePopupRow
         }
 
         private final float clamp01(float value) {
-            return value < 0.0f ? 0.0f : Math.min(value, 1.0f);
+            return !Float.isFinite(value) || value < 0.0f ? 0.0f : Math.min(value, 1.0f);
         }
 
         public /* synthetic */ Companion(DefaultConstructorMarker $constructor_marker) {

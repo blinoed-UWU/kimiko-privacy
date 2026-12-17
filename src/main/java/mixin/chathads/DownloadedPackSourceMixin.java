@@ -35,6 +35,9 @@ public abstract class DownloadedPackSourceMixin {
             return;
         }
         for (ResourcePackProfile serverPack : packs) {
+            if (serverPack == null) {
+                continue;
+            }
             try (ResourcePack resources = serverPack.createResourcePack()) {
                 if (resources != null && resources.open(ResourceType.CLIENT_RESOURCES, ChatHeads.DISABLE_RESOURCE) != null) {
                     ChatHeads.serverDisabledChatHeads = true;

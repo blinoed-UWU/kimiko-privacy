@@ -55,12 +55,12 @@ public final class BuiltVeil {
         this.panelH = panelH;
         this.color = color;
         this.panelRadius = Math.max(0.0f, panelRadius);
-        this.rectCount = Math.max(0, Math.min(rectCount, 40));
         float[] fArray = rects;
         if (rects == null) {
             fArray = new float[]{};
         }
         this.rects = fArray;
+        this.rectCount = Math.max(0, Math.min(rectCount, Math.min(40, this.rects.length / 6)));
         float minX = this.panelX;
         float minY = this.panelY;
         float maxX = this.panelX + this.panelW;

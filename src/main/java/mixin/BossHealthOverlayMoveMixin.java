@@ -15,6 +15,8 @@
  */
 package mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.gui.DrawContext;
@@ -24,9 +26,6 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rtx.kimiko.api.drags.components.BossBarComp;
 import rtx.kimiko.utils.render.others.hud.VanillaHudTransform;
 
@@ -48,37 +47,36 @@ public abstract class BossHealthOverlayMoveMixin {
     @Unique
     private boolean kimiko$bossPushed;
 
-    @Inject(method={"render"}, at={@At(value="HEAD")}, require=0)
-    private void kimiko$beginBoss(DrawContext graphics, CallbackInfo ci) {
+    @WrapMethod(method={"render"}, require=0)
+    private void kimiko$wrapBoss(DrawContext graphics, Operation<Void> original) {
         this.kimiko$bossPushed = false;
         BossBarComp comp = BossBarComp.get();
-        if (comp == null || this.bossBars.isEmpty()) {
-            return;
+        if (comp != null && !this.bossBars.isEmpty()) {
+            int guiWidth = graphics.getScaledWindowWidth();
+            int guiHeight = graphics.getScaledWindowHeight();
+            int visible = 0;
+            int y = 12;
+            for (int i = 0; i < this.bossBars.size(); ++i) {
+                ++visible;
+                if ((y += 19) >= guiHeight / 3) break;
+            }
+            float left = guiWidth / 2 - 91;
+            float top = 3.0f;
+            float bottom = 12 + (visible - 1) * 19 + 5;
+            boolean hadLayout = comp.hasLayout();
+            comp.measured(left, top, 182.0f, bottom - top);
+            if (hadLayout) {
+                this.kimiko$bossPushed = VanillaHudTransform.push(graphics, comp, left, top, comp.scale());
+            }
         }
-        int guiWidth = graphics.getScaledWindowWidth();
-        int guiHeight = graphics.getScaledWindowHeight();
-        int visible = 0;
-        int y = 12;
-        for (int i = 0; i < this.bossBars.size(); ++i) {
-            ++visible;
-            if ((y += 19) >= guiHeight / 3) break;
+        try {
+            original.call(new Object[]{graphics});
         }
-        float left = guiWidth / 2 - 91;
-        float top = 3.0f;
-        float bottom = 12 + (visible - 1) * 19 + 5;
-        boolean hadLayout = comp.hasLayout();
-        comp.measured(left, top, 182.0f, bottom - top);
-        if (!hadLayout) {
-            return;
-        }
-        this.kimiko$bossPushed = VanillaHudTransform.push(graphics, comp, left, top, comp.scale());
-    }
-
-    @Inject(method={"render"}, at={@At(value="RETURN")}, require=0)
-    private void kimiko$endBoss(DrawContext graphics, CallbackInfo ci) {
-        if (this.kimiko$bossPushed) {
-            VanillaHudTransform.pop(graphics);
-            this.kimiko$bossPushed = false;
+        finally {
+            if (this.kimiko$bossPushed) {
+                VanillaHudTransform.pop(graphics);
+                this.kimiko$bossPushed = false;
+            }
         }
     }
 }

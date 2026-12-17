@@ -57,6 +57,7 @@ extends Module {
     private final StopWatch stopWatch = new StopWatch();
     @NotNull
     private final SliderSetting scrollDelay = (SliderSetting)this.register((Setting)new SliderSetting("Задержка прокрутки", "Задержка между кликами прокрутки предметов.").range(0, 200).increment(1).setValue(50.0f));
+    private boolean clicking;
 
     public ItemScroller() {
         super("Item Scroller", "Прокручивает подходящие предметы в инвентаре с клавишами-модификаторами.", Category.UTILS);
@@ -66,7 +67,7 @@ extends Module {
     public final void onHandledScreen(@NotNull HandledScreenEvent event) {
         Intrinsics.checkNotNullParameter((Object)event, "event");
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
-        if (clientPlayerEntity2 == null) {
+        if (clientPlayerEntity2 == null || clientPlayerEntity2.currentScreenHandler == null || this.mc.options == null) {
             return;
         }
         ClientPlayerEntity player = clientPlayerEntity2;
@@ -101,8 +102,11 @@ extends Module {
     @EventHandler
     public final void onClickSlot(@NotNull ClickSlotEvent event) {
         Intrinsics.checkNotNullParameter((Object)event, (String)"event");
+        if (this.clicking) {
+            return;
+        }
         ClientPlayerEntity clientPlayerEntity2 = this.mc.player;
-        if (clientPlayerEntity2 == null) {
+        if (clientPlayerEntity2 == null || clientPlayerEntity2.currentScreenHandler == null || this.mc.options == null) {
             return;
         }
         ClientPlayerEntity player = clientPlayerEntity2;
@@ -130,27 +134,36 @@ extends Module {
             KeyBinding keyBinding3 = this.mc.options.sprintKey;
             Intrinsics.checkNotNullExpressionValue((Object)keyBinding3, "keySprint");
             if (this.isKeyDown(keyBinding3) && this.stopWatch.every(50.0)) {
-                for (Slot s : player.currentScreenHandler.slots) {
-                    if (s.hasStack() && s.getStack().getItem() == item && s.inventory == slot.inventory) {
-                        int scrolledSlotId = this.menuSlotId(s);
-                        if (scrolledSlotId != -1) {
-                            gameMode.clickSlot(player.currentScreenHandler.syncId, scrolledSlotId, 1, event.getActionType(), (PlayerEntity)player);
+                this.clicking = true;
+                try {
+                    for (Slot s : player.currentScreenHandler.slots) {
+                        if (s.hasStack() && s.getStack().getItem() == item && s.inventory == slot.inventory) {
+                            int scrolledSlotId = this.menuSlotId(s);
+                            if (scrolledSlotId != -1 && scrolledSlotId != slotId) {
+                                gameMode.clickSlot(player.currentScreenHandler.syncId, scrolledSlotId, 1, event.getActionType(), (PlayerEntity)player);
+                            }
                         }
                     }
+                } finally {
+                    this.clicking = false;
                 }
             }
         }
     }
 
     private final boolean isKeyDown(KeyBinding key) {
+        if (key.isUnbound()) {
+            return false;
+        }
         Window window2 = this.mc.getWindow();
         if (window2 == null) {
             return false;
         }
         Window window = window2;
-        InputUtil.Key key2 = key.getDefaultKey();
-        Intrinsics.checkNotNullExpressionValue((Object)key2, (String)"getDefaultKey(...)");
-        InputUtil.Key bound = key2;
+        InputUtil.Key bound = InputUtil.fromTranslationKey((String)key.getBoundKeyTranslationKey());
+        if (bound == null) {
+            return false;
+        }
         int code = bound.getCode();
         if (code == -1) {
             return false;

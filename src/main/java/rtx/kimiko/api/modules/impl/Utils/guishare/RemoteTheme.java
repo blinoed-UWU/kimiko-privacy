@@ -141,9 +141,12 @@ public final class RemoteTheme {
 
     private final int shadeRgb(int index) {
         if (this.synced.mode == 2) {
-            return this.rainbowShades[index];
+            return this.rainbowShades[Math.max(0, Math.min(this.rainbowShades.length - 1, index))];
         }
         int[] shades = this.synced.shades;
+        if (shades.length == 0) {
+            return 0xFFFFFF;
+        }
         return shades[Math.max(0, Math.min(shades.length - 1, index))] & 0xFFFFFF;
     }
 
@@ -279,6 +282,13 @@ public final class RemoteTheme {
         }
 
         private final void resample(int[] palette, int[] out) {
+            if (palette.length == 0) {
+                int n = out.length;
+                for (int i = 0; i < n; ++i) {
+                    out[i] = 0xFFFFFF;
+                }
+                return;
+            }
             if (palette.length == 1) {
                 int c = palette[0] & 0xFFFFFF;
                 int n = out.length;
@@ -314,6 +324,9 @@ public final class RemoteTheme {
         }
 
         private final int rgba(int rgb, float alpha255) {
+            if (!Float.isFinite(alpha255)) {
+                return 0;
+            }
             int a = Math.max(0, Math.min(255, MathKt.roundToInt((float)alpha255)));
             if (a <= 0) {
                 return 0;
@@ -329,7 +342,7 @@ public final class RemoteTheme {
         }
 
         private final float clamp01(float value) {
-            return value < 0.0f ? 0.0f : Math.min(value, 1.0f);
+            return !Float.isFinite(value) || value < 0.0f ? 0.0f : Math.min(value, 1.0f);
         }
 
         public /* synthetic */ Companion(DefaultConstructorMarker $constructor_marker) {

@@ -59,7 +59,7 @@ extends Module {
         if (!event.isPre()) {
             return;
         }
-        if (this.mc.player == null || this.mc.world == null || this.mc.currentScreen != null) {
+        if (this.mc.player == null || this.mc.world == null || this.mc.getWindow() == null || this.mc.currentScreen != null) {
             this.wasDown = false;
             return;
         }
@@ -71,6 +71,9 @@ extends Module {
     }
 
     private final void swap() {
+        if (this.mc.options == null) {
+            return;
+        }
         Arm arm2 = ((Arm)this.mc.options.getMainArm().getValue()).getOpposite();
         Intrinsics.checkNotNullExpressionValue((Object)arm2, (String)"getOpposite(...)");
         Arm next = arm2;

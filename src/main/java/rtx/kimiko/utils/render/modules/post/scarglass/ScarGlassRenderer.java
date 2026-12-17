@@ -45,6 +45,8 @@ public final class ScarGlassRenderer {
     private static GpuTexture depthCopyTexture;
     @Nullable
     private static GpuTextureView depthCopyTextureView;
+    @Nullable
+    private static TextureFormat depthCopyFormat;
     private static int sceneWidth = -1;
     private static int sceneHeight = -1;
     private static boolean disabledAfterError;
@@ -53,7 +55,7 @@ public final class ScarGlassRenderer {
     }
 
     public static void apply(@Nullable Framebuffer target, @Nullable float[] glass) {
-        if (disabledAfterError || target == null || glass == null || glass.length == 0
+        if (disabledAfterError || target == null || glass == null || glass.length == 0 || glass[0] <= 0.5f
                 || target.getColorAttachment() == null
                 || target.getColorAttachmentView() == null
                 || target.getDepthAttachment() == null
@@ -64,7 +66,9 @@ public final class ScarGlassRenderer {
         init();
         RenderPipeline currentPipeline = pipeline;
         GpuBuffer currentUniform = uniformBuffer;
-        if (currentPipeline == null || currentUniform == null || !ensureSceneCopy(target.textureWidth, target.textureHeight)) {
+        TextureFormat depthFormat = target.getDepthAttachment().getFormat();
+        if (currentPipeline == null || currentUniform == null
+                || !ensureSceneCopy(target.textureWidth, target.textureHeight, depthFormat)) {
             return;
         }
         try {
@@ -92,6 +96,7 @@ public final class ScarGlassRenderer {
         } catch (Throwable throwable) {
             disabledAfterError = true;
             closeTargets();
+            closeUniform();
         }
     }
 
@@ -127,27 +132,37 @@ public final class ScarGlassRenderer {
             }
         } catch (Throwable throwable) {
             disabledAfterError = true;
-            pipeline = null;
             closeUniform();
         }
     }
 
-    private static boolean ensureSceneCopy(int width, int height) {
+    private static boolean ensureSceneCopy(int width, int height, TextureFormat depthFormat) {
         GpuDevice device = RenderSystem.tryGetDevice();
-        if (device == null) {
+        if (device == null || depthFormat == null) {
             return false;
         }
-        if (sceneCopyTexture != null && sceneWidth == width && sceneHeight == height) {
+        if (sceneCopyTexture != null && !sceneCopyTexture.isClosed()
+                && sceneCopyTextureView != null && !sceneCopyTextureView.isClosed()
+                && depthCopyTexture != null && !depthCopyTexture.isClosed()
+                && depthCopyTextureView != null && !depthCopyTextureView.isClosed()
+                && sceneWidth == width && sceneHeight == height
+                && depthCopyFormat == depthFormat) {
             return true;
         }
         closeTargets();
-        sceneCopyTexture = device.createTexture(() -> "kimiko:scar_glass_scene_copy", 5, TextureFormat.RGBA8, width, height, 1, 1);
-        sceneCopyTextureView = device.createTextureView(sceneCopyTexture);
-        depthCopyTexture = device.createTexture(() -> "kimiko:scar_glass_depth_copy", 5, TextureFormat.DEPTH32, width, height, 1, 1);
-        depthCopyTextureView = device.createTextureView(depthCopyTexture);
-        sceneWidth = width;
-        sceneHeight = height;
-        return true;
+        try {
+            sceneCopyTexture = device.createTexture(() -> "kimiko:scar_glass_scene_copy", 5, TextureFormat.RGBA8, width, height, 1, 1);
+            sceneCopyTextureView = device.createTextureView(sceneCopyTexture);
+            depthCopyTexture = device.createTexture(() -> "kimiko:scar_glass_depth_copy", 5, depthFormat, width, height, 1, 1);
+            depthCopyTextureView = device.createTextureView(depthCopyTexture);
+            sceneWidth = width;
+            sceneHeight = height;
+            depthCopyFormat = depthFormat;
+            return true;
+        } catch (Throwable throwable) {
+            closeTargets();
+            return false;
+        }
     }
 
     private static void closeTargets() {
@@ -167,6 +182,7 @@ public final class ScarGlassRenderer {
             depthCopyTexture.close();
             depthCopyTexture = null;
         }
+        depthCopyFormat = null;
         sceneWidth = -1;
         sceneHeight = -1;
     }

@@ -14,6 +14,9 @@ public class Decelerate
 extends Animation {
     @Override
     public double calculation(double value) {
+        if (this.ms <= 0) {
+            return 1.0;
+        }
         double x = value / (double)this.ms;
         return 1.0 - (x - 1.0) * (x - 1.0);
     }

@@ -134,8 +134,8 @@ public final class BindPopup {
         this.open = true;
         this.listening = false;
         this.restoreMode = mod.getBindMode();
-        this.px = cursorX;
-        this.py = cursorY + 2.0f;
+        this.px = Position.Companion.clampX(cursorX, 108.0f);
+        this.py = Position.Companion.clampY(cursorY + 2.0f, 61.0f);
         this.dragging = false;
         this.drag.release();
         this.drag.setTargetX(this.px);
@@ -165,7 +165,8 @@ public final class BindPopup {
         this.open = false;
         this.listening = false;
         Module mod = this.module;
-        if (mod != null && Intrinsics.areEqual((Object)mod.getName(), (Object)VoiceBindManager.INSTANCE.recordingKey())) {
+        String recKey = VoiceBindManager.INSTANCE.recordingKey();
+        if (recKey != null && (Intrinsics.areEqual((Object)"__wake__", (Object)recKey) || mod != null && Intrinsics.areEqual((Object)mod.getName(), (Object)recKey))) {
             VoiceBindManager.INSTANCE.cancelRecording();
         }
         if (mod != null && mod.getBindType() == Module.BindType.VOICE && !VoiceTemplateStore.has(mod.getName())) {
@@ -218,51 +219,61 @@ public final class BindPopup {
             graphics.getMatrices().rotate((float)Math.toRadians(tilt));
             graphics.getMatrices().translate(-centerX, -centerY);
         }
-        boolean voice = mod.getBindType() == Module.BindType.VOICE;
-        float lerp = Math.min(1.0f, dt * 14.0f);
-        this.selT += ((mod.getBindMode() == Module.BindMode.HOLD ? 1.0f : 0.0f) - this.selT) * lerp;
-        this.typeT += ((voice ? 1.0f : 0.0f) - this.typeT) * lerp;
-        RenderHelper.drawDropBackground(this.px, drawY, 108.0f, 61.0f, a);
-        float rowY = drawY + 6.0f;
-        float row2Y = rowY + 13.0f + 5.0f;
-        float row3Y = row2Y + 13.0f + 5.0f;
-        float btnW = 45.5f;
-        float leftX = this.px + 6.0f;
-        float rightX = this.px + 6.0f + btnW + 5.0f;
-        Fonts.MEDIUM.draw(voice ? I18n.tr("Фраза") : I18n.tr("Бинд"), leftX, rowY + 3.0f, 6.0f, ColorEngine.multAlpha(-1, 0.85f * a));
-        String pillText = voice ? this.voiceDisplay() : (this.listening ? "..." : this.keyDisplay());
-        float pillW = Math.max(40.0f, Fonts.MEDIUM.width(pillText, 6.0f) + 10.0f);
-        float pillX = this.px + 108.0f - 6.0f - pillW;
-        RenderHelper.drawPanelBg(pillX, rowY, pillW, 13.0f, 3.0f, a);
-        if (voice && this.isRecordingThis() && (fill = Math.min(1.0f, VoiceBindManager.INSTANCE.level() * 9.0f)) > 0.02f) {
-            Render2D.rect(pillX, rowY, pillW * fill, 13.0f, 3.0f, ColorEngine.multAlpha(ClientAccent.accentSoftAt(150.0f, pillX + pillW * fill * 0.5f, rowY + 6.5f), a));
-        }
-        Fonts.MEDIUM.draw(pillText, pillX + (pillW - Fonts.MEDIUM.width(pillText, 6.0f)) * 0.5f, rowY + 3.0f, 6.0f, ColorEngine.multAlpha(-1, 0.9f * a));
-        RenderHelper.drawPanelBg(leftX, row2Y, btnW, 13.0f, 3.0f, a);
-        RenderHelper.drawPanelBg(rightX, row2Y, btnW, 13.0f, 3.0f, a);
-        Render2D.rect(leftX + (rightX - leftX) * this.typeT, row2Y, btnW, 13.0f, 3.0f, ColorEngine.multAlpha(ClientAccent.accentSoftAt(210.0f, leftX + (rightX - leftX) * this.typeT + btnW * 0.5f, row2Y + 6.5f), a));
-        this.drawLabel(leftX, row2Y, btnW, I18n.tr("Кнопка"), 1.0f - this.typeT, a);
-        this.drawLabel(rightX, row2Y, btnW, I18n.tr("Голос"), this.typeT, a);
-        if (voice) {
-            String action = this.voiceActionText();
-            float fullW = 96.0f;
-            RenderHelper.drawPanelBg(leftX, row3Y, fullW, 13.0f, 3.0f, a);
-            float size = 6.0f;
-            float tw = Fonts.MEDIUM.width(action, size);
-            float limit = fullW - 6.0f;
-            while (tw > limit && size > 4.4f) {
-                tw = Fonts.MEDIUM.width(action, size -= 0.2f);
+        try {
+            boolean voice = mod.getBindType() == Module.BindType.VOICE;
+            float lerp = Math.min(1.0f, dt * 14.0f);
+            this.selT += ((mod.getBindMode() == Module.BindMode.HOLD ? 1.0f : 0.0f) - this.selT) * lerp;
+            this.typeT += ((voice ? 1.0f : 0.0f) - this.typeT) * lerp;
+            RenderHelper.drawDropBackground(this.px, drawY, 108.0f, 61.0f, a);
+            float rowY = drawY + 6.0f;
+            float row2Y = rowY + 13.0f + 5.0f;
+            float row3Y = row2Y + 13.0f + 5.0f;
+            float btnW = 45.5f;
+            float leftX = this.px + 6.0f;
+            float rightX = this.px + 6.0f + btnW + 5.0f;
+            Fonts.MEDIUM.draw(voice ? I18n.tr("Фраза") : I18n.tr("Бинд"), leftX, rowY + 3.0f, 6.0f, ColorEngine.multAlpha(-1, 0.85f * a));
+            String pillText = voice ? this.voiceDisplay() : (this.listening ? "..." : this.keyDisplay());
+            float pillW = Math.min(64.0f, Math.max(40.0f, Fonts.MEDIUM.width(pillText, 6.0f) + 10.0f));
+            float pillX = this.px + 108.0f - 6.0f - pillW;
+            RenderHelper.drawPanelBg(pillX, rowY, pillW, 13.0f, 3.0f, a);
+            if (voice && this.isRecordingThis() && (fill = Math.min(1.0f, VoiceBindManager.INSTANCE.level() * 9.0f)) > 0.02f) {
+                Render2D.rect(pillX, rowY, pillW * fill, 13.0f, 3.0f, ColorEngine.multAlpha(ClientAccent.accentSoftAt(150.0f, pillX + pillW * fill * 0.5f, rowY + 6.5f), a));
             }
-            Fonts.MEDIUM.draw(action, leftX + (fullW - tw) * 0.5f, row3Y + (13.0f - size - 1.0f) * 0.5f + 0.5f, size, ColorEngine.multAlpha(-1, 0.7f * a));
-        } else {
-            RenderHelper.drawPanelBg(leftX, row3Y, btnW, 13.0f, 3.0f, a);
-            RenderHelper.drawPanelBg(rightX, row3Y, btnW, 13.0f, 3.0f, a);
-            Render2D.rect(leftX + (rightX - leftX) * this.selT, row3Y, btnW, 13.0f, 3.0f, ColorEngine.multAlpha(ClientAccent.accentSoftAt(210.0f, leftX + (rightX - leftX) * this.selT + btnW * 0.5f, row3Y + 6.5f), a));
-            this.drawLabel(leftX, row3Y, btnW, "Toggle", 1.0f - this.selT, a);
-            this.drawLabel(rightX, row3Y, btnW, "Hold", this.selT, a);
+            float pillFontSize = 6.0f;
+            float pillTw = Fonts.MEDIUM.width(pillText, pillFontSize);
+            while (pillTw > pillW - 6.0f && pillFontSize > 4.2f) {
+                pillFontSize -= 0.2f;
+                pillTw = Fonts.MEDIUM.width(pillText, pillFontSize);
+            }
+            Fonts.MEDIUM.draw(pillText, pillX + (pillW - pillTw) * 0.5f, rowY + (13.0f - pillFontSize * 1.15f) * 0.5f, pillFontSize, ColorEngine.multAlpha(-1, 0.9f * a));
+            RenderHelper.drawPanelBg(leftX, row2Y, btnW, 13.0f, 3.0f, a);
+            RenderHelper.drawPanelBg(rightX, row2Y, btnW, 13.0f, 3.0f, a);
+            Render2D.rect(leftX + (rightX - leftX) * this.typeT, row2Y, btnW, 13.0f, 3.0f, ColorEngine.multAlpha(ClientAccent.accentSoftAt(210.0f, leftX + (rightX - leftX) * this.typeT + btnW * 0.5f, row2Y + 6.5f), a));
+            this.drawLabel(leftX, row2Y, btnW, I18n.tr("Кнопка"), 1.0f - this.typeT, a);
+            this.drawLabel(rightX, row2Y, btnW, I18n.tr("Голос"), this.typeT, a);
+            if (voice) {
+                String action = this.voiceActionText();
+                float fullW = 96.0f;
+                RenderHelper.drawPanelBg(leftX, row3Y, fullW, 13.0f, 3.0f, a);
+                float size = 6.0f;
+                float tw = Fonts.MEDIUM.width(action, size);
+                float limit = fullW - 6.0f;
+                while (tw > limit && size > 4.4f) {
+                    tw = Fonts.MEDIUM.width(action, size -= 0.2f);
+                }
+                Fonts.MEDIUM.draw(action, leftX + (fullW - tw) * 0.5f, row3Y + (13.0f - size - 1.0f) * 0.5f + 0.5f, size, ColorEngine.multAlpha(-1, 0.7f * a));
+            } else {
+                RenderHelper.drawPanelBg(leftX, row3Y, btnW, 13.0f, 3.0f, a);
+                RenderHelper.drawPanelBg(rightX, row3Y, btnW, 13.0f, 3.0f, a);
+                Render2D.rect(leftX + (rightX - leftX) * this.selT, row3Y, btnW, 13.0f, 3.0f, ColorEngine.multAlpha(ClientAccent.accentSoftAt(210.0f, leftX + (rightX - leftX) * this.selT + btnW * 0.5f, row3Y + 6.5f), a));
+                this.drawLabel(leftX, row3Y, btnW, "Toggle", 1.0f - this.selT, a);
+                this.drawLabel(rightX, row3Y, btnW, "Hold", this.selT, a);
+            }
         }
-        if (tilted) {
-            graphics.getMatrices().popMatrix();
+        finally {
+            if (tilted) {
+                graphics.getMatrices().popMatrix();
+            }
         }
         this.drag.renderOverlay(graphics, 108.0f, 61.0f, 108.0f, 61.0f);
     }
@@ -354,7 +365,7 @@ public final class BindPopup {
         float leftX = this.px + 6.0f;
         float rightX = this.px + 6.0f + btnW + 5.0f;
         String pillText = voice ? this.voiceDisplay() : (this.listening ? "..." : this.keyDisplay());
-        float pillW = Math.max(40.0f, Fonts.MEDIUM.width(pillText, 6.0f) + 10.0f);
+        float pillW = Math.min(64.0f, Math.max(40.0f, Fonts.MEDIUM.width(pillText, 6.0f) + 10.0f));
         float pillX = this.px + 108.0f - 6.0f - pillW;
         if (mx >= pillX && mx <= pillX + pillW && my >= rowY && my <= rowY + 13.0f) {
             if (voice) {
@@ -396,6 +407,11 @@ public final class BindPopup {
                         }
                         VoiceTemplateStore.remove(mod.getName());
                         Notifications.push(I18n.tr("Голос"), I18n.tr("Запись удалена"), 1400L);
+                    } else if (this.isRecordingThis()) {
+                        VoiceBindManager.INSTANCE.cancelRecording();
+                        Notifications.push(I18n.tr("Голос"), I18n.tr("Запись остановлена"), 1200L);
+                    } else {
+                        this.startRecording(mod.getName());
                     }
                     return true;
                 }

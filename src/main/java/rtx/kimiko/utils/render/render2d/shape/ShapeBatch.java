@@ -54,8 +54,8 @@ extends UiBatch<ShapeEntry> {
     }
 
     private final float shapeFresnelScale(BuiltShape s) {
-        int count = Math.min(s.spanCount(), 64);
         float[] spans = s.spans();
+        int count = Math.min(s.spanCount(), Math.min(64, spans.length / 4));
         if (count <= 0) {
             return 0.0f;
         }
@@ -86,10 +86,11 @@ extends UiBatch<ShapeEntry> {
         writer.putVec4("material", s.fresnelInvert() ? 1.0f : 0.0f, s.distortStrength(), s.z(), s.colorOffset());
         writer.putColor("color", s.color());
         writer.putColor("secondColor", s.secondColor());
-        writer.putVec4("spanInfo", s.spanCount(), s.innerRadius(), s.leftAligned(), s.bottomAnchored());
-        writer.putVec4("rowWave", s.waveFreq(), s.wavePhase(), s.waveEnabled() ? 1.0f : 0.0f, 0.0f);
         float[] spanData = s.spans();
-        int count = Math.min(s.spanCount(), 64);
+        int effectiveSpanCount = s.spanCount() < 0 ? s.spanCount() : Math.min(s.spanCount(), Math.min(64, spanData.length / 4));
+        writer.putVec4("spanInfo", effectiveSpanCount, s.innerRadius(), s.leftAligned(), s.bottomAnchored());
+        writer.putVec4("rowWave", s.waveFreq(), s.wavePhase(), s.waveEnabled() ? 1.0f : 0.0f, 0.0f);
+        int count = Math.max(0, effectiveSpanCount);
         for (int index = 0; index < count; ++index) {
             int src = index * 4;
             writer.putVec4At("spans", index, spanData[src], spanData[src + 1], spanData[src + 2], spanData[src + 3]);
@@ -102,6 +103,7 @@ extends UiBatch<ShapeEntry> {
         Intrinsics.checkNotNullParameter((Object)item, (String)"item");
         BlurCapture blurCapture = item.getCapture();
         if (blurCapture == null) {
+            writer.putVec4("capture", 0.0f, 0.0f, 0.0f, 0.0f);
             return;
         }
         BlurCapture capture = blurCapture;

@@ -61,14 +61,23 @@ public final class MsdfTextGeometry {
         }
         GpuTextureView atlas = gpuTextureView;
         ArrayList<Quad> quads = new ArrayList<Quad>(text.length());
+        float lineHeight = font.lineHeight(size);
         float baseline = font.ascent(size);
         float penX = 0.0f;
+        int lines = 1;
         int prev = -1;
         int index = 0;
         while (index < text.length()) {
             int codePoint = text.codePointAt(index);
             index += Character.charCount(codePoint);
-            if (codePoint == 10) continue;
+            if (codePoint == 13) continue;
+            if (codePoint == 10) {
+                penX = 0.0f;
+                baseline += lineHeight;
+                ++lines;
+                prev = -1;
+                continue;
+            }
             MsdfGlyph glyph = font.glyph(codePoint);
             if (prev != -1) {
                 penX += font.kerning(prev, codePoint) * size;
@@ -79,7 +88,7 @@ public final class MsdfTextGeometry {
             penX += glyph.advance() * size;
             prev = codePoint;
         }
-        return new Layout((List<Quad>)quads, font.width(text, size), font.lineHeight(size), atlas, font.atlasWidth(), font.atlasHeight());
+        return new Layout((List<Quad>)quads, font.width(text, size), lineHeight * (float)lines, atlas, font.atlasWidth(), font.atlasHeight());
     }
 
     @JvmStatic
@@ -100,10 +109,8 @@ public final class MsdfTextGeometry {
             return null;
         }
         TextureManager manager = textureManager2;
-        AbstractTexture abstractTexture3 = manager.getTexture(font.atlasTexture());
-        Intrinsics.checkNotNullExpressionValue((Object)abstractTexture3, (String)"getTexture(...)");
-        AbstractTexture texture = abstractTexture3;
-        return texture.getGlTextureView();
+        AbstractTexture texture = manager.getTexture(font.atlasTexture());
+        return texture != null ? texture.getGlTextureView() : null;
     }
 
     @Metadata(mv={2, 4, 0}, k=1, xi=48, d1={"\u00008\n\u0002\u0018\u0002\n\u0002\u0010\u0000\n\u0002\u0010 \n\u0002\u0018\u0002\n\u0000\n\u0002\u0010\u0007\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0000\n\u0002\u0010\b\n\u0002\b\u0004\n\u0002\u0010\u000b\n\u0002\b\u0002\n\u0002\u0018\u0002\n\u0002\b\u000b\u0018\u0000 \u001c2\u00020\u0001:\u0001\u001cB?\u0012\f\u0010\u0004\u001a\b\u0012\u0004\u0012\u00020\u00030\u0002\u0012\u0006\u0010\u0006\u001a\u00020\u0005\u0012\u0006\u0010\u0007\u001a\u00020\u0005\u0012\b\u0010\t\u001a\u0004\u0018\u00010\b\u0012\u0006\u0010\u000b\u001a\u00020\n\u0012\u0006\u0010\f\u001a\u00020\n\u00a2\u0006\u0004\b\r\u0010\u000eJ\r\u0010\u0010\u001a\u00020\u000f\u00a2\u0006\u0004\b\u0010\u0010\u0011R%\u0010\u0006\u001a\u00020\u00058\u0007z\f\b\u0012\u0012\b\b\u0013\u0012\u0004\b\b(\u0006\u00a2\u0006\f\n\u0004\b\u0006\u0010\u0014\u001a\u0004\b\u0006\u0010\u0015R%\u0010\u0007\u001a\u00020\u00058\u0007z\f\b\u0012\u0012\b\b\u0013\u0012\u0004\b\b(\u0007\u00a2\u0006\f\n\u0004\b\u0007\u0010\u0014\u001a\u0004\b\u0007\u0010\u0015R'\u0010\t\u001a\u0004\u0018\u00010\b8\u0007z\f\b\u0012\u0012\b\b\u0013\u0012\u0004\b\b(\t\u00a2\u0006\f\n\u0004\b\t\u0010\u0016\u001a\u0004\b\t\u0010\u0017R%\u0010\u000b\u001a\u00020\n8\u0007z\f\b\u0012\u0012\b\b\u0013\u0012\u0004\b\b(\u000b\u00a2\u0006\f\n\u0004\b\u000b\u0010\u0018\u001a\u0004\b\u000b\u0010\u0019R%\u0010\f\u001a\u00020\n8\u0007z\f\b\u0012\u0012\b\b\u0013\u0012\u0004\b\b(\f\u00a2\u0006\f\n\u0004\b\f\u0010\u0018\u001a\u0004\b\f\u0010\u0019R+\u0010\u0004\u001a\b\u0012\u0004\u0012\u00020\u00030\u00028\u0007z\f\b\u0012\u0012\b\b\u0013\u0012\u0004\b\b(\u0004\u00a2\u0006\f\n\u0004\b\u0004\u0010\u001a\u001a\u0004\b\u0004\u0010\u001b\u00a8\u0006\u001d"}, d2={"Lrtx/kimiko/utils/render/fonts/core/msdf/MsdfTextGeometry$Layout;", "", "", "Lrtx/kimiko/utils/render/fonts/core/msdf/MsdfTextGeometry$Quad;", "quads", "", "width", "height", "Lcom/mojang/blaze3d/textures/GpuTextureView;", "atlas", "", "atlasWidth", "atlasHeight", "<init>", "(Ljava/util/List;FFLcom/mojang/blaze3d/textures/GpuTextureView;II)V", "", "empty", "()Z", "Lkotlin/jvm/JvmName;", "name", "F", "()F", "Lcom/mojang/blaze3d/textures/GpuTextureView;", "()Lcom/mojang/blaze3d/textures/GpuTextureView;", "I", "()I", "Ljava/util/List;", "()Ljava/util/List;", "Companion", "rtx.kimiko:kimiko"})

@@ -125,19 +125,23 @@ public final class GuiShareThemeState
         packet.addProperty("cv", Boolean.valueOf(this.movement));
         packet.addProperty("c2", Boolean.valueOf(this.usesSecond));
         packet.addProperty("cg", (Number)this.gradientStyleId);
-        packet.addProperty("zw", (Number)Float.valueOf(this.gradientSweep));
-        packet.addProperty("zp", (Number)Float.valueOf(this.gradientPrevStyle));
-        packet.addProperty("rs", (Number)Float.valueOf(this.rainbowSpeed));
-        packet.addProperty("rd", (Number)Float.valueOf(this.rainbowSpread));
-        packet.addProperty("ra", (Number)Float.valueOf(this.rainbowSaturation));
-        packet.addProperty("cr", (Number)Float.valueOf(this.cornerRadius));
-        packet.addProperty("cb", (Number)Float.valueOf(this.backdropBlur));
-        packet.addProperty("cf", (Number)Float.valueOf(this.refraction));
-        packet.addProperty("ce", (Number)Float.valueOf(this.edgeStrength));
-        packet.addProperty("ck", (Number)Float.valueOf(this.edgeSharpness));
+        packet.addProperty("zw", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.gradientSweep, -1.0f)));
+        packet.addProperty("zp", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.gradientPrevStyle, 1.0f)));
+        packet.addProperty("rs", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.rainbowSpeed, 1.0f)));
+        packet.addProperty("rd", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.rainbowSpread, 0.18f)));
+        packet.addProperty("ra", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.rainbowSaturation, 0.85f)));
+        packet.addProperty("cr", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.cornerRadius, 7.0f)));
+        packet.addProperty("cb", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.backdropBlur, 18.0f)));
+        packet.addProperty("cf", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.refraction, 0.3f)));
+        packet.addProperty("ce", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.edgeStrength, 0.18f)));
+        packet.addProperty("ck", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.edgeSharpness, 55.0f)));
         packet.addProperty("gw", Boolean.valueOf(this.glow));
-        packet.addProperty("gi", (Number)Float.valueOf(this.glowIntensity));
-        packet.addProperty("gr", (Number)Float.valueOf(this.glowRadius));
+        packet.addProperty("gi", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.glowIntensity, 0.6f)));
+        packet.addProperty("gr", (Number)Float.valueOf(GuiShareThemeState.finiteOr(this.glowRadius, 15.0f)));
+    }
+
+    private static float finiteOr(float value, float fallback) {
+        return Float.isFinite(value) ? value : fallback;
     }
 
     @Override

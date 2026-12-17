@@ -36,19 +36,26 @@ public final class HalftoneRectangleRenderState
 implements SimpleGuiElementRenderState {
     @NotNull
     private final BuiltHalftoneRectangle rectangle;
+    @Nullable
+    private final ScreenRect scissorArea;
     @NotNull
     private final Matrix3x2f pose;
-    @NotNull
+    @Nullable
     private final ScreenRect bounds;
 
     public HalftoneRectangleRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltHalftoneRectangle rectangle) {
+        this(pose, rectangle, null);
+    }
+
+    public HalftoneRectangleRenderState(@NotNull Matrix3x2f pose, @NotNull BuiltHalftoneRectangle rectangle, @Nullable ScreenRect scissorArea) {
         Intrinsics.checkNotNullParameter((Object)pose, (String)"pose");
         Intrinsics.checkNotNullParameter((Object)rectangle, (String)"rectangle");
         this.rectangle = rectangle;
+        this.scissorArea = scissorArea;
         this.pose = PoseCache.snapshot(pose);
-        ScreenRect screenRect2 = new ScreenRect(Math.round(this.rectangle.x()), Math.round(this.rectangle.y()), Math.round(this.rectangle.width()), Math.round(this.rectangle.height())).transformEachVertex((Matrix3x2fc)this.pose);
-        Intrinsics.checkNotNullExpressionValue((Object)screenRect2, (String)"transformMaxBounds(...)");
-        this.bounds = screenRect2;
+        ScreenRect transformed = new ScreenRect(Math.round(this.rectangle.x()), Math.round(this.rectangle.y()), Math.round(this.rectangle.width()), Math.round(this.rectangle.height())).transformEachVertex((Matrix3x2fc)this.pose);
+        Intrinsics.checkNotNullExpressionValue((Object)transformed, (String)"transformMaxBounds(...)");
+        this.bounds = this.scissorArea == null ? transformed : this.scissorArea.intersection(transformed);
     }
 
     public void setupVertices(@NotNull VertexConsumer consumer) {
@@ -85,7 +92,7 @@ implements SimpleGuiElementRenderState {
 
     @Nullable
     public ScreenRect scissorArea() {
-        return null;
+        return this.scissorArea;
     }
 
     @Nullable

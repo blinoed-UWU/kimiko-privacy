@@ -161,13 +161,15 @@ public final class MenuStats {
     }
 
     private static final void flush$lambda$0(String $json) {
-        try {
-            Path path = INSTANCE.file();
-            Files.createDirectories(path.getParent(), new FileAttribute[0]);
-            Files.writeString(path, (CharSequence)$json, StandardCharsets.UTF_8, new OpenOption[0]);
-        }
-        catch (Throwable throwable) {
-            // empty catch block
+        synchronized (MenuStats.class) {
+            try {
+                Path path = INSTANCE.file();
+                Files.createDirectories(path.getParent(), new FileAttribute[0]);
+                Files.writeString(path, (CharSequence)$json, StandardCharsets.UTF_8, new OpenOption[0]);
+            }
+            catch (Throwable throwable) {
+                // empty catch block
+            }
         }
     }
 

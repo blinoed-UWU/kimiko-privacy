@@ -129,9 +129,7 @@ public final class RenderCompatibility {
             return null;
         }
         String string = ((Object)StringsKt.trim((CharSequence)value)).toString();
-        Locale locale = Locale.getDefault();
-        Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"getDefault(...)");
-        String string2 = string.toLowerCase(locale);
+        String string2 = string.toLowerCase(Locale.ROOT);
         Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"toLowerCase(...)");
         String normalized = string2;
         switch (normalized.hashCode()) {
@@ -203,9 +201,7 @@ public final class RenderCompatibility {
                 string = value;
                 if (string == null || (string = ((Object)StringsKt.trim((CharSequence)string)).toString()) == null) break block2;
                 String string2 = string;
-                Locale locale = Locale.getDefault();
-                Intrinsics.checkNotNullExpressionValue((Object)locale, (String)"getDefault(...)");
-                String string3 = string2.toLowerCase(locale);
+                String string3 = string2.toLowerCase(Locale.ROOT);
                 Intrinsics.checkNotNullExpressionValue((Object)string3, (String)"toLowerCase(...)");
                 string = string3;
                 if (string3 != null) break block3;
