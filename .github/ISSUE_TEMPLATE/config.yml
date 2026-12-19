@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Официальный сайт Kimiko Privacy
+    url: https://blinoed-uwu.github.io/kimiko-privacy/
+    about: Интерактивная витрина модулей, гардероба, мини-игры «Дурак», инструкции по установке и SHA-256
+  - name: Релизы и загрузки (GitHub Releases)
+    url: https://github.com/blinoed-UWU/kimiko-privacy/releases
+    about: Скачать официальную сборку kimiko-privacy-1.5-privacy.jar и проверить SHA256SUMS.txt
+  - name: Сообщить об уязвимости безопасности
+    url: https://github.com/blinoed-UWU/kimiko-privacy/security/advisories/new
+    about: Конфиденциальная отправка отчётов о проблемах безопасности и приватности (см. SECURITY.md)

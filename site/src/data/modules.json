@@ -1,0 +1,4166 @@
+[
+  {
+    "id": "hitsound-1",
+    "slug": "hitsound",
+    "className": "HitSound",
+    "name": "Hit Sound",
+    "description": "Проигрывает звук при попадании.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Звук",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Тип звука попадания."
+      },
+      {
+        "name": "Громкость",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Громкость звука."
+      },
+      {
+        "name": "Папка со звуками",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Открыть папку kimiko/hitsounds в проводнике."
+      },
+      {
+        "name": "Файл",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Какой звук проигрывать при попадании."
+      },
+      {
+        "name": "Прослушать",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Проиграть выбранный звук."
+      }
+    ]
+  },
+  {
+    "id": "autosprint-2",
+    "slug": "autosprint",
+    "className": "AutoSprint",
+    "name": "Auto Sprint",
+    "description": "Удерживает спринт при движении вперёд",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Сохранять спринт",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Не отпускать спринт при столкновениях."
+      }
+    ]
+  },
+  {
+    "id": "ambience-3",
+    "slug": "ambience",
+    "className": "Ambience",
+    "name": "Ambience",
+    "description": "Изменяет время, погоду и атмосферу мира.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим времени в мире."
+      },
+      {
+        "name": "Время",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Своё время суток."
+      },
+      {
+        "name": "Погода",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Подмена погоды на клиенте."
+      },
+      {
+        "name": "Насыщенность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Смещение множителя насыщенности мира."
+      },
+      {
+        "name": "Яркость",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Смещение яркости мира."
+      },
+      {
+        "name": "Своё небо",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Полная замена неба кастомным шейдером."
+      },
+      {
+        "name": "Тип неба",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Какое небо рисовать."
+      },
+      {
+        "name": "Шейдер",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Какой свой шейдер рисовать на небе."
+      },
+      {
+        "name": "Редактор шейдеров",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Написать свой GLSL-шейдер неба."
+      },
+      {
+        "name": "Цвет неба",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Откуда брать цвет неба."
+      },
+      {
+        "name": "Второй цвет неба",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Градиент из двух цветов."
+      },
+      {
+        "name": "Цвет неба 1",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет неба."
+      },
+      {
+        "name": "Цвет неба 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет неба."
+      },
+      {
+        "name": "Яркость неба",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько ярко светится кастомное небо."
+      },
+      {
+        "name": "Кастомный туман",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Свой объёмный туман со слоями, не зависящий от освещения мира."
+      },
+      {
+        "name": "Цвет тумана",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Откуда брать цвет тумана."
+      },
+      {
+        "name": "Свой цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет кастомного тумана."
+      },
+      {
+        "name": "Плотность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Общая густота тумана."
+      },
+      {
+        "name": "Уровень слоя",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Высота, от которой туман начинает редеть кверху."
+      },
+      {
+        "name": "Прижатость",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько туман прижат к уровню слоя: 0 — равномерный везде."
+      },
+      {
+        "name": "Дымка неба",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько туман затягивает горизонт и небо."
+      },
+      {
+        "name": "Кастомный дождь",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Свой дождь с каплями и рябью вместо ванильного."
+      },
+      {
+        "name": "Яркость ряби",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько ярко светятся круги и брызги от капель."
+      },
+      {
+        "name": "Плотность капель",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько капель летит вокруг игрока."
+      },
+      {
+        "name": "Скорость капель",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость падения капель."
+      },
+      {
+        "name": "Мокрый мир",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Отражения и мокрый блеск на горизонтальных поверхностях."
+      },
+      {
+        "name": "Отражение",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько ярко поверхность отражает мир."
+      },
+      {
+        "name": "Влажность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько сильно поверхность выглядит промокшей."
+      },
+      {
+        "name": "Качество",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Точность трассировки отражения."
+      },
+      {
+        "name": "Покачивание растений",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавно качает траву и листву ветром, как в шейдерах."
+      },
+      {
+        "name": "Сила травы",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Амплитуда покачивания травы и растений."
+      },
+      {
+        "name": "Сила листвы",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Амплитуда покачивания листвы и лиан."
+      },
+      {
+        "name": "Скорость ветра",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость покачивания растительности."
+      },
+      {
+        "name": "Порывы ветра",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Волны порывов периодически усиливают покачивание."
+      },
+      {
+        "name": "Светлячки у деревьев",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Светящиеся светлячки летают в кронах деревьев вокруг игрока."
+      },
+      {
+        "name": "Цвет светлячков",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Откуда брать цвет свечения."
+      },
+      {
+        "name": "Свой цвет свечения",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет свечения светлячков."
+      },
+      {
+        "name": "Количество",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько светлячков летает вокруг одновременно."
+      },
+      {
+        "name": "Радиус",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "На каком расстоянии от игрока появляются светлячки."
+      },
+      {
+        "name": "Размер",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Размер огонька светлячка."
+      },
+      {
+        "name": "Яркость свечения",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько сильно светлячки светятся и подсвечивают вокруг себя."
+      },
+      {
+        "name": "Скорость полёта",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость движения и мерцания светлячков."
+      },
+      {
+        "name": "Только ночью",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Светлячки появляются только в тёмное время суток и прячутся в дождь."
+      }
+    ]
+  },
+  {
+    "id": "betterminecraft-4",
+    "slug": "betterminecraft",
+    "className": "BetterMinecraft",
+    "name": "Better Minecraft",
+    "description": "Небольшие визуальные улучшения ванильного рендера.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Анимации чата",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Анимирует новые сообщения и открытие поля ввода чата."
+      },
+      {
+        "name": "Анимация таба",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавное появление и закрытие списка игроков."
+      },
+      {
+        "name": "Анимация инвентаря",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавный выезд инвентаря и контейнеров при открытии."
+      },
+      {
+        "name": "Перетаскивание предметов",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Предметы плавно перелетают в новый слот при перекладывании во всех экранах."
+      },
+      {
+        "name": "Анимация хотбара",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавно перемещает рамку выбранной ячейки влево и вправо."
+      },
+      {
+        "name": "Хотбар при чате",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавно поднимает хотбар при открытии чата и опускает при закрытии."
+      },
+      {
+        "name": "Отображение насыщенности",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает текущее насыщение над ванильной строкой еды."
+      }
+    ]
+  },
+  {
+    "id": "aspectratio-5",
+    "slug": "aspectratio",
+    "className": "AspectRatio",
+    "name": "Aspect Ratio",
+    "description": "Изменяет соотношение сторон проекции мира.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Соотношение",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Настройка значения соотношения сторон."
+      }
+    ]
+  },
+  {
+    "id": "clickgui-6",
+    "slug": "clickgui",
+    "className": "ClickGui",
+    "name": "Click GUI",
+    "description": "Открывает клик-меню клиента.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Масштаб меню",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Размер клик-меню. Внутри меню: Ctrl + колесо или Ctrl + \"-\" / \"=\"."
+      }
+    ]
+  },
+  {
+    "id": "customhotbar-7",
+    "slug": "customhotbar",
+    "className": "CustomHotbar",
+    "name": "Custom Hotbar",
+    "description": "Заменяет ванильный хотбар клиентским стеклянным дизайном.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Анимация предмета",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Предмет в выбранном слоте живёт: подрастает и приподнимается."
+      },
+      {
+        "name": "Сила наклона",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько сильно предметы кренятся под едущим выделением."
+      },
+      {
+        "name": "Отклик на действие",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Толчок предмета при ударе и использовании."
+      },
+      {
+        "name": "Отступ между предметами",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Расстояние между центрами предметов в пикселях, 20 — как в ванили."
+      }
+    ]
+  },
+  {
+    "id": "fogblur-8",
+    "slug": "fogblur",
+    "className": "FogBlur",
+    "name": "Fog Blur",
+    "description": "Размывает удалённые пиксели мира по глубине, создавая эффект тумана.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Сила размытия",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила размытия для эффекта тумана"
+      },
+      {
+        "name": "Дистанция тумана",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "На какой дистанции начинается эффект тумана"
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим окрашивания тумана"
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй цвет в режиме Кастом"
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет тумана"
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет тумана"
+      },
+      {
+        "name": "Прозрачность цвета",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Прозрачность окрашивания тумана"
+      }
+    ]
+  },
+  {
+    "id": "glassvapor-9",
+    "slug": "glassvapor",
+    "className": "GlassVapor",
+    "name": "Glass Vapor",
+    "description": "Жидкое стекло: капли вытягиваются из пола и испаряются вверх.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Плотность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Как густо капли ложатся вдоль пути."
+      },
+      {
+        "name": "Капель в секунду",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сколько капель в секунду прорывается из земли."
+      },
+      {
+        "name": "Размер",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Размер капли жидкого стекла."
+      },
+      {
+        "name": "Высота подъёма",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "На какую высоту испаряется капля."
+      },
+      {
+        "name": "Время подъёма",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Время подъёма и испарения капли в миллисекундах."
+      },
+      {
+        "name": "Искривление",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила линзы жидкого стекла."
+      },
+      {
+        "name": "Рябь",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила шумовой ряби внутри стекла."
+      },
+      {
+        "name": "Блик",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Яркость кромки и бликов."
+      },
+      {
+        "name": "Хрома",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Хроматическое расщепление на гранях."
+      },
+      {
+        "name": "Подкраска",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила подкраски стекла цветом."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета стекла."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной свой цвет стекла."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй свой цвет стекла."
+      }
+    ]
+  },
+  {
+    "id": "hitbubbles-10",
+    "slug": "hitbubbles",
+    "className": "HitBubbles",
+    "name": "Hit Bubbles",
+    "description": "Искажает пространство волной в месте удара.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Сила",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно волна искривляет мир."
+      },
+      {
+        "name": "Размер",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Радиус волны как доля экрана."
+      },
+      {
+        "name": "Длительность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Время жизни волны в миллисекундах."
+      },
+      {
+        "name": "Искривление",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Добавляет волнистую турбулентность, искривляющую мир внутри пузыря."
+      },
+      {
+        "name": "Сила искривления",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила внутреннего волнистого искривления."
+      },
+      {
+        "name": "Насыщенность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насыщенность цвета внутри пузыря: -1 серый, 0 обычный, +1 яркий."
+      },
+      {
+        "name": "Подкрашивать цветом",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Подкрашивает область волны хитбабла цветом ниже."
+      },
+      {
+        "name": "Сила цвета",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно окрашивается волна: 0% нет, 100% полный цвет."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета подкраски."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет подкраски."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет подкраски."
+      }
+    ]
+  },
+  {
+    "id": "hpcounter-11",
+    "slug": "hpcounter",
+    "className": "HpCounter",
+    "name": "HP Counter",
+    "description": "Показывает урон и лечение видимых игроков.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "hitcolor-12",
+    "slug": "hitcolor",
+    "className": "HitColor",
+    "name": "Hit Color",
+    "description": "Меняет цвет игрока при получении урона.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет игрока при получении урона."
+      }
+    ]
+  },
+  {
+    "id": "hitboxes-13",
+    "slug": "hitboxes",
+    "className": "Hitboxes",
+    "name": "Hitboxes",
+    "description": "Окрашивает хитбоксы сущностей.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Цели",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Чьи хитбоксы рисовать."
+      },
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Контур, заливка или оба."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет хитбокса."
+      },
+      {
+        "name": "Прозрачность заливки",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила заливки."
+      }
+    ]
+  },
+  {
+    "id": "selftag-14",
+    "slug": "selftag",
+    "className": "SelfTag",
+    "name": "Self Tag",
+    "description": "Показывает ванильную табличку с ником над вами (от 3-го лица).",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "interfacemodule-15",
+    "slug": "interfacemodule",
+    "className": "InterfaceModule",
+    "name": "Interface",
+    "description": "Общий стиль (стекло, свечение, цвета) для всех элементов интерфейса.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим худа",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Строение шапки HUD-элементов. «Старый» сохраняет текущий вид, «Новый» добавляет акцентную плашку и декоративные иконки."
+      },
+      {
+        "name": "Скругление углов",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Радиус скругления углов общих прямоугольников интерфейса."
+      },
+      {
+        "name": "Размытие фона",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Радиус размытия фона за прямоугольниками интерфейса."
+      },
+      {
+        "name": "Преломление",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно стекло искажает размытый фон."
+      },
+      {
+        "name": "Градиент",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Способ отрисовки градиента в клиент-ректах. «Горизонтальный» — бегущий перелив по горизонтали; «Жидкие пятна» — дрейфующие цветовые капли; «По квадрату» — цвета по 4 углам."
+      },
+      {
+        "name": "Цвет клиента",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Источник акцентного цвета клиента. «Themes» следует активной теме GUI; «Custom» использует цвета ниже; «Rainbow» прокручивает яркий анимированный спектр."
+      },
+      {
+        "name": "Скорость радуги",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Как быстро радуга прокручивает оттенки."
+      },
+      {
+        "name": "Разброс радуги",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Расстояние между оттенками на концах градиента — больше значение охватывает больше спектра."
+      },
+      {
+        "name": "Насыщенность радуги",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насыщенность цвета радуги."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной оттенок стекла и цвет края."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Включает второй цвет для углового градиента."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет градиента стекла."
+      },
+      {
+        "name": "Движение цвета",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Анимирует двухцветный градиент вокруг углов прямоугольника."
+      },
+      {
+        "name": "Сила края",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно цвет края подмешивается в стекло."
+      },
+      {
+        "name": "Резкость края",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Чем выше значение, тем тоньше и резче блик."
+      },
+      {
+        "name": "Свечение",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Рисует мягкое свечение вокруг прямоугольников интерфейса."
+      },
+      {
+        "name": "Яркость свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Яркость свечения."
+      },
+      {
+        "name": "Радиус свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько далеко расходится свечение."
+      },
+      {
+        "name": "Иконки",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает иконку справа в заголовке HUD-элементов, а название сдвигает влево."
+      },
+      {
+        "name": "Перетаскивание",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Обычное сразу двигает элемент, проекция сначала показывает новое место."
+      },
+      {
+        "name": "Тряска при перетаскивании",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Лёгкое дрожание элемента, пока его перетаскивают. Выключите для статичного перетаскивания."
+      },
+      {
+        "name": "Волны при перетаскивании",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает шейдерные волны позади зажатого элемента."
+      },
+      {
+        "name": "Наклон при перетаскивании",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавно наклоняет элемент в сторону движения при перетаскивании."
+      }
+    ]
+  },
+  {
+    "id": "notificationsmodule-16",
+    "slug": "notificationsmodule",
+    "className": "NotificationsModule",
+    "name": "Notifications",
+    "description": "Тосты-уведомления в правом нижнем углу.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "watermark-17",
+    "slug": "watermark",
+    "className": "WatermarkModule",
+    "name": "Watermark",
+    "description": "Перемещаемый вотермарк клиента с никнеймом и временем.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Что отображать",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Выберите, какие данные показывать в Watermark."
+      },
+      {
+        "name": "Играющий трек",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Иногда показывать обложку и название играющей песни."
+      }
+    ]
+  },
+  {
+    "id": "hot-keys-18",
+    "slug": "hot-keys",
+    "className": "HotKeysModule",
+    "name": "Hotkeys",
+    "description": "Перемещаемый список назначенных клавиш модулей.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "target-hud-19",
+    "slug": "target-hud",
+    "className": "TargetHudModule",
+    "name": "Target HUD",
+    "description": "Перемещаемый HUD с информацией о цели.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Внешний вид Target HUD."
+      },
+      {
+        "name": "Режим цвета полосы хп",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Цвет заливки полосы здоровья."
+      },
+      {
+        "name": "Броня",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать броню и предметы в руках цели."
+      },
+      {
+        "name": "Используемый предмет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать предмет, который цель ест или пьёт, с прогрессом использования."
+      },
+      {
+        "name": "Следовать",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "HUD плавно следует за целью на экране и возвращается на своё место, когда цель вне экрана."
+      }
+    ]
+  },
+  {
+    "id": "potions-20",
+    "slug": "potions",
+    "className": "PotionsModule",
+    "name": "Potions",
+    "description": "Перемещаемый список активных эффектов.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "media-player-21",
+    "slug": "media-player",
+    "className": "MediaPlayerModule",
+    "name": "Media Player",
+    "description": "Радио и глушилка рекламы в музыкальном плеере.",
+    "category": "Interface",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Глушить рекламу",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Автоматически выключать звук плеера на рекламных вставках."
+      },
+      {
+        "name": "Радио",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Слушать интернет-радио прямо из клиента."
+      },
+      {
+        "name": "Волна",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Станция на шкале приёмника: частота и название."
+      },
+      {
+        "name": "Громкость радио",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Громкость радиопотока."
+      }
+    ]
+  },
+  {
+    "id": "cooldowns-22",
+    "slug": "cooldowns",
+    "className": "CooldownsModule",
+    "name": "Cooldowns",
+    "description": "Перемещаемый список перезарядки предметов.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "info-23",
+    "slug": "info",
+    "className": "InfoModule",
+    "name": "Info",
+    "description": "Статичная сводка на экране (bps, координаты, пинг, tps).",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "array-list-24",
+    "slug": "array-list",
+    "className": "ArrayListModule",
+    "name": "Array List",
+    "description": "Перемещаемый список включённых модулей.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Скорость волны",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость перелива: больше — быстрее."
+      },
+      {
+        "name": "Категории",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Модули каких категорий показывать в списке."
+      },
+      {
+        "name": "Иконки категорий",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать иконку категории рядом с каждым модулем списка."
+      }
+    ]
+  },
+  {
+    "id": "armor-25",
+    "slug": "armor",
+    "className": "ArmorModule",
+    "name": "Armor",
+    "description": "Надетая броня: перетаскиваемый блок, авто верт./гориз. ориентация.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "inventory-26",
+    "slug": "inventory",
+    "className": "InventoryModule",
+    "name": "Inventory",
+    "description": "Сетка предметов инвентаря с разделительными линиями.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "hpfocus-27",
+    "slug": "hpfocus",
+    "className": "HPFocus",
+    "name": "HP Focus",
+    "description": "Перемещаемое зазумленное окно хотбара, брони, еды и хп при низком ХП.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Масштаб",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Общий размер окна на экране."
+      },
+      {
+        "name": "Ширина захвата",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Ширина захватываемой области хотбара (в пикселях GUI)."
+      },
+      {
+        "name": "Высота захвата",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Высота захватываемой области — хотбар, броня, еда и хп (в пикселях GUI)."
+      },
+      {
+        "name": "Порог ХП",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "При каком уровне здоровья (ХП) показывать окно."
+      }
+    ]
+  },
+  {
+    "id": "key-strokes-28",
+    "slug": "key-strokes",
+    "className": "KeyStrokesModule",
+    "name": "Key Strokes",
+    "description": "Нажатия клавиш движения и кликов: перетаскиваемый блок.",
+    "category": "Interface",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Кнопки мыши",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать ЛКМ/ПКМ."
+      },
+      {
+        "name": "CPS",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать клики в секунду на кнопках мыши."
+      },
+      {
+        "name": "Пробел",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать полоску пробела."
+      }
+    ]
+  },
+  {
+    "id": "viewmodel-29",
+    "slug": "viewmodel",
+    "className": "ViewModel",
+    "name": "View Model",
+    "description": "Дважды кликните по руке в чате, чтобы перетащить её, и колёсиком измените размер.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "mods/freelook-30",
+    "slug": "mods/freelook",
+    "className": "Freelook",
+    "name": "Freelook",
+    "description": "Свободный обзор камерой от третьего лица при зажатии клавиши",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Клавиша обзора",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Зажмите, чтобы свободно осматриваться от третьего лица"
+      }
+    ]
+  },
+  {
+    "id": "handswap-31",
+    "slug": "handswap",
+    "className": "HandSwap",
+    "name": "Hand Swap",
+    "description": "Смена ведущей руки одним нажатием клавиши, без меню.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Клавиша смены",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Одно нажатие — сменить ведущую руку (правая/левая)."
+      },
+      {
+        "name": "Уведомление",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать уведомление при смене руки."
+      }
+    ]
+  },
+  {
+    "id": "voice-control-32",
+    "slug": "voice-control",
+    "className": "VoiceControl",
+    "name": "Voice Control",
+    "description": "Голосовые бинды: скажи ключевое слово и название модуля.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Ключевое слово",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Записать фразу активации, например «Кимико»."
+      },
+      {
+        "name": "Сбросить",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Удалить записанное ключевое слово."
+      },
+      {
+        "name": "Требовать ключевое",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Команда сработает только после ключевого слова."
+      },
+      {
+        "name": "Адаптация",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Удалить дубли, которые система дозаписала сама при срабатываниях — лечит ложные срабатывания."
+      },
+      {
+        "name": "Все записи",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Удалить все голосовые записи, включая ключевое слово."
+      },
+      {
+        "name": "Уведомления",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать уведомление при срабатывании команды."
+      },
+      {
+        "name": "Отладка",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать расстояние до эталона — помогает настроить чувствительность."
+      }
+    ]
+  },
+  {
+    "id": "camera-settings-33",
+    "slug": "camera-settings",
+    "className": "CameraSettings",
+    "name": "Camera Settings",
+    "description": "Плавный зум камеры и плавное переключение F5.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Приближение",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавный зум камеры по клавише. Внутри зума крутите колесо, чтобы приближать/отдалять."
+      },
+      {
+        "name": "Клавиша приближения",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Зажмите, чтобы приблизить камеру."
+      },
+      {
+        "name": "Стартовый зум",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько приближает при нажатии (меньше — сильнее)."
+      },
+      {
+        "name": "Плавный F5",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавно переключает камеры (F5) через зум дистанции."
+      }
+    ]
+  },
+  {
+    "id": "itemphysics-34",
+    "slug": "itemphysics",
+    "className": "ItemPhysics",
+    "name": "Item Physics",
+    "description": "Добавляет физику падения выброшенным предметам.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Физика",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим физики выброшенных предметов."
+      },
+      {
+        "name": "Размер",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Масштаб предметов с физикой в полёте и на земле."
+      }
+    ]
+  },
+  {
+    "id": "customswords-35",
+    "slug": "customswords",
+    "className": "CustomSwords",
+    "name": "Custom Swords",
+    "description": "Заменяет модели ванильных мечей.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Только свой",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Заменять модель меча только у своего игрока."
+      },
+      {
+        "name": "Оружие",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Модель, которая заменит ванильные мечи."
+      }
+    ]
+  },
+  {
+    "id": "jumpeffects-36",
+    "slug": "jumpeffects",
+    "className": "JumpCircle",
+    "name": "Jump Effects",
+    "description": "Рисует эффекты разлома при прыжке.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Обычная волна искажения или неоновый разлом."
+      },
+      {
+        "name": "Время",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Время жизни круга."
+      },
+      {
+        "name": "Размер",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Размер круга."
+      },
+      {
+        "name": "Анимация",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Анимация раскрытия круга."
+      },
+      {
+        "name": "Количество",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сколько элементов разлома появляется из точки приземления."
+      },
+      {
+        "name": "Хаос",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько криво и хаотично извивается разлом."
+      },
+      {
+        "name": "Толщина тела",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Толщина элементов разлома."
+      },
+      {
+        "name": "Свечение",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Неоновый ореол вокруг разлома."
+      },
+      {
+        "name": "Сила свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила неонового ореола разлома."
+      },
+      {
+        "name": "Высота столба",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Высота объёмного столба света над разломом."
+      },
+      {
+        "name": "Белое ядро",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько белая сердцевина разлома: 0% цвет градиента, 100% чисто белая."
+      },
+      {
+        "name": "Искры",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Мелкие искорки вокруг разлома."
+      },
+      {
+        "name": "Сила искажения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно волна искривляет мир."
+      },
+      {
+        "name": "Толщина",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Толщина кольца волны (относительно радиуса)."
+      },
+      {
+        "name": "Насыщенность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насыщенность цвета внутри ряби: -1 серый, 0 обычный, +1 яркий."
+      },
+      {
+        "name": "Турбулентность",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Добавляет волнистое искривление мира внутри ряби."
+      },
+      {
+        "name": "Сила турбулентности",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила внутреннего волнистого искривления."
+      },
+      {
+        "name": "Высота свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Высота поднимающейся колонны дыма."
+      },
+      {
+        "name": "Ширина свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Толщина дымовой стенки."
+      },
+      {
+        "name": "Сила цвета свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно окрашивается свечение: 30% слабо, 100% полный цвет."
+      },
+      {
+        "name": "Прозрачность свечения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Непрозрачность свечения: 20% слабо, 80% сильно."
+      },
+      {
+        "name": "Подкрашивать цветом",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Подкрашивает волну искажения цветами градиента ниже."
+      },
+      {
+        "name": "Сила цвета",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно окрашивается волна: 0% нет, 100% полный цвет."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета круга."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет круга."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет круга."
+      }
+    ]
+  },
+  {
+    "id": "explosionwave-37",
+    "slug": "explosionwave",
+    "className": "ExplosionWave",
+    "name": "Explosion Wave",
+    "description": "Ударная волна и тряска экрана при взрыве.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Время волны",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Время жизни ударной волны."
+      },
+      {
+        "name": "Радиус волны",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Максимальный радиус волны от взрыва ТНТ."
+      },
+      {
+        "name": "Дистанция",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Максимальная дистанция до взрыва, на которой виден эффект."
+      },
+      {
+        "name": "Сила искажения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно волна преломляет мир."
+      },
+      {
+        "name": "Толщина",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Толщина оболочки волны (относительно радиуса)."
+      },
+      {
+        "name": "Хроматика",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Хроматическая аберрация на кромке волны."
+      },
+      {
+        "name": "Сила хроматики",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила расщепления цвета на кромке."
+      },
+      {
+        "name": "Вспышка",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Короткий засвет экрана в момент детонации."
+      },
+      {
+        "name": "Сила вспышки",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Яркость вспышки при детонации."
+      },
+      {
+        "name": "Тряска экрана",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Трясёт камеру при взрыве, сила зависит от дистанции."
+      },
+      {
+        "name": "Сила тряски",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Амплитуда тряски камеры вблизи взрыва."
+      },
+      {
+        "name": "Время тряски",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Длительность затухания тряски."
+      }
+    ]
+  },
+  {
+    "id": "crosshair-38",
+    "slug": "crosshair",
+    "className": "Crosshair",
+    "name": "Crosshair",
+    "description": "Изменяет внешний вид прицела.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Внешний вид",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Тип прицела."
+      },
+      {
+        "name": "Отступ атаки",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Разброс лучей по кулдауну предмета."
+      },
+      {
+        "name": "Отступ",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Отступ лучей от центра экрана."
+      },
+      {
+        "name": "Длина",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Длина линий прицела."
+      },
+      {
+        "name": "Толщина",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Толщина линий прицела."
+      },
+      {
+        "name": "Рисовать точку",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Центральная точка под перекрестием."
+      },
+      {
+        "name": "Изменять позицию при движении мыши",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Инерция прицела при повороте камеры."
+      },
+      {
+        "name": "Редактор",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Нарисовать свой прицел по пикселям."
+      },
+      {
+        "name": "Цвет",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Цвет пиксельного прицела."
+      },
+      {
+        "name": "Масштаб",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Размер одного пикселя прицела."
+      },
+      {
+        "name": "Обводка",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Тёмная обводка вокруг пикселей."
+      },
+      {
+        "name": "Реакция на цель",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Прицел краснеет при наведении на сущность."
+      },
+      {
+        "name": "Пиксели",
+        "type": "TextSetting",
+        "typeLabel": "Текст",
+        "description": "Данные пиксельного прицела."
+      }
+    ]
+  },
+  {
+    "id": "killeffect-39",
+    "slug": "killeffect",
+    "className": "KillEffect",
+    "name": "Kill Effect",
+    "description": "Эффект сканирования при убийстве с виньеткой, волной и звуками.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Режим убийства",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Основной эффект, который проигрывается при убийстве."
+      },
+      {
+        "name": "Шипы",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает накладку из шипов, врывающуюся от краёв экрана во время эффекта убийства."
+      },
+      {
+        "name": "Менять насыщенность",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Временно снижает насыщенность мира во время эффекта убийства."
+      },
+      {
+        "name": "Приближение",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавно приближает и возвращает камеру при убийстве."
+      },
+      {
+        "name": "Тряска камеры",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Добавляет короткую тряску камеры при убийстве."
+      },
+      {
+        "name": "Искажение",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Расширяющаяся стеклянная ударная волна, искажающая мир от места убийства."
+      },
+      {
+        "name": "Частицы",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Количество светящихся частиц, из которых собирается модель убитого."
+      },
+      {
+        "name": "Размер частиц",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Размер светящейся частицы."
+      },
+      {
+        "name": "Задержка",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько миллисекунд модель держится целой перед испарением."
+      },
+      {
+        "name": "Испарение",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Длительность испарения и растворения, в миллисекундах."
+      },
+      {
+        "name": "Высота подъёма",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько высоко поднимаются частицы во время испарения."
+      },
+      {
+        "name": "Хаос",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько сильно частицы разлетаются от захваченной модели."
+      },
+      {
+        "name": "Сквозь стены",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Рисовать распад модели сквозь блоки."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета эффекта убийства."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет эффекта убийства."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет эффекта убийства."
+      },
+      {
+        "name": "Цели эффекта",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Выберите, какие сущности запускают эффект убийства."
+      }
+    ]
+  },
+  {
+    "id": "modelcollapse-40",
+    "slug": "modelcollapse",
+    "className": "ModelCollapse",
+    "name": "Model Collapse",
+    "description": "Разрывает модель убитой сущности на мелкие кубики, которые рассыпаются с физикой и коллизией.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Раскол",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Направление волны, которой модель разбивается на кубики."
+      },
+      {
+        "name": "Волна",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "За сколько миллисекунд волна раскола проходит по модели."
+      },
+      {
+        "name": "Размер кубиков",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Размер одного осколка модели. Меньше = детальнее и дороже по FPS."
+      },
+      {
+        "name": "Разлёт",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила, с которой осколки разлетаются от модели в момент смерти."
+      },
+      {
+        "name": "Отскок",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько сильно осколки отскакивают от блоков, %."
+      },
+      {
+        "name": "Время жизни",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько секунд россыпь лежит на земле перед исчезновением."
+      },
+      {
+        "name": "Дальность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Максимальная дистанция до смерти, на которой запускается эффект."
+      },
+      {
+        "name": "Скрывать модель",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Прятать умирающую модель, оставляя на её месте только осколки."
+      },
+      {
+        "name": "Агрессивный детект",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Засчитывать килл, если цель исчезла сразу после твоего удара, даже без подтверждений (звук смерти, дроп, опыт, респавн). Для серверов без анимации смерти."
+      },
+      {
+        "name": "Цели",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Какие сущности рассыпаются на кубики при смерти."
+      }
+    ]
+  },
+  {
+    "id": "nametags-41",
+    "slug": "nametags",
+    "className": "NameTags",
+    "name": "Name Tags",
+    "description": "Рисует таблички с именами только над видимыми игроками.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Здоровье",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать здоровье игрока рядом с именем."
+      },
+      {
+        "name": "Себя",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Также отображать свою табличку от третьего лица."
+      },
+      {
+        "name": "Масштаб",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Общий размер табличек."
+      }
+    ]
+  },
+  {
+    "id": "glowesp-42",
+    "slug": "glowesp",
+    "className": "GlowEsp",
+    "name": "Shader ESP",
+    "description": "Подсвечивает сущности шейдерным свечением и обводкой.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Цели",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Кого подсвечивать через ShaderEsp."
+      },
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Где рисовать свечение."
+      },
+      {
+        "name": "Сила",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Количество проходов размытия."
+      },
+      {
+        "name": "Сила размытия",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Делитель яркости последнего прохода."
+      },
+      {
+        "name": "Чамсы",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Заливать саму модель цветом."
+      },
+      {
+        "name": "Обводка",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Рисовать обводку вокруг модели."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Откуда брать цвета градиента."
+      },
+      {
+        "name": "Цвет 1",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Левый верхний угол градиента."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Правый верхний угол градиента."
+      },
+      {
+        "name": "Цвет 3",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Правый нижний угол градиента."
+      },
+      {
+        "name": "Цвет 4",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Левый нижний угол градиента."
+      }
+    ]
+  },
+  {
+    "id": "seeinvisible-43",
+    "slug": "seeinvisible",
+    "className": "SeeInvisible",
+    "name": "See Invisible",
+    "description": "Показывает невидимых игроков в прямой видимости. Работает только на HolyWorld.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Призрак — полупрозрачный силуэт как у ванильной невидимости. Полный — сущность рисуется как обычно."
+      },
+      {
+        "name": "Прозрачность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько плотно рисуется силуэт невидимого. 15% — как в ванильной невидимости."
+      },
+      {
+        "name": "Цели",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Каких невидимых сущностей показывать."
+      }
+    ]
+  },
+  {
+    "id": "chinahat-44",
+    "slug": "chinahat",
+    "className": "ChinaHat",
+    "name": "China Hat",
+    "description": "Рисует китайскую шляпу-конус на игроках.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим отображения",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "На ком рисовать шляпу."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета шляпы."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй цвет в режиме «Свой»."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет шляпы."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет шляпы."
+      }
+    ]
+  },
+  {
+    "id": "emotions-45",
+    "slug": "emotions",
+    "className": "Emotions",
+    "name": "Emotions",
+    "description": "Круговое меню эмоций с анимацией модели игрока.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Клавиша меню",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Зажмите, чтобы открыть колесо эмоций."
+      },
+      {
+        "name": "Эмоции",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Какие эмоции показывать в круговом меню."
+      },
+      {
+        "name": "Скорость",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Множитель скорости анимации."
+      },
+      {
+        "name": "Зациклить",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Проигрывать эмоцию по кругу, пока её не остановят."
+      },
+      {
+        "name": "Вид от третьего лица",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Переключать камеру, пока проигрывается эмоция."
+      },
+      {
+        "name": "Прерывать при движении",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Останавливать эмоцию при ходьбе, прыжке или атаке."
+      }
+    ]
+  },
+  {
+    "id": "blockoverlay-46",
+    "slug": "blockoverlay",
+    "className": "BlockOverlay",
+    "name": "Block Overlay",
+    "description": "Рисует кастомную анимацию разрушения блока.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Цвет анимации разрушения блока."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет анимации."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет анимации."
+      }
+    ]
+  },
+  {
+    "id": "fakeplayer-47",
+    "slug": "fakeplayer",
+    "className": "FakePlayer",
+    "name": "Fake Player",
+    "description": "Спавнит клиентского фейк-игрока для битья/теста. Только в одиночной игре.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Ходьба",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Фейк-игрок ходит из стороны в сторону."
+      },
+      {
+        "name": "Поворот к игроку",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Фейк-игрок смотрит на тебя."
+      },
+      {
+        "name": "Тотем",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Фейк-игрок держит тотем и ломает его каждые 3 удара."
+      }
+    ]
+  },
+  {
+    "id": "shaderhands-48",
+    "slug": "shaderhands",
+    "className": "ShaderHands",
+    "name": "Shader Hands",
+    "description": "Шейдерные руки: стекло (чекбокс) + свечение — Старый (глоу/обводка), Новый (пламя) или свой GLSL.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Стекло",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Стеклянные руки: отражение мира сквозь модель с искажением."
+      },
+      {
+        "name": "Сатурация стекла",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насыщенность отражения мира в руках."
+      },
+      {
+        "name": "Яркость стекла",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Подъём к белому: 0 = тёмное, 1 = белое."
+      },
+      {
+        "name": "Искажение стекла",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила искажения отражения. 0 = ровное стекло."
+      },
+      {
+        "name": "Подкрас стекла",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Подкраска отражения цветом клиента."
+      },
+      {
+        "name": "Режим свечения",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Старый — глоу/обводка вокруг рук, Новый — шейдерное пламя, Голограмма — светящаяся проекция руки, Свой шейдер — твой GLSL поверх силуэта рук. Стекло совместимо со Старым и Новым."
+      },
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Что рисовать: только глоу, только обводку или вместе."
+      },
+      {
+        "name": "Радиус свечения",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Радиус свечения вокруг рук."
+      },
+      {
+        "name": "Сила свечения",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Яркость внешнего свечения."
+      },
+      {
+        "name": "Смешивание",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Аддитивно подмешивать свечение к сцене (как свет/bloom)."
+      },
+      {
+        "name": "Ширина контура",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Толщина обводки вокруг рук."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Цвет свечения/обводки рук: радуга, цвет клиента или свой."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет (градиент)."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет свечения рук."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет свечения рук."
+      },
+      {
+        "name": "Пламя",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Включает шейдерное пламя вокруг рук."
+      },
+      {
+        "name": "Только с предметом",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Рисует пламя только когда предмет в руке."
+      },
+      {
+        "name": "Сила",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Интенсивность пламени рук."
+      },
+      {
+        "name": "Скорость подъема",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость подъема пламени рук."
+      },
+      {
+        "name": "Колебание",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Боковая турбулентность пламени рук."
+      },
+      {
+        "name": "Длина",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Длина следа пламени рук."
+      },
+      {
+        "name": "Яркость",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Яркость пламени рук."
+      },
+      {
+        "name": "Заливка цветом",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько цвет голограммы перекрывает родной цвет предмета."
+      },
+      {
+        "name": "Прозрачность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько сквозь руку виден мир (0 — плотная, 1 — призрак)."
+      },
+      {
+        "name": "Полосы",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Частота бегущих вверх полос развёртки (0 — выключить)."
+      },
+      {
+        "name": "Скорость полос",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость движения полос вверх."
+      },
+      {
+        "name": "Глитч",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сдвиг строк + хроматическая аберрация (0 — выключить)."
+      },
+      {
+        "name": "Мерцание",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Мерцание яркости проекции."
+      },
+      {
+        "name": "Шейдер",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Какой свой шейдер рисовать на руках."
+      },
+      {
+        "name": "Редактор шейдеров",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Написать свой GLSL-шейдер рук."
+      }
+    ]
+  },
+  {
+    "id": "itemhighlight-49",
+    "slug": "itemhighlight",
+    "className": "ItemHighlight",
+    "name": "Item Highlight",
+    "description": "Подсвечивает фон ячеек для нужных предметов.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Прозрачность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Непрозрачность фона."
+      }
+    ]
+  },
+  {
+    "id": "lootview-50",
+    "slug": "lootview",
+    "className": "LootView",
+    "name": "Loot View",
+    "description": "Рисует мерцающие иглы по силуэту выброшенных предметов.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Дистанция",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Дальность отображения игл."
+      },
+      {
+        "name": "Высота игл",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Высота игл в блоках."
+      },
+      {
+        "name": "Масштаб",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Размер силуэта на земле."
+      },
+      {
+        "name": "Плотность",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Количество игл на предмет."
+      },
+      {
+        "name": "Сквозь стены",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать иглы за препятствиями."
+      }
+    ]
+  },
+  {
+    "id": "norender-51",
+    "slug": "norender",
+    "className": "NoRender",
+    "name": "No Render",
+    "description": "Скрывает выбранные визуальные эффекты.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Элементы",
+        "type": "MultiModeSetting",
+        "typeLabel": "Режимы",
+        "description": "Какие элементы рендера скрывать."
+      }
+    ]
+  },
+  {
+    "id": "worldparticles-52",
+    "slug": "worldparticles",
+    "className": "WorldParticles",
+    "name": "World Particles",
+    "description": "Рендерит красивые частицы вокруг вас.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Что рисовать вокруг игрока."
+      },
+      {
+        "name": "Плотность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сколько штрихов проносится вокруг вас."
+      },
+      {
+        "name": "Длина",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Длина штрихов."
+      },
+      {
+        "name": "Толщина",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Толщина штрихов."
+      },
+      {
+        "name": "Скорость",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Как быстро штрихи проносятся мимо вас."
+      },
+      {
+        "name": "Радиус",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько широко штрихи расходятся вокруг вас."
+      },
+      {
+        "name": "Разброс наклона",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько сильно штрихи отклоняются от направления движения."
+      },
+      {
+        "name": "Прозрачность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько плотные штрихи."
+      },
+      {
+        "name": "Свечение",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Яркость неонового ядра на острие штриха."
+      },
+      {
+        "name": "Только при движении",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать штрихи только когда вы двигаетесь."
+      },
+      {
+        "name": "Отображать",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Какие текстуры частиц рисовать."
+      },
+      {
+        "name": "Размер",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Размер частиц."
+      },
+      {
+        "name": "Скейл",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Масштаб частицы следует её прозрачности."
+      },
+      {
+        "name": "Количество",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Попыток появления частиц каждый тик."
+      },
+      {
+        "name": "Радиус спавна",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Горизонтальный разброс появления частиц."
+      },
+      {
+        "name": "Высота спавна",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Максимальная высота появления над вами."
+      },
+      {
+        "name": "Время существования",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Время проявления и угасания частицы в мс."
+      },
+      {
+        "name": "Сила движения",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Множитель скорости полёта частиц."
+      },
+      {
+        "name": "Сила гравитации",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Постоянное ускорение частиц вниз или вверх."
+      },
+      {
+        "name": "Наклон полёта по X",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Боковой снос частиц относительно взгляда."
+      },
+      {
+        "name": "Наклон полёта по Z",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Продольный снос частиц относительно взгляда."
+      },
+      {
+        "name": "При столкновении",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Поведение при столкновении с блоком."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета частиц."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет частиц."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет частиц."
+      }
+    ]
+  },
+  {
+    "id": "lyricstext-53",
+    "slug": "lyricstext",
+    "className": "LyricsTextModule",
+    "name": "Lyrics Text",
+    "description": "Строки играющей песни висят в мире перед вами.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Показывать",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Целыми строками или отдельными словами."
+      },
+      {
+        "name": "Раскладка",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Как слова расставляются вокруг игрока."
+      },
+      {
+        "name": "Шрифт",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Каким шрифтом рисовать текст."
+      },
+      {
+        "name": "Размер строки",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Высота строки в блоках."
+      },
+      {
+        "name": "Прозрачность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Общая непрозрачность текста."
+      },
+      {
+        "name": "Сквозь стены",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Не прятать текст за блоками."
+      },
+      {
+        "name": "Авто-титры",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Брать автоматические субтитры YouTube, когда точного текста нигде нет."
+      },
+      {
+        "name": "Свечение",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Ореол вокруг поющегося слова."
+      },
+      {
+        "name": "Уход",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Что происходит со строкой, когда она заканчивается."
+      },
+      {
+        "name": "Радиус",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Насколько далеко от игрока встаёт текст."
+      },
+      {
+        "name": "Высота",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Высота текста относительно ног игрока."
+      },
+      {
+        "name": "Кусков",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сколько кусков текста висит одновременно."
+      },
+      {
+        "name": "Смещение",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Тонкая подстройка синхронизации, мс. Текст опережает слова — ставь меньше (минус), отстаёт — больше. Уже включает компенсацию задержки звука."
+      }
+    ]
+  },
+  {
+    "id": "hitparticles-54",
+    "slug": "hitparticles",
+    "className": "HitParticles",
+    "name": "Hit Particles",
+    "description": "Добавляет красивые частицы от ударов.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Отображать",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Какие текстуры частиц рисовать."
+      },
+      {
+        "name": "Размер",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Размер частиц."
+      },
+      {
+        "name": "Скейл",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Масштаб частицы следует её прозрачности."
+      },
+      {
+        "name": "Количество",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Частиц за один удар."
+      },
+      {
+        "name": "Дополнение к дистанции",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Максимальный разброс появления вокруг цели."
+      },
+      {
+        "name": "Пресет полёта",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Куда и как разлетаются частицы удара."
+      },
+      {
+        "name": "Время существования",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Время проявления и угасания частицы в мс."
+      },
+      {
+        "name": "Начальная скорость",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Начальная скорость частиц."
+      },
+      {
+        "name": "Гравитация",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Коэффициент гравитации частиц, минус — вверх."
+      },
+      {
+        "name": "При столкновении",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Поведение при столкновении с блоком."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета частиц."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет частиц."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет частиц."
+      }
+    ]
+  },
+  {
+    "id": "predictions-55",
+    "slug": "predictions",
+    "className": "SelfPredictions",
+    "name": "Self Predictions",
+    "description": "Показывает траекторию и место падения летящих снарядов.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Цели",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Объекты, отображаемые предсказаниями."
+      },
+      {
+        "name": "Метка приземления",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает предмет и стрелку в точке падения."
+      },
+      {
+        "name": "Предметы в метке",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Типы снарядов, которые показывать предметом. Остальные рисуются квадратом."
+      },
+      {
+        "name": "Дальность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Максимальная дистанция отрисовки предсказаний."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Источник цвета линии и метки."
+      },
+      {
+        "name": "Свой цвет линии",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Свой цвет линии предсказания."
+      }
+    ]
+  },
+  {
+    "id": "projectilehelper-56",
+    "slug": "projectilehelper",
+    "className": "ProjectileHelper",
+    "name": "Projectile Helper",
+    "description": "Отрисовывает траекторию полёта снарядов.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Предметы для предсказания",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Какие снаряды предсказывать."
+      },
+      {
+        "name": "Предсказание из рук",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Предсказывать снаряд в руке."
+      },
+      {
+        "name": "Толщина линии",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Толщина траектории."
+      },
+      {
+        "name": "Размер индикатора",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Радиус круга приземления."
+      }
+    ]
+  },
+  {
+    "id": "swinganimation-57",
+    "slug": "swinganimation",
+    "className": "SwingAnimation",
+    "name": "Swing Animation",
+    "description": "Кастомные анимации взмаха от первого лица.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Авто взмах",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать локальный предпросмотр взмаха в настройках каждые две секунды."
+      },
+      {
+        "name": "Тип",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Пресет анимации взмаха."
+      },
+      {
+        "name": "Сила",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сила анимации взмаха."
+      },
+      {
+        "name": "Длительность",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Множитель длительности анимации взмаха."
+      },
+      {
+        "name": "Только при наводке",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Проигрывать анимацию только когда прицел наведён на существо."
+      }
+    ]
+  },
+  {
+    "id": "targetesp-58",
+    "slug": "targetesp",
+    "className": "TargetESP",
+    "name": "Target ESP",
+    "description": "Подсвечивает последнюю атакованную цель.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Стиль",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Внешний вид подсветки цели."
+      },
+      {
+        "name": "Свечение картинки",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Складывает картинку с фоном: чёрный не рисуется, яркие места светятся."
+      },
+      {
+        "name": "Радиус",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Радиус круга."
+      },
+      {
+        "name": "Наклон",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Наклон плоскости круга, градусы."
+      },
+      {
+        "name": "Скорость",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость вращения круга."
+      },
+      {
+        "name": "Толщина",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Толщина полумесяцев."
+      },
+      {
+        "name": "Сила свечения",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила блум-свечения."
+      },
+      {
+        "name": "Количество",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько боеголовок кружит вокруг цели."
+      },
+      {
+        "name": "Дистанция",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Отступ орбиты боеголовок от тела цели."
+      },
+      {
+        "name": "Размер",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Длина одной боеголовки."
+      },
+      {
+        "name": "Вращение",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость полёта боеголовок по орбите."
+      },
+      {
+        "name": "Скорость полёта",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Скорость боеголовки при ударе, блоков в секунду."
+      },
+      {
+        "name": "Осколки",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько осколков даёт разбитая боеголовка."
+      },
+      {
+        "name": "Подкрашивание",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила подкраски стекла цветом (0 = чистое стекло)."
+      },
+      {
+        "name": "Искривление",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила преломления мира внутри стекла."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета подсветки цели."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет."
+      },
+      {
+        "name": "Только при ударе",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать подсветку цели только после нанесённого удара."
+      },
+      {
+        "name": "Сквозь стены",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Видеть подсветку цели сквозь стены."
+      },
+      {
+        "name": "Высота круга",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Высота светящегося кольца."
+      },
+      {
+        "name": "Яркость",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Яркость свечения."
+      }
+    ]
+  },
+  {
+    "id": "wasted-59",
+    "slug": "wasted",
+    "className": "WastedDeath",
+    "name": "Wasted",
+    "description": "Кинематографичная смерть в стиле GTA V.",
+    "category": "Visuals",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Длительность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько секунд держится эффект смерти."
+      },
+      {
+        "name": "Надпись",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Что писать на экране."
+      },
+      {
+        "name": "Цвет надписи",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет текста на экране смерти."
+      },
+      {
+        "name": "Облёт камеры",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Камера кинематографично облетает тело."
+      },
+      {
+        "name": "Скорость облёта",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Градусов в секунду."
+      },
+      {
+        "name": "Дальность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько далеко отлетает камера."
+      },
+      {
+        "name": "Возрождать после эффекта",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Сразу возрождает и убирает ванильное меню смерти."
+      },
+      {
+        "name": "Звук смерти",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Проигрывать звук из GTA V."
+      },
+      {
+        "name": "Громкость",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Громкость звука смерти."
+      }
+    ]
+  },
+  {
+    "id": "portallive-60",
+    "slug": "portallive",
+    "className": "PortalLive",
+    "name": "Portal Live",
+    "description": "Живой портал: вы с тиммейтом видите миры друг друга в реальном времени.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "На других — трансляция с тиммейтом. Только на себя — портал работает как зеркало без сети."
+      },
+      {
+        "name": "Клавиша портала",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Клавиша, открывающая портал."
+      },
+      {
+        "name": "Активация",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Зажатие — портал живёт пока держите клавишу. Переключение — нажали раз открыли, нажали ещё раз закрыли."
+      },
+      {
+        "name": "Код комнаты",
+        "type": "StringSetting",
+        "typeLabel": "Строка",
+        "description": "Одинаковый код у вас и тиммейта связывает ваши порталы."
+      },
+      {
+        "name": "Общаться с кентом",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Голосовая связь через портал: звук тиммейта исходит из портала, пока он открыт."
+      },
+      {
+        "name": "Дистанция",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько далеко перед вами появляется портал."
+      },
+      {
+        "name": "Качество",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Низкое — экономит FPS и интернет, Среднее — золотая середина, Высокое — максимум чёткости."
+      }
+    ]
+  },
+  {
+    "id": "brewviewer-61",
+    "slug": "brewviewer",
+    "className": "BrewViewer",
+    "name": "Brew Viewer",
+    "description": "Голографическое превью варки при наводке на зельеварку.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Автосинк",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Один раз открыть и закрыть зельеварку ванильным ПКМ, чтобы считать содержимое."
+      },
+      {
+        "name": "Превью результата",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать зелье, которое получится после варки."
+      },
+      {
+        "name": "Таймер",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать оставшиеся секунды рядом с процентом."
+      }
+    ]
+  },
+  {
+    "id": "trails-62",
+    "slug": "trails",
+    "className": "Trails",
+    "name": "Trails",
+    "description": "Оставляет след за вами (свечение или энергетические осколки).",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим отрисовки следа."
+      },
+      {
+        "name": "Длина",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Длина хвоста (Обычный) / время жизни осколков."
+      },
+      {
+        "name": "Размер",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Размер спрайта хвоста."
+      },
+      {
+        "name": "Что спавнить",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Что рождать на вспышку: осколки, линии или оба."
+      },
+      {
+        "name": "Длина осколков",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Длина энергетических осколков."
+      },
+      {
+        "name": "Плотность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Как часто рождаются вспышки. Выше = плотнее поток, но дороже по FPS (главный рычаг производительности)."
+      },
+      {
+        "name": "Прозрачность",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Видимость дубликатов."
+      },
+      {
+        "name": "Подкрашивание",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила подкраски осколков цветом (0 = белые, 100 = полный цвет)."
+      },
+      {
+        "name": "Искривление",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила стеклянного искривления пространства сквозь дубликаты."
+      },
+      {
+        "name": "Отражение",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сила отражения пространства (стекло)."
+      },
+      {
+        "name": "Спарки",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Спавнить рой искр вокруг осколков."
+      },
+      {
+        "name": "Сужение",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Насколько лента сужается к хвосту."
+      },
+      {
+        "name": "Разброс",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Как сильно энергию уносит вихрем в стороны."
+      },
+      {
+        "name": "Подъём",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Снос энергии по вертикали: вверх или вниз."
+      },
+      {
+        "name": "Свечение",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Складывать ленты аддитивно: ярче и горячее на пересечениях."
+      },
+      {
+        "name": "Сквозь стены",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Не прятать энергию за блоками."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Режим цвета хвоста."
+      },
+      {
+        "name": "Второй цвет",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Использовать второй свой цвет."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Основной цвет хвоста."
+      },
+      {
+        "name": "Цвет 2",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Второй цвет хвоста."
+      }
+    ]
+  },
+  {
+    "id": "shulkerpreview-63",
+    "slug": "shulkerpreview",
+    "className": "ShulkerPreview",
+    "name": "Shulker Preview",
+    "description": "Показывает содержимое шалкера. SHIFT — заглянуть, CTRL — закрепить.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": []
+  },
+  {
+    "id": "autoduel-64",
+    "slug": "autoduel",
+    "className": "AutoDuel",
+    "name": "Auto Duel",
+    "description": "Автоматически отправляет или принимает дуэли.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Что делать: отправлять дуэли или только принимать."
+      },
+      {
+        "name": "Цель",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Кому кидать дуэли."
+      },
+      {
+        "name": "Кит",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Какой набор выбирать."
+      },
+      {
+        "name": "Ставка ($)",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Сумма ставки на дуэль."
+      },
+      {
+        "name": "Задержка отправки (сек)",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Интервал между повторными /duel."
+      },
+      {
+        "name": "Только друзья",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Принимать дуэли только от друзей."
+      },
+      {
+        "name": "Разрешённые киты",
+        "type": "MultiModeSetting",
+        "typeLabel": "Режимы",
+        "description": "Принимать только указанные киты."
+      },
+      {
+        "name": "Макс. ставка ($)",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Максимально допустимая ставка для авто-приёма (0 = без лимита)."
+      }
+    ]
+  },
+  {
+    "id": "autoresell-65",
+    "slug": "autoresell",
+    "className": "AutoResell",
+    "name": "Auto Resell",
+    "description": "Перевыставляет предметы на аукционе.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Способ перевыставления."
+      }
+    ]
+  },
+  {
+    "id": "autotpaccept-66",
+    "slug": "autotpaccept",
+    "className": "AutoTpAccept",
+    "name": "Auto Accept",
+    "description": "Автоматически принимает запросы на телепорт.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Только друзья",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Принимать запросы на телепорт только от друзей."
+      }
+    ]
+  },
+  {
+    "id": "clientsounds-67",
+    "slug": "clientsounds",
+    "className": "ClientSounds",
+    "name": "Client Sounds",
+    "description": "Звуки клиента для действий модулей и меню.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Тип звука",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Тип звука клиента."
+      },
+      {
+        "name": "Громкость",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Громкость звуков вкл/выкл модулей."
+      },
+      {
+        "name": "Высота тона",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Высота тона звука вкл/выкл модулей."
+      },
+      {
+        "name": "Вкл/выкл модулей",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук включения и выключения модулей."
+      },
+      {
+        "name": "Свои звуки вкл/выкл",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Заменить звук включения и выключения модулей своими файлами."
+      },
+      {
+        "name": "Папка со звуками",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Открыть папку kimiko/clientsounds в проводнике."
+      },
+      {
+        "name": "Звук включения",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Файл, который играет при включении модуля."
+      },
+      {
+        "name": "Прослушать включение",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Проиграть звук включения."
+      },
+      {
+        "name": "Звук выключения",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Файл, который играет при выключении модуля."
+      },
+      {
+        "name": "Прослушать выключение",
+        "type": "ButtonSetting",
+        "typeLabel": "Действие",
+        "description": "Проиграть звук выключения."
+      },
+      {
+        "name": "Громкость интерфейса",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Громкость звуков меню и UI."
+      },
+      {
+        "name": "Открытие/закрытие меню",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук открытия и закрытия меню."
+      },
+      {
+        "name": "Смена категории",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук переключения категории."
+      },
+      {
+        "name": "Настройки модуля",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук открытия и закрытия настроек модуля."
+      },
+      {
+        "name": "Выпадающие списки",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук открытия и закрытия выпадающих списков."
+      },
+      {
+        "name": "Ползунок",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук перемещения ползунка."
+      },
+      {
+        "name": "Ввод в поиске",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук ввода текста в поиске."
+      },
+      {
+        "name": "Масштаб меню",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук увеличения и уменьшения меню."
+      },
+      {
+        "name": "Громкость чата",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Громкость звуков чата и команд."
+      },
+      {
+        "name": "Ошибки команд",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Звук ошибки или неизвестной команды."
+      }
+    ]
+  },
+  {
+    "id": "deathcoords-68",
+    "slug": "deathcoords",
+    "className": "DeathCoords",
+    "name": "Death Coords",
+    "description": "Выводит координаты смерти в чат.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "clickpearl-69",
+    "slug": "clickpearl",
+    "className": "ClickPearl",
+    "name": "Click Pearl",
+    "description": "Бросает эндер-жемчуг из хотбара по нажатию клавиши.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Клавиша",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Клавиша для броска эндер-жемчуга."
+      }
+    ]
+  },
+  {
+    "id": "trowpearlhelper-70",
+    "slug": "trowpearlhelper",
+    "className": "TrowPearlHelper",
+    "name": "Trow Pearl Helper",
+    "description": "Метка, куда целиться, чтобы попасть жемчугом почти в цель.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Размер метки",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Размер метки в мире (блоки)."
+      }
+    ]
+  },
+  {
+    "id": "holyworldhelper-71",
+    "slug": "holyworldhelper",
+    "className": "HolyWorldHelper",
+    "name": "HolyWorld Helper",
+    "description": "Показывает зоны HolyWorld-предметов после использования.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Предпросмотр",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает будущую зону, пока предмет находится в руке."
+      },
+      {
+        "name": "Прозрачность предпросмотра",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Яркость зоны, пока предмет находится в руке."
+      },
+      {
+        "name": "Основной цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет линий зоны."
+      },
+      {
+        "name": "Цвет купола при игроке",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет линий трапки, когда в её зоне находится другой игрок."
+      }
+    ]
+  },
+  {
+    "id": "taltracker-72",
+    "slug": "taltracker",
+    "className": "TalTracker",
+    "name": "Tal Tracker",
+    "description": "Сообщает в чат когда у противника лопается тотем и был ли он зачарован.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Только по цели",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Писать только когда тотем лопнул у противника, которого ты бьёшь."
+      },
+      {
+        "name": "Память цели (сек)",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько секунд цель считается твоей после удара."
+      },
+      {
+        "name": "Свои тотемы",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Писать также когда твой собственный тотем лопается."
+      }
+    ]
+  },
+  {
+    "id": "itemscroller-73",
+    "slug": "itemscroller",
+    "className": "ItemScroller",
+    "name": "Item Scroller",
+    "description": "Прокручивает подходящие предметы в инвентаре с клавишами-модификаторами.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Задержка прокрутки",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Задержка между кликами прокрутки предметов."
+      }
+    ]
+  },
+  {
+    "id": "streamer-mode-74",
+    "slug": "streamer-mode",
+    "className": "StreamerMode",
+    "name": "Streamer Mode",
+    "description": "Скрывает ваш ник, ники друзей/пати и координаты в отображаемом тексте.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Кого скрывать",
+        "type": "MultiModeSetting",
+        "typeLabel": "Режимы",
+        "description": "Какие имена маскировать"
+      },
+      {
+        "name": "Заменять имена на",
+        "type": "TextSetting",
+        "typeLabel": "Текст",
+        "description": "Текст для подмены скрываемых имён"
+      },
+      {
+        "name": "Скрыть координаты",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Маскировать координаты в HUD и F3 (#, #, #)."
+      },
+      {
+        "name": "Кастомный ранг",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Показывать выбранный донат ReallyWorld вместо своего (только у вас)."
+      }
+    ]
+  },
+  {
+    "id": "elytraswap-75",
+    "slug": "elytraswap",
+    "className": "ElytraSwap",
+    "name": "Elytra Swap",
+    "description": "Легитный свап элитры на нагрудник через открытие инвентаря.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Клавиша свапа",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Открывает инвентарь, меняет элитру на нагрудник и закрывает."
+      }
+    ]
+  },
+  {
+    "id": "autoswap-76",
+    "slug": "autoswap",
+    "className": "AutoSwap",
+    "name": "Auto Swap",
+    "description": "Свапает боевой предмет в оффхенд по бинду одним кликом, без открытия инвентаря.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Основной предмет",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Выберите первый предмет для обмена."
+      },
+      {
+        "name": "Вторичный предмет",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Выберите второй предмет для обмена."
+      },
+      {
+        "name": "Кнопка свапа",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Свапает предмет в оффхенд при нажатии."
+      }
+    ]
+  },
+  {
+    "id": "autocommands-77",
+    "slug": "autocommands",
+    "className": "AutoCommands",
+    "name": "Auto Commands",
+    "description": "Автоматически отправляет выбранные команды по кулдауну, по очереди.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Команды",
+        "type": "MultiSelectSetting",
+        "typeLabel": "Мультивыбор",
+        "description": "Какие команды отправлять автоматически."
+      },
+      {
+        "name": "Кулдаун",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Как часто повторять каждую команду (секунды)."
+      }
+    ]
+  },
+  {
+    "id": "tapemouse-78",
+    "slug": "tapemouse",
+    "className": "TapeMouse",
+    "name": "Tape Mouse",
+    "description": "Автокликер выбранной кнопкой мыши с настраиваемой скоростью.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Кнопка",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Какую кнопку мыши автоматически кликать."
+      },
+      {
+        "name": "Скорость",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Кликов в секунду (CPS)."
+      }
+    ]
+  },
+  {
+    "id": "crystaloptimizer-79",
+    "slug": "crystaloptimizer",
+    "className": "CrystalOptimizer",
+    "name": "Crystal Optimizer",
+    "description": "Убирает задержку разбивания энд-кристаллов при удержании атаки.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": []
+  },
+  {
+    "id": "optimization-80",
+    "slug": "optimization",
+    "className": "Optimization",
+    "name": "Optimization",
+    "description": "Поднимает FPS: куллинг сущностей, частиц и тайлов, дистанция, облака.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Агрессивность оптимизации."
+      },
+      {
+        "name": "Куллинг сущностей",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Не рендерить сущностей, полностью скрытых за блоками."
+      },
+      {
+        "name": "Ограничение прорисовки",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Средний — до 12 чанков, Ультра — до 8."
+      }
+    ]
+  },
+  {
+    "id": "party-81",
+    "slug": "party",
+    "className": "Party",
+    "name": "Party",
+    "description": "Метки для участников Party. Нажмите бинд, чтобы поставить ping.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Плевок",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Плевок ламы туда, куда смотрите."
+      },
+      {
+        "name": "Метка",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Поставить метку туда, куда смотрите."
+      },
+      {
+        "name": "Время метки",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Сколько секунд видна метка (для всех)."
+      },
+      {
+        "name": "Сквозь стены",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Видеть метку сквозь блоки."
+      },
+      {
+        "name": "Режим цвета",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Цвет метки."
+      },
+      {
+        "name": "Цвет",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Свой цвет метки."
+      },
+      {
+        "name": "Голос в Party",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Общаться голосом с участниками Party."
+      },
+      {
+        "name": "Микрофон",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Устройство ввода для голоса. «Системный» — микрофон по умолчанию из настроек Windows."
+      },
+      {
+        "name": "Активация",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Как включается микрофон."
+      },
+      {
+        "name": "Говорить",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Зажмите, чтобы говорить (push-to-talk)."
+      },
+      {
+        "name": "Порог голоса",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Чувствительность авто-активации (%): выше — нужен более чёткий голос."
+      },
+      {
+        "name": "Громкость голоса",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Громкость голоса тиммейтов (%)."
+      },
+      {
+        "name": "Авто-громкость (AGC)",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Автоматически выравнивать громкость микрофона."
+      },
+      {
+        "name": "Чувствительность микрофона",
+        "type": "SliderSetting",
+        "typeLabel": "Ползунок",
+        "description": "Усиление микрофона (%). Работает, когда AGC выключен."
+      },
+      {
+        "name": "Шумоподавление",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Убирать фоновый шум микрофона (RNNoise)."
+      },
+      {
+        "name": "Заглушить всех",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Не слышать голос тиммейтов."
+      }
+    ]
+  },
+  {
+    "id": "cards-82",
+    "slug": "cards",
+    "className": "Cards",
+    "name": "Cards",
+    "description": "Подкидной дурак с игроками Kimiko: приглашайте и играйте прямо в клиенте.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Открыть стол",
+        "type": "BindSetting",
+        "typeLabel": "Клавиша",
+        "description": "Открыть карточный стол."
+      },
+      {
+        "name": "Приглашения в чат",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывать приглашения кликабельным сообщением в чате."
+      },
+      {
+        "name": "Автооткрытие стола",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Открывать стол, когда игра началась."
+      }
+    ]
+  },
+  {
+    "id": "globals-83",
+    "slug": "globals",
+    "className": "Globals",
+    "name": "Globals",
+    "description": "Показывает метку клиента у других пользователей Kimiko.",
+    "category": "Utils",
+    "recode153": false,
+    "settings": [
+      {
+        "name": "Показывать в тегах",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Логотип клиента рядом с именем игроков Kimiko в табличках над головой."
+      },
+      {
+        "name": "Показывать в табе",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Логотип клиента рядом с именем игроков Kimiko в списке игроков (Tab)."
+      },
+      {
+        "name": "Транслировать гуй",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Пользователи Kimiko рядом видят ваш открытый гуй в мире перед вами."
+      },
+      {
+        "name": "Гуй игроков в мире",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Показывает открытые гуи других пользователей Kimiko у их лица."
+      }
+    ]
+  },
+  {
+    "id": "customization-84",
+    "slug": "customization",
+    "className": "Customization",
+    "name": "Customization",
+    "description": "Кастомизация скина: головной убор, крылья и питомец.",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Голова",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Головной убор игрока"
+      },
+      {
+        "name": "Крылья",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Крылья на спине"
+      },
+      {
+        "name": "Коза на плече",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Компаньон на плече"
+      }
+    ]
+  },
+  {
+    "id": "custom-pet-85",
+    "slug": "custom-pet",
+    "className": "CustomPet",
+    "name": "Custom Pet",
+    "description": "Клиентский питомец-компаньон рядом с игроком",
+    "category": "Visuals",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Питомец",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Выбор питомца-компаньона"
+      },
+      {
+        "name": "Скин робота",
+        "type": "ModeSetting",
+        "typeLabel": "Режим",
+        "description": "Вариант раскраски питомца-робота"
+      }
+    ]
+  },
+  {
+    "id": "autorespawn-86",
+    "slug": "autorespawn",
+    "className": "AutoRespawn",
+    "name": "Auto Respawn",
+    "description": "Автоматически возрождает после смерти.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Режим",
+        "type": "SelectSetting",
+        "typeLabel": "Выбор",
+        "description": "Режим возрождения."
+      }
+    ]
+  },
+  {
+    "id": "funtimehelper-87",
+    "slug": "funtimehelper",
+    "className": "FuntimeHelper",
+    "name": "Funtime Helper",
+    "description": "Показывает радиусы FunTime-предметов в руке.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": [
+      {
+        "name": "Заливка",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Рисует полупрозрачную заливку зон."
+      },
+      {
+        "name": "Контур",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Рисует контур зон."
+      },
+      {
+        "name": "Прозрачность заливки",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Прозрачность заливки зон."
+      },
+      {
+        "name": "Цвет зоны",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет радиусов и зон предметов."
+      },
+      {
+        "name": "Цвет траектории",
+        "type": "ColorSetting",
+        "typeLabel": "Цвет",
+        "description": "Цвет линии полёта снаряда."
+      },
+      {
+        "name": "Сглаживание",
+        "type": "BooleanSetting",
+        "typeLabel": "Переключатель",
+        "description": "Плавное движение зон за игроком."
+      },
+      {
+        "name": "Скорость сглаживания",
+        "type": "NumberSetting",
+        "typeLabel": "Число",
+        "description": "Больше — быстрее догоняет позицию."
+      }
+    ]
+  },
+  {
+    "id": "profiler-88",
+    "slug": "profiler",
+    "className": "Profiler",
+    "name": "Profiler",
+    "description": "Собирает причины просадок FPS и сохраняет отчёт при выключении.",
+    "category": "Utils",
+    "recode153": true,
+    "settings": []
+  }
+]

@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: 'Unbounded', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Montserrat', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-void: #090A10;
+  --bg-panel: #11131E;
+  --bg-surface: #171A28;
+  --bg-surface-hover: #1E2234;
+  --ink-primary: #EFEFF7;
+  --ink-secondary: #B8B9CC;
+  --ink-muted: #8E90A8;
+  --hairline: rgba(255, 255, 255, 0.085);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+
+  /* Default KIMIKO theme from Theme.java (9081843 -> 11838975) */
+  --accent: #8A93F3;
+  --accent-bright: #B7BEFF;
+  --accent-soft: #CDD2FF;
+  --accent-fill: #686FBE;
+  --gradient-a: #8A93F3;
+  --gradient-b: #B4A5FF;
+  --accent-text: #B7BEFF;
+  --cta-bg: #8A93F3;
+  --cta-ink: #090A10;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-void);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-void);
+    color: var(--ink-primary);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  section[id] {
+    scroll-margin-top: 5.5rem;
+  }
+
+  button, a, summary, input, select {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-bright);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.kimiko-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 25, 39, 0.88) 0%,
+    rgba(17, 19, 30, 0.94) 100%
+  );
+  border: 1px solid var(--hairline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 48px -24px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(16px);
+}
+
+.kimiko-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.kimiko-accent-border {
+  border-color: color-mix(in srgb, var(--accent) 42%, rgba(255, 255, 255, 0.08));
+}
+
+.kimiko-accent-tint {
+  background-color: color-mix(in srgb, var(--accent) 13%, var(--bg-surface));
+}
+
+.kimiko-cta {
+  background: linear-gradient(135deg, var(--cta-bg) 0%, color-mix(in srgb, var(--cta-bg) 78%, var(--gradient-b)) 100%);
+  color: var(--cta-ink);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 180ms ease;
+}
+
+.kimiko-cta:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.kimiko-cta:active {
+  transform: scale(0.985);
+}
+
+/* Ambient theme-linked background glow */
+.kimiko-atmosphere {
+  background:
+    radial-gradient(640px 420px at 14% 8%, color-mix(in srgb, var(--gradient-a) 16%, transparent), transparent 70%),
+    radial-gradient(560px 380px at 86% 14%, color-mix(in srgb, var(--gradient-b) 13%, transparent), transparent 72%),
+    radial-gradient(720px 440px at 50% 92%, color-mix(in srgb, var(--gradient-a) 8%, transparent), transparent 75%);
+  transition: opacity 280ms ease;
+}
+
+/* Subtle dot grid evoking Blaze3D / ClickGUI calibration surface */
+.kimiko-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+}
+
+@keyframes theme-wave-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.08);
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+.theme-wave-pulse {
+  animation: theme-wave-expand 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-wave-pulse {
+    animation: none;
+    opacity: 0;
+  }
+  .kimiko-cta {
+    transition: none;
+  }
+  .kimiko-cta:active {
+    transform: none;
+  }
+}
+
+/* Performance hint for large 88-module grid */
+.module-card-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 168px;
+}
+
+/* Custom subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #090A10;
+}
+::-webkit-scrollbar-thumb {
+  background: #23273A;
+  border-radius: 999px;
+  border: 2px solid #090A10;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #333852;
+}

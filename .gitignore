@@ -22,3 +22,14 @@ Thumbs.db
 *.bak
 *~
 .opencode/
+
+# Website & E2E Tooling
+site/node_modules/
+site/dist/
+site/.vite/
+.playwright-mcp/
+
+# Environment Secrets
+.env
+.env.local
+.env.*.local

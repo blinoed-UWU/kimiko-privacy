@@ -1,0 +1,87 @@
+name: Сообщить об ошибке (Bug Report)
+description: Сообщить о баге, краше или некорректной работе мода Kimiko Privacy или веб-сайта
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт об ошибке! Пожалуйста, заполните поля ниже максимально подробно.
+        **Внимание:** перед отправкой убедитесь, что в логах нет токенов Microsoft/OAuth, паролей или личных путей/IP.
+
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Модуль / подсистема
+      description: Выберите область, в которой проявляется проблема
+      options:
+        - Визуалы и пост-обработка (Blaze3D / шейдеры)
+        - Косметика и питомцы (GeckoLib / Гардероб)
+        - Мини-игра «Подкидной Дурак» (CardsScreen)
+        - Менеджер аккаунтов (IAS / Microsoft OAuth)
+        - Аудио, микрофон, голосовые заметки и MPRIS
+        - Главное меню, HUD и ClickGUI
+        - Приватность и сетевая политика (NetworkPolicy)
+        - Утилиты (TrowPearlHelper, FuntimeHelper, HolyWorldHelper и др.)
+        - Веб-сайт (GitHub Pages)
+        - Другое
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Версии Minecraft, Fabric Loader и мода
+      description: Укажите точные версии Minecraft, Fabric Loader, Fabric API, Fabric Language Kotlin и релиза Kimiko Privacy
+      placeholder: "MC 1.21.11, Fabric Loader 0.19.5, Fabric API 0.141.6, Kimiko Privacy v1.5.3-privacy"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Версия Java и ОС
+      description: Укажите дистрибутив Java 21+ и операционную систему (а также видеокарту при графических багах)
+      placeholder: "Temurin Java 21.0.5, Linux (Wayland/X11) / Windows 11, RTX 4060"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Шаги воспроизведения
+      description: Пошагово опишите, как воспроизвести проблему
+      placeholder: |
+        1. Запустить клиент с модом Kimiko Privacy v1.5.3-privacy
+        2. Открыть ClickGUI -> ...
+        3. Включить модуль ...
+        4. Наблюдаемый результат: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое и фактическое поведение
+      description: Что должно было произойти и что произошло на самом деле
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи / Crash Report
+      description: Вставьте релевантный фрагмент из latest.log или crash-report (без личных токенов и паролей)
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Проверка перед отправкой
+      options:
+        - label: Я проверил(а), что ошибка воспроизводится на актуальном релизе `v1.5.3-privacy`
+          required: true
+        - label: Я очистил(а) приложенные логи от токенов авторизации, паролей и конфиденциальных данных
+          required: true

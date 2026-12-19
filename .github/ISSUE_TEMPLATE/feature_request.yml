@@ -1,0 +1,52 @@
+name: Предложить улучшение (Feature Request)
+description: Предложить новую функцию, настройку, визуальный эффект или улучшение для Kimiko Privacy
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Есть идея для **Kimiko Privacy**? Опишите задачу, которую должно решать предложение, и желаемый результат.
+
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Затрагиваемая подсистема
+      options:
+        - Визуалы и шейдеры (Blaze3D)
+        - Косметика и питомцы (GeckoLib)
+        - Мини-игра «Подкидной Дурак» (CardsScreen)
+        - Менеджер аккаунтов (IAS)
+        - Аудио / MPRIS / Голосовые функции
+        - Главное меню, HUD, ClickGUI и темы
+        - Приватность и безопасность
+        - Утилиты
+        - Веб-сайт (GitHub Pages)
+        - Новая подсистема / Другое
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу или проблему решает предложение?
+      description: Чётко опишите сценарий использования и почему текущих возможностей недостаточно
+      placeholder: "Например: не хватает настройки прозрачности для виджета ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое решение
+      description: Опишите желаемое поведение, UI/настройки или технический подход
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы и дополнительный контекст
+      description: Укажите альтернативные варианты, скриншоты, макеты или ссылки (при наличии)
+    validations:
+      required: false

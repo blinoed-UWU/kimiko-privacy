@@ -1,0 +1,71 @@
+name: Build Fabric Mod (MC 1.21.11)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'libs/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build.yml'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build & Verify JAR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (toolchain) and Java 25 (Gradle / Loom 1.18.2 runtime)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Build Fabric mod (heap capped at 4G for 7GB runners)
+        run: ./gradlew build --no-daemon -Dorg.gradle.jvmargs="-Xmx4G -XX:+UseG1GC" -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64
+
+      - name: Verify built JAR artifacts and print SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(build/libs/kimiko-privacy-*.jar)
+          if [ ${#jars[@]} -eq 0 ]; then
+            echo "::error::No kimiko-privacy-*.jar produced in build/libs/"
+            ls -la build/libs/ || true
+            exit 1
+          fi
+          ls -lh build/libs/kimiko-privacy-*.jar
+          sha256sum build/libs/kimiko-privacy-*.jar | tee build/libs/SHA256SUMS.txt
+
+      - name: Upload built JAR artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kimiko-privacy-jar
+          path: build/libs/kimiko-privacy-*.jar
+          if-no-files-found: error
+          retention-days: 30

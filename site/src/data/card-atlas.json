@@ -1,0 +1,34 @@
+{
+  "atlasWidth": 2048,
+  "atlasHeight": 1024,
+  "cardWidth": 192,
+  "cardHeight": 256,
+  "backX": 1728,
+  "backY": 0,
+  "cols": 9,
+  "rows": 4,
+  "ranks": [
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "В",
+    "Д",
+    "К",
+    "Т"
+  ],
+  "suitSymbols": [
+    "♥",
+    "♦",
+    "♣",
+    "♠"
+  ],
+  "suitNames": [
+    "черви",
+    "бубны",
+    "крести",
+    "пики"
+  ],
+  "source": "rtx.kimiko.api.cards.Card"
+}
